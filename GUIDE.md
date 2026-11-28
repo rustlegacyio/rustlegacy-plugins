@@ -191,6 +191,27 @@ admins at once). Everyone else is told it is a VIP perk.
 player online under each group (a click puts them in or takes them out); `/group add <player> <group>`,
 `/group remove`, `/group create <name> [parent]`, `/group grant <group> <perm>`, `/group revoke`, `/group info`.
 
+### Chat
+
+[Chat.cs](https://rustlegacy.io/plugins/Chat.cs): a tag before the name of admins (`[Admin]`) and of the `vip` group
+(`[VIP]`) in the public chat, a word filter (the words of `BannedWords` in `plugins/config/Chat.json` become stars)
+and a mute: admins type `/mute <player> [minutes]` (60 by default) and `/unmute <player>`. Add a tag for any group in
+the settings.
+
+### Remover
+
+[Remover.cs](https://rustlegacy.io/plugins/Remover.cs): players take down a piece of their own building or an object
+they placed by looking at it and typing `/remove` (or the **Remove** button, key 3), and get it back. Refused for
+5 minutes after an explosion hit one of their buildings, so nobody pulls a door out mid raid. Admins remove anything, and
+`/owner` tells whose a piece or an object is.
+
+### Teleporter
+
+[Teleporter.cs](https://rustlegacy.io/plugins/Teleporter.cs): a new object made by a plugin, the Teleport Pad. Admins
+give two with `/teleporter [player]`; a player places them, and using one (E, **Teleport**) takes them to the other,
+once every 30 seconds. Two pads per player. The pad is a Small Stash with a metal plate from the s&box cloud as its
+model: the short file is a starting point for your own objects.
+
 Kits, ReservedSlots and Home each give their permission to the `vip` group the first time they run; after that the
 server owner decides (`rl_perm revoke vip home.use` sticks).
 
@@ -229,24 +250,77 @@ public class Welcome : RustPlugin
 
 ### Hooks
 
-They run on the server. Override only the ones you need.
+They run on the server. Override only the ones you need. A hook that returns `bool?` answers "may this happen?":
+`false` refuses, `true` allows, `null` lets the game's rules decide. For those, the first plugin (in file name order)
+that returns something other than `null` decides.
+
+**Plugin and players**
 
 | Hook | When |
 | --- | --- |
 | `void OnLoaded()` | The plugin starts (server start, or a plugin file changed) |
 | `void OnUnloaded()` | The plugin stops. Its commands and timers are removed for you |
+| `string CanConnect( PluginConnection c )` | Someone asks to join, before they appear: return a text to refuse them with it (reserved slots, whitelist, bad names), `null` to let them in. `c.SteamId`, `c.Name`, `c.IsAdmin` |
 | `void OnPlayerConnected( RustPlayer player )` | A player appears on the server |
-| `string CanConnect( PluginConnection c )` | Someone asks to join, before they appear: return a text to refuse them with it (reserved slots, whitelist), `null` to let them in. `c.SteamId`, `c.Name`, `c.IsAdmin` |
 | `void OnPlayerDisconnected( RustPlayer player )` | A player leaves, before their sleeper and inventory are saved |
-| `bool? CanTakeDamage( RustPlayer victim, RustLegacy.DamageInfo info )` | A player is about to take damage. `false`: no damage. `true`: damage even with `rl_pvp 0`. `null`: the server's rules decide. `info.Attacker` is the GameObject that hit (null for the environment) |
-| `void OnPlayerDeath( RustPlayer player, RustLegacy.DamageInfo info )` | A player died. Their inventory is still full |
+| `string OnPlayerChat( RustPlayer player, string message )` | A player writes in the public chat (not commands or whispers). `null`: the line goes out as it is; `""`: it is blocked; another text goes out instead. Each plugin gets the text the previous one returned |
+
+**Combat, death and respawn**
+
+| Hook | When |
+| --- | --- |
+| `bool? CanTakeDamage( RustPlayer victim, RustLegacy.DamageInfo info )` | A player is about to take damage. `false`: no damage. `true`: damage even with `rl_pvp 0`. `info.Attacker` is the GameObject that hit (null for the environment), `info.Amount`, `info.Weapon`, `info.Bone` |
+| `void OnPlayerDeath( RustPlayer player, RustLegacy.DamageInfo info )` | A player died. Their inventory is still full. `info` says who killed them, with what and where (`info.Position`) |
 | `bool? CanDropDeathBag( RustPlayer player )` | `false`: no bag on death, the inventory is lost |
 | `Vector3? OnPlayerRespawn( RustPlayer player )` | A player respawns. Return a position to replace the sleeping bag or the beach |
-| `bool? CanSpawnAnimal( string kind, string species, Vector3 position )` | A zombie, mutant or animal is about to appear. `kind`: `zombie`, `mutant` or `animal`; `species`: "Wolf", "Fast Zombie"... `false`: it does not appear, its spawn point tries again later |
-| `void OnAirdrop( SupplyCrate crate )` | A plane dropped a crate (it is still falling). `crate.WorldPosition` follows it; `crate.IsValid` turns false when it is gone |
 | `void OnPlayerRespawned( RustPlayer player )` | A player respawned, with the starting Rock, Bandage and Torch |
 
-For hooks that return a value, the first plugin (in file name order) that returns something other than `null` decides.
+**Building, doors and placed objects**
+
+| Hook | When |
+| --- | --- |
+| `bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 position )` | A player is about to place an object or a building piece, before it leaves their inventory. `item.DisplayTitle` is its name (a custom item's too). `false`: refused (tell them why with `Reply`) |
+| `void OnBuilt( RustPlayer player, GameObject placed )` | A player placed an object or a piece. `PlacedItem( placed )` tells what it is, `OwnerOf( placed )` whose |
+| `bool? CanDamageBuilding( GameObject target, RustLegacy.DamageInfo info )` | A building piece or a placed object is about to take damage (bullets, melee, explosives). `false`: no damage |
+| `bool? CanUseDoor( RustPlayer player, GameObject door )` | A player opens or closes a placed door. `true`: they may, even locked (clan or friends' doors); `false`: they may not; `null`: owner, code and lock decide |
+| `void OnDeployableUse( RustPlayer player, GameObject deployable )` | A player picked the action of a custom placed object (`UseLabel`, see **Custom items**) |
+
+**Gathering and crafting**
+
+| Hook | When |
+| --- | --- |
+| `int? OnGather( RustPlayer player, ItemDefinition item, int amount )` | A player gathers from ore, a wood pile, a tree or a carcass. Return a number to replace `amount`, what the player gets (0: nothing); the ore, tree or carcass loses the same as without it. Each plugin gets the number the previous one returned |
+| `bool? CanCraft( RustPlayer player, ItemDefinition item, int amount )` | A player starts a craft, before the resources are taken. `false`: refused |
+
+**World**
+
+| Hook | When |
+| --- | --- |
+| `bool? CanSpawnAnimal( string kind, string species, Vector3 position )` | A zombie, mutant or animal is about to appear. `kind`: `zombie`, `mutant` or `animal`; `species`: "Wolf", "Fast Zombie"... `false`: it does not appear, its spawn point tries again later |
+| `void OnAirdrop( SupplyCrate crate )` | A plane dropped a crate (it is still falling). `crate.WorldPosition` follows it; `crate.IsValid` turns false when it is gone |
+
+A few of them at work:
+
+```csharp
+// VIPs gather twice as much
+public override int? OnGather( RustPlayer player, ItemDefinition item, int amount ) =>
+	HasPermission( player.SteamId, "gather.double" ) ? amount * 2 : null;
+
+// a word filter
+public override string OnPlayerChat( RustPlayer player, string message ) => message.Replace( "noob", "n***" );
+
+// clan members open each other's doors (SameClan: your own method, over your plugin's data)
+public override bool? CanUseDoor( RustPlayer player, GameObject door ) =>
+	SameClan( player.SteamId, OwnerOf( door ) ) ? true : null;
+
+// no building within 100 m of the map's centre
+public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 position )
+{
+	if ( Meters( position, Vector3.Zero ) > 100 ) return null;
+	Reply( player, "No building here." );
+	return false;
+}
+```
 
 ### Helpers
 
@@ -264,6 +338,8 @@ For hooks that return a value, the first plugin (in file name order) that return
 | `SetButton( player, "id", "label", "/command", key )`, `RemoveButton( player, "id" )` | A button in the player's inventory screen that runs a chat command. `key` 1 to 4 also binds it to **Server plugin key N** (0: no key). Same `id` again: the button is updated (its label can show a state, "Fly: ON") |
 | `ShowMenu( player, menu )`, `CloseMenu( player )` | A window with buttons, see below |
 | `SetFly( player, on )` | Fly like an admin (it stops at death). `player.IsFlying` tells the state |
+| `SetFrozen( player, on )` | Freeze a player: they cannot walk or jump, they can still look, shoot and talk (jail, AFK check, an admin's freeze). `player.IsFrozen` tells the state. Released when the plugins restart |
+| `SetChatTag( player, "[VIP]", "#ffcc00" )` | A tag before the player's name in the public chat, for everyone (a group, a clan). `""` removes it. Removed when the plugins restart: set it again in `OnLoaded` and `OnPlayerConnected` |
 | `SetHudText( player, "id", text, corner, image )`, `RemoveHudText( player, "id" )` | Rich text on the player's HUD, in a corner: `topleft`, `top`, `topright` (default) or `right`, with an optional image above it (see **Images**). Same `id` again: replaced. Update it from a timer (`Every`) to show a score or a distance |
 | `SetMarker( player, "id", position, label )`, `RemoveMarker( player, "id" )` | A marker on a point of the world: its label and ground distance float over the point (at the screen's edge when it is out of view), with a flag on the map (G). Same `id` again: moved |
 | `Meters( a, b )`, `Compass( from, to )`, `MapCell( position )` | Ground distance in meters; direction on the game's map ("north-east"); map square ("F7") |
@@ -277,6 +353,28 @@ For hooks that return a value, the first plugin (in file name order) that return
 | `SaveConfig( config )` | Write the settings back (an admin changed them in game) |
 | `LoadData<T>()`, `SaveData( data )` | Your data in `plugins/data/<Name>.json`, kept across restarts: scores, positions, each player's settings (Airdrop keeps what every player chose to see). `T` is a class of your file with properties `{ get; set; }`; lists and dictionaries work |
 | `Scene`, `Name` | The server's scene, and the plugin's name |
+
+Building pieces and placed objects (boxes, doors, fires, beds, custom objects) are `GameObject`s; these helpers read and
+change them without knowing the game's classes:
+
+| Helper | Does |
+| --- | --- |
+| `Aimed( player, meters )` | What the player looks at, within `meters` (4 by default): a placed object, a building piece, a player or an animal; null if nothing |
+| `OwnerOf( placed )` | SteamID of who placed an object, or of who started a building for one of its pieces; `""` otherwise |
+| `PlacedItem( placed )` | The item a placed object or piece is made of (`.DisplayTitle`, `.Title`), a custom item's too; null otherwise |
+| `IsItem( placed, "id" )` | Is this placed object or piece your custom item `id`? |
+| `PlacedBy( steamId )` | Every object a player placed and every piece of their buildings |
+| `Demolish( placed )` | Destroy an object (its contents fall in a bag) or a piece (and what rested on it). Nothing is given back: `Give( player, PlacedItem( placed ).DisplayTitle )` first to refund it |
+
+```csharp
+// /owner: an admin looks at a wall and learns whose it is
+void OnOwner( ChatCommand cmd )
+{
+	var target = Aimed( cmd.Player, 10f );
+	var owner = target != null ? OwnerOf( target ) : "";
+	Reply( cmd.Player, owner == "" ? "Nobody's." : $"{PlacedItem( target )?.DisplayTitle} of {owner}" );
+}
+```
 
 ### Rich text
 
@@ -344,13 +442,33 @@ Give( player, "Golden M4" );
 | `Icon` | An image address (see **Images**) or another item's name to borrow its icon; empty: the base's |
 | `Tint` | Its color, `"#rrggbb"`: on its icon, as a frame around it in the inventory, on its name, and on its model in hand. Give every custom item one, so players can tell it from its base at a glance |
 | `PaintModel` | `true`: its model in hand is painted all in `Tint` (a golden gun) instead of only tinted, since a tint barely shows on a dark weapon |
-| `Stats` | Values changed, by name: `Damage`, `DamageMin`, `Spread`, `FireRate`, `ClipSize`, `MaxStack`, `ReloadTime`, `Range`, `MaxUses`... any number of the item's definition |
+| `Stats` | Values changed, by name: `Damage`, `DamageMin`, `Spread`, `FireRate`, `ClipSize`, `MaxStack`, `ReloadTime`, `Range`, `MaxUses`, `MaxHealth`... any number of the item's definition |
+| `Model` | Objects you place only: its model once placed, a model package of the s&box cloud (see **Models and sounds from the s&box cloud**) or a model path of the game; empty: the base's. Not for doors and window bars, whose frame fits the base's model. Its collision is the model's bounding box. While placing, the ghost and the room checks are the base's: pick a base about the model's size |
+| `UseLabel` | Objects you place only: an action in the use menu (E), `"Open shop"`. Choosing it calls `OnDeployableUse` |
 
 `Give( player, "Golden M4" )` gives it by its title or its id, and `IsItem( stack, "legendary_golden_m4" )` tells if a
 stack is one. A custom item never stacks with its base, but it counts as its base wherever the game counts items: a
-custom ammo is fired like the plain ammo, a custom wood burns and builds like wood. A placed custom item (a sleeping
-bag, a box) becomes its base once placed. If its plugin is removed, the item stays where it is as its base, and comes
-back when the plugin does. Plugins cannot add a new kind of item (a new model or weapon behaviour) yet.
+custom ammo is fired like the plain ammo, a custom wood burns and builds like wood. If its plugin is removed, the item
+stays where it is as its base, and comes back when the plugin does.
+
+**New objects and building pieces.** A custom item made from something you place stays itself once placed, and in the
+world save: its tint shows on it, its `Stats` apply (a `MaxHealth` of 5000 makes a sturdier wall), `PlacedItem` and
+`IsItem` recognise it. A placed object can also get its own `Model` and an action (`UseLabel`), which makes a new
+object out of a box, a stash or a furnace: it keeps its base's rules (storage, fuel, health, protection against
+raids), and your plugin adds the behaviour:
+
+```csharp
+DefineItem( new PluginItem { Id = "shop_terminal", Base = "Wood Storage Box", Title = "Shop", Tint = "#ffcc00",
+	Model = "facepunch.present_box", UseLabel = "Open shop" } );
+
+public override void OnDeployableUse( RustPlayer player, GameObject deployable )
+{
+	if ( IsItem( deployable, "shop_terminal" ) ) ShowMenu( player, ShopMenu() );
+}
+```
+
+Building pieces (walls, foundations...) keep the base's shape, since the building grid fits it: a custom piece changes
+its tint, its name and its values, not its model. Plugins cannot add a new weapon behaviour.
 
 ### Custom mobs
 
@@ -398,6 +516,37 @@ On a player (`RustPlayer`): `DisplayName`, `SteamId`, `Health`, `IsDead`, `World
 These names, the hooks and the helpers are the plugin API. The rest of the game is reachable too (every public
 class), but it can change from one update to the next without notice: plugins that stay on the API keep working.
 
+### Coming from Oxide
+
+Most Rust Legacy plugins were written for Oxide. Porting one is mostly renaming: a `NetUser` becomes a `RustPlayer`, a
+hook or a library call becomes the line below.
+
+| Oxide (Rust Legacy) | Here |
+| --- | --- |
+| `Init()`, `Loaded()`, `OnServerInitialized()` | `OnLoaded()` (the server is already running) |
+| `Unload()` | `OnUnloaded()` (commands and timers go away by themselves) |
+| `LoadDefaultConfig()`, `Config["key"]` | `LoadConfig<T>()`: a class with default values, written to `plugins/config/<Name>.json` |
+| `Interface.GetMod().DataFileSystem` | `LoadData<T>()`, `SaveData( data )` |
+| `[ChatCommand( "name" )]`, `cmd.AddChatCommand` | `AddCommand( "name", cmd => ..., "help" )` |
+| `CanClientLogin`, `OnUserApprove` | `CanConnect( c )`: return the refusal text |
+| `OnPlayerConnected( NetUser )`, `OnPlayerDisconnected` | `OnPlayerConnected( player )`, `OnPlayerDisconnected( player )` |
+| `OnPlayerSpawn` | `OnPlayerRespawn` (choose where), `OnPlayerRespawned` (after) |
+| `OnPlayerChat( NetUser, string )` | `OnPlayerChat( player, message )`: return `""` to block, a text to replace |
+| `OnHurt`, `OnKilled` | `CanTakeDamage` and `OnPlayerDeath` for players, `CanDamageBuilding` for buildings and objects |
+| `OnStructureBuilt`, `OnItemDeployed` | `OnBuilt( player, placed )`, and `CanBuild` before it |
+| `OnDoorToggle` | `CanUseDoor( player, door )` |
+| `OnItemCraft` | `CanCraft( player, item, amount )` |
+| `OnAirdrop( Vector3 )` | `OnAirdrop( crate )`: `crate.WorldPosition` |
+| (no Oxide hook) | `OnGather`, `CanSpawnAnimal`, `CanDropDeathBag`, `OnDeployableUse` |
+| `rust.SendChatMessage`, `SendReply` | `Reply( player, text )` |
+| `rust.BroadcastChat` | `Broadcast( text )` |
+| `rust.Notice`, `rust.InventoryNotice` | `player.Notify( text )` |
+| `rust.FindPlayer`, `rust.UserIDFromPlayer` | `FindPlayer( nameOrSteamId )`, `player.SteamId` |
+| `timer.Once`, `timer.Repeat`, `NextFrame` | `After( seconds, ... )`, `Every( seconds, ... )`, `After( 0, ... )` |
+| `permission.RegisterPermission`, `UserHasPermission`, groups | `RegisterPermission`, `HasPermission`, `CreateGroup`, `AddToGroup`... (section 1) |
+| `webrequest.EnqueueGet` | Not available: plugins cannot reach the internet |
+| `OnStructureDecay`, `OnRunCommand`, `OnResearchItem`, `OnItemAdded`, loot tables | Not yet. Decay has its server settings (`rl_decay`, `rl_decay_rate`), loot its scale (`rl_loot_scale_min`) |
+
 ### Script engine rules
 
 The script engine runs most of C#, with a few differences. The error messages tell you what to change; these are the
@@ -419,7 +568,7 @@ Facepunch's documentation of the script engine: <https://sbox.game/dev/doc/code/
 
 [Arena.cs](https://rustlegacy.io/plugins/Arena.cs) is a complete example: chat commands, a menu and a button, config,
 saved data, inventories, damage rules, deaths and respawns. [Creative.cs](https://rustlegacy.io/plugins/Creative.cs) and
-[Give.cs](https://rustlegacy.io/plugins/Give.cs) are short ones, [Airdrop.cs](https://rustlegacy.io/plugins/Airdrop.cs) shows HUD texts, markers and per-player settings, [NoMobs.cs](https://rustlegacy.io/plugins/NoMobs.cs) blocks spawns and [ServerInfo.cs](https://rustlegacy.io/plugins/ServerInfo.cs) shows images [Presents.cs](https://rustlegacy.io/plugins/Presents.cs) uses models and sounds from the cloud, [Legendary.cs](https://rustlegacy.io/plugins/Legendary.cs) defines custom items and [AlphaWolf.cs](https://rustlegacy.io/plugins/AlphaWolf.cs) a custom mob.
+[Give.cs](https://rustlegacy.io/plugins/Give.cs) are short ones, [Airdrop.cs](https://rustlegacy.io/plugins/Airdrop.cs) shows HUD texts, markers and per-player settings, [NoMobs.cs](https://rustlegacy.io/plugins/NoMobs.cs) blocks spawns and [ServerInfo.cs](https://rustlegacy.io/plugins/ServerInfo.cs) shows images [Presents.cs](https://rustlegacy.io/plugins/Presents.cs) uses models and sounds from the cloud, [Legendary.cs](https://rustlegacy.io/plugins/Legendary.cs) defines custom items and [AlphaWolf.cs](https://rustlegacy.io/plugins/AlphaWolf.cs) a custom mob. [Chat.cs](https://rustlegacy.io/plugins/Chat.cs) uses `OnPlayerChat` and chat tags, [Remover.cs](https://rustlegacy.io/plugins/Remover.cs) the building helpers and `CanDamageBuilding`, [Teleporter.cs](https://rustlegacy.io/plugins/Teleporter.cs) makes a new object (`Model`, `UseLabel`, `OnDeployableUse`, `CanBuild`).
 
 ## 5. Share a plugin
 

@@ -5,7 +5,7 @@
 <br>
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-d0452c)](LICENSE)
-[![Plugins](https://img.shields.io/badge/plugins-13-f2eade?labelColor=1b1b1b)](#-the-plugins)
+[![Plugins](https://img.shields.io/badge/plugins-16-f2eade?labelColor=1b1b1b)](#-the-plugins)
 ![C#](https://img.shields.io/badge/C%23-one_file_each-512BD4?logo=dotnet&logoColor=white)
 [![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/4ASt3cURrD)
 [![Play on s&box](https://img.shields.io/badge/play-s%26box-f2eade?logo=steam&logoColor=white&labelColor=1b1b1b)](https://sbox.game/redfive/rustlegacy)
@@ -150,11 +150,39 @@ No zombies and no mutants, and optionally no wildlife or only some species. Remo
 <code>/mobs</code> <code>/mobs zombie off</code> (admins)
 </td>
 <td valign="top">
+<a href="Chat.cs"><img src=".github/assets/screenshots/Chat.jpg" alt="Chat"></a>
+
+### 💬 [Chat](Chat.cs)
+Tags before the names of admins and VIPs, a word filter and a mute, after Legacy's *EasyChat* and *BlockedSystem*.<br>
+<code>/mute</code> <code>/unmute</code> (admins)
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="Remover.cs"><img src=".github/assets/screenshots/Remover.jpg" alt="Remover"></a>
+
+### 🪚 [Remover](Remover.cs)
+Take down a piece of your building or an object you placed and get it back, after Legacy's *RemoverTool*. Not while
+your base is being raided.<br>
+<code>/remove</code> · button, key 3 · <code>/owner</code> (admins)
+</td>
+<td valign="top">
+<a href="Teleporter.cs"><img src=".github/assets/screenshots/Teleporter.jpg" alt="Teleporter"></a>
+
+### 🌀 [Teleporter](Teleporter.cs)
+A new object: place two Teleport Pads, use one to reach the other. Shows how a plugin makes its own object, with a
+model from the s&box cloud.<br>
+<code>/teleporter</code> (admins give the pads)
+</td>
+</tr>
+<tr>
+<td valign="top">
 
 ### ✍️ Your plugin here
 Wrote a plugin? Open a pull request or share it on [Discord](https://discord.gg/4ASt3cURrD).
 The [guide](GUIDE.md#4-write-a-plugin) shows everything a plugin can do.
 </td>
+<td></td>
 </tr>
 </table>
 
