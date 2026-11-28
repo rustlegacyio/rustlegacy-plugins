@@ -73,7 +73,8 @@ public class Kits : RustPlugin
 
 	public override void OnPlayerConnected( RustPlayer player ) => SetButton( player, "kits", "Kits", "/kit", 4 );
 
-	long Now() => DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond;
+	// TimeSpan is not available in the script engine: 10,000,000 ticks per second.
+	long Now() => DateTime.UtcNow.Ticks / 10_000_000;
 
 	bool Allowed( RustPlayer p, KitDef kit ) => kit.Permission == "" || HasPermission( p.SteamId, kit.Permission );
 
