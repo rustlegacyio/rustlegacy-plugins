@@ -1,0 +1,440 @@
+# Server plugins
+
+A plugin changes how a Rust Legacy server plays: a PvP arena, kits, teleports, events, custom chat commands. It is a
+single C# file that the server owner drops in a folder. The server runs it with s&box's built-in script engine: no
+build, no tools to install, and no access to the game's source code needed.
+
+Plugins run on the server only. Players need nothing: they join as usual and use the plugin through chat commands.
+
+## 1. Install a plugin
+
+Put the `.cs` file in the `plugins` folder of the game's data folder:
+
+| Server | Folder |
+| --- | --- |
+| Dedicated server | `data/redfive/rustlegacy/plugins/` inside the server folder (next to `rustlegacy_world.json`) |
+| Lobby hosted from the main menu | `data/redfive/rustlegacy/plugins/` inside the s&box install (Steam: `steamapps/common/sbox`) |
+
+Create the folder if it does not exist. The server reads it every 2 seconds: a new or changed file starts within
+2 seconds, a deleted file stops. No restart needed.
+
+- A plugin's settings are in `plugins/config/<Name>.json`, written the first time it runs. Edit the file, then save the plugin file again (or run `rl_plugins_reload`) to apply them.
+- Its saved data (scores, positions...) is in `plugins/data/<Name>.json`.
+- `rl_plugins` in the server console lists the plugins and whether they run. Errors in a plugin show in the server console with the file, line and column; the game keeps running.
+- `rl_plugins_reload` restarts every plugin.
+
+When any plugin file changes, **all** plugins restart (each one's `OnUnloaded`, then `OnLoaded`). Plugins should keep
+what matters in their data file, as Arena does.
+
+### Admins and admin-only plugins
+
+Admins are the host of a lobby, the accounts with the `admin` claim in `config/users.json` (dedicated server, see the
+hosting guide) and the players made admin from **Admin > Players**. Plugins check it with `IsAdmin( player )`, and
+their admin commands answer "is for admins" to everyone else.
+
+To keep a whole plugin for admins, whatever its own settings say, list it in `rl_plugins_admin_only` (server console or
+command line, kept from one start to the next):
+
+```
+rl_plugins_admin_only Give,Creative
+```
+
+Players who are not admins then do not see its commands, buttons, menus, HUD texts or markers, and its commands refuse
+them. The plugin still runs for everyone (NoMobs keeps blocking mobs). `rl_plugins` shows "admins only" next to it.
+
+### Groups and permissions
+
+Plugins share groups and permissions, like on Oxide: a plugin asks "may this player use `kits.vip`?", and the server
+owner decides who may, by putting players in groups and granting permissions to groups. Everyone is in `default`;
+admins (and members of the `admin` group) have every permission. A permission ending in `.*` grants all those under
+it (`kits.*`), `*` grants everything. It is all kept in `plugins/permissions.json`.
+
+From the server console (or an admin's console):
+
+| Command | Does |
+| --- | --- |
+| `rl_perm list` | Groups, their permissions, and the permissions the plugins declared |
+| `rl_perm show <player\|group>` | A player's groups, or a group's permissions |
+| `rl_perm group <name> [parent]` | Create a group, optionally inheriting another (`rl_perm group supporter`, `rl_perm group vip supporter`) |
+| `rl_perm delete <group>` | Delete a group |
+| `rl_perm add <player> <group>`, `rl_perm remove <player> <group>` | Put a player in a group or take them out: a name of someone online, or a SteamID |
+| `rl_perm grant <group\|player> <perm>`, `rl_perm revoke ...` | Give or take back a permission |
+
+With [Groups.cs](https://rustlegacy.io/plugins/Groups.cs), admins do the same in game (`/group`, with a menu).
+
+Only install plugins you trust. A plugin can do anything an admin can: give items, teleport, kill, kick. It cannot
+read or write files outside the game's data folder, reach the internet or touch the players' computers (the script
+engine blocks it).
+
+## 2. Ready-made plugins
+
+Thirteen plugins come with the game's documentation. Download one, put it in the `plugins` folder, done. Their buttons sit
+at the top left of the inventory screen; the keys are **Server plugin key 1 to 4** (H, J, K and N by default), which
+each player can change in the s&box key bindings.
+
+### Arena
+
+[Arena.cs](https://rustlegacy.io/plugins/Arena.cs) is a PvP training area, after the Legacy *ArenaMiniGames* plugin.
+Players type `/arena join` (or use the **Arena** button, key 3) to fight. They respawn in the arena when they die, lose
+nothing, and get their own inventory and position back with `/arena leave`. Fighters only hurt each other: nobody
+outside can hit them, bots and animals leave them alone, and nobody can be hurt in the first 3 seconds at a spawn point.
+It works on a PvE server too (`rl_pvp 0`).
+
+| Mode | Rules |
+| --- | --- |
+| `ffa` (free for all) | Everyone gets the same kit. The first to 15 kills wins the round |
+| `randomkit` | The kit changes at each death (M4, MP5A4, shotgun, bolt action rifle, revolver...). The first to 15 kills wins |
+| `gungame` | Each kill gives the next weapon of the list. The first to get a kill with the last one (the rock) wins |
+
+Set it up:
+
+1. Copy `Arena.cs` into the `plugins` folder.
+2. As an admin (or the host of a lobby), stand where a fighter should appear and type `/arena addspawn`. Repeat for each spawn point (a few, spread around the area you picked). `/arena clearspawns` removes them all.
+3. Pick the mode with `/arena mode ffa`, `randomkit` or `gungame`, or from the Arena button's menu.
+4. Kits, kills per round, respawn delay and spawn protection are in `plugins/config/Arena.json`.
+
+| Command | Who | Does |
+| --- | --- | --- |
+| `/arena menu` | everyone | The Arena menu (also the Arena button): join, leave, best players, and the mode and spawn points for admins |
+| `/arena join` | everyone | Save your inventory and position, get the kit, go to a spawn point |
+| `/arena leave` | fighters | Back where you were, with your own inventory |
+| `/arena top` | everyone | The 5 best killers and their rounds won |
+| `/arena mode <mode>` | admins | Change the mode; a new round starts |
+| `/arena addspawn`, `/arena clearspawns` | admins | Spawn points |
+
+Fighters who disconnect, or are in the arena when the server stops or the plugin restarts, get their things back.
+
+### Creative
+
+[Creative.cs](https://rustlegacy.io/plugins/Creative.cs): everyone can fly. The **Fly** button (key 1) or `/fly` turns
+it on and off; flying players are back in the air after a respawn. `AdminOnly` in `plugins/config/Creative.json` keeps
+it to admins.
+
+### Give
+
+[Give.cs](https://rustlegacy.io/plugins/Give.cs): an item menu like the admin menu's. The **Give** button (key 2) or
+`/give` opens it: items by category, a search box, one click gives a full stack. `/give <item> [amount]` gives directly
+(`/give Wood 500`). Admins only by default: set `AdminOnly` to `false` in `plugins/config/Give.json` on a creative
+server.
+
+### Airdrop
+
+[Airdrop.cs](https://rustlegacy.io/plugins/Airdrop.cs) shows where the supply drops are. When a plane drops a crate,
+every player gets a chat line with its distance, direction and map square; a marker follows each crate on screen and
+on the map (G), and the top right corner of the HUD shows the nearest one. `/airdrop` lists the crates. Each player
+chooses what they see, kept across visits: `/airdrop settings` opens a menu of switches, `/airdrop chat|hud|marker on|off`
+changes one part, `/airdrop off` and `/airdrop on` all of them. A part switched off in `plugins/config/Airdrop.json` is
+off for everyone. In Legacy players found drops by watching the plane and the smoke:
+this plugin makes that race shorter, so it is up to each server.
+
+### NoMobs
+
+[NoMobs.cs](https://rustlegacy.io/plugins/NoMobs.cs): no zombies and no mutants (and, if you want, no wildlife or only
+some species, in `BlockedSpecies`: `"Wolf"`, `"Bear"`...). Those already on the island are removed when it starts; their
+spawn points stay idle while it runs. Remove the file and they come back by themselves within `rl_mob_respawn` (5
+minutes by default). Admins: `/mobs` shows what is blocked, `/mobs zombie|mutant|animal on|off` changes it. The AI
+survivors are not mobs: `rl_bots 0` turns them off.
+
+### ServerInfo
+
+[ServerInfo.cs](https://rustlegacy.io/plugins/ServerInfo.cs): your server's welcome window, with your logo as a banner,
+your rules and buttons to the other plugins (`/info`, or the **Info** button). New players see it once; the logo can
+also stay in the top left corner of the HUD. Put your image addresses in `plugins/config/ServerInfo.json` (see
+**Images** below for where they can be hosted).
+
+### Presents
+
+[Presents.cs](https://rustlegacy.io/plugins/Presents.cs): Christmas presents scattered on the island; walk onto one
+to open it (a few random items and a coin sound). Opened presents come back elsewhere every 10 minutes. The present
+and the sound are not in the game: they come from the s&box cloud (see **Models and sounds from the s&box cloud**), and
+players download them when they join. Admins: `/presents spawn`, `/presents clear`.
+
+### Legendary
+
+[Legendary.cs](https://rustlegacy.io/plugins/Legendary.cs): custom items made from the game's own, each with its own
+color on its icon, a frame of that color in the inventory and its name in that color: a Golden M4 (25 % more damage, a
+tighter spread, and a gun painted gold in hand), a green Hunter's Bow and a blue Survivor's Medkit that stacks to 10. Admins give them with
+`/legendary`. They stay in inventories, boxes and the world save; if the plugin is removed, they turn back into the
+plain M4, bow and medkit, and become legendary again when it comes back.
+
+### AlphaWolf
+
+[AlphaWolf.cs](https://rustlegacy.io/plugins/AlphaWolf.cs): a custom mob. Every 20 minutes an Alpha Wolf (half again
+as big, black, 500 health, more leather and fat when butchered) appears somewhere on the island and everyone is told
+the map square. Admins: `/alpha` spawns one in front of them, `/alpha clear` removes it.
+
+### Kits
+
+[Kits.cs](https://rustlegacy.io/plugins/Kits.cs): kits claimed with `/kit` or the **Kits** button (key 4), each with its
+own waiting time and, if wanted, a permission: `starter` for everyone (every 30 minutes), `vip` for the `vip` group
+(`kits.vip`, every hour), `admin` for admins (`kits.admin`). Players see the kits they cannot claim, locked, so they
+know what VIP brings. Add kits in `plugins/config/Kits.json`; a kit with `"Permission": "kits.event"` is claimed by
+whoever gets that permission (`rl_perm grant event kits.event`).
+
+### ReservedSlots
+
+[ReservedSlots.cs](https://rustlegacy.io/plugins/ReservedSlots.cs): priority access. The last slots of the server (2 by
+default) are kept for the players with `reservedslots.use` (the `vip` group, and admins): when only those are left,
+anyone else is refused with a message and tries again later. s&box has no waiting line while connecting, so this is
+how a priority queue works here: VIPs always find a slot.
+
+### Home
+
+[Home.cs](https://rustlegacy.io/plugins/Home.cs): a perk kept for a group. Players with `home.use` (the `vip` group,
+and admins) save a home with `/sethome` and go back with `/home` (10 seconds standing still, once every 15 minutes;
+admins at once). Everyone else is told it is a VIP perk.
+
+### Groups
+
+[Groups.cs](https://rustlegacy.io/plugins/Groups.cs): admins manage groups in game. `/group` opens a menu with every
+player online under each group (a click puts them in or takes them out); `/group add <player> <group>`,
+`/group remove`, `/group create <name> [parent]`, `/group grant <group> <perm>`, `/group revoke`, `/group info`.
+
+Kits, ReservedSlots and Home each give their permission to the `vip` group the first time they run; after that the
+server owner decides (`rl_perm revoke vip home.use` sticks).
+
+## 3. Test on your own computer
+
+You do not need a dedicated server to try a plugin, or to write one:
+
+1. Put the plugin in the s&box install's `data/redfive/rustlegacy/plugins/` folder.
+2. Start Rust Legacy, pick **host game** in the main menu. Your lobby runs the plugin; its messages and errors are in the s&box console.
+3. Edit and save the file while you play: it restarts within 2 seconds.
+
+To test a dedicated server before opening it to players, start `sbox-server` on your own computer as in the hosting
+guide and join it with `connect <id>` (the id comes from `status` in the server console).
+
+## 4. Write a plugin
+
+A plugin is one file, `<Name>.cs`, that declares `public class <Name> : RustPlugin`. The class name must match the file
+name. It overrides the hooks it needs and calls the helpers of `RustPlugin`.
+
+```csharp
+using RustLegacy;
+
+public class Welcome : RustPlugin
+{
+	public override void OnLoaded()
+	{
+		AddCommand( "online", cmd => Reply( cmd.Player, $"{Players.Count()} players online" ), "How many players are online" );
+	}
+
+	public override void OnPlayerConnected( RustPlayer player )
+	{
+		Broadcast( $"{player.DisplayName} washed up on the beach." );
+	}
+}
+```
+
+### Hooks
+
+They run on the server. Override only the ones you need.
+
+| Hook | When |
+| --- | --- |
+| `void OnLoaded()` | The plugin starts (server start, or a plugin file changed) |
+| `void OnUnloaded()` | The plugin stops. Its commands and timers are removed for you |
+| `void OnPlayerConnected( RustPlayer player )` | A player appears on the server |
+| `string CanConnect( PluginConnection c )` | Someone asks to join, before they appear: return a text to refuse them with it (reserved slots, whitelist), `null` to let them in. `c.SteamId`, `c.Name`, `c.IsAdmin` |
+| `void OnPlayerDisconnected( RustPlayer player )` | A player leaves, before their sleeper and inventory are saved |
+| `bool? CanTakeDamage( RustPlayer victim, RustLegacy.DamageInfo info )` | A player is about to take damage. `false`: no damage. `true`: damage even with `rl_pvp 0`. `null`: the server's rules decide. `info.Attacker` is the GameObject that hit (null for the environment) |
+| `void OnPlayerDeath( RustPlayer player, RustLegacy.DamageInfo info )` | A player died. Their inventory is still full |
+| `bool? CanDropDeathBag( RustPlayer player )` | `false`: no bag on death, the inventory is lost |
+| `Vector3? OnPlayerRespawn( RustPlayer player )` | A player respawns. Return a position to replace the sleeping bag or the beach |
+| `bool? CanSpawnAnimal( string kind, string species, Vector3 position )` | A zombie, mutant or animal is about to appear. `kind`: `zombie`, `mutant` or `animal`; `species`: "Wolf", "Fast Zombie"... `false`: it does not appear, its spawn point tries again later |
+| `void OnAirdrop( SupplyCrate crate )` | A plane dropped a crate (it is still falling). `crate.WorldPosition` follows it; `crate.IsValid` turns false when it is gone |
+| `void OnPlayerRespawned( RustPlayer player )` | A player respawned, with the starting Rock, Bandage and Torch |
+
+For hooks that return a value, the first plugin (in file name order) that returns something other than `null` decides.
+
+### Helpers
+
+| Helper | Does |
+| --- | --- |
+| `AddCommand( "name", cmd => ..., "help", adminOnly, "args" )` | Chat command `/name`. `cmd.Player` typed it, `cmd.Args` holds the words after it, `cmd.Arg( 0 )` the first one in lower case ("" if missing). It shows in `/help` and in the chat's suggestions while typing, with `args` (for example `"join \| leave"`) |
+| `After( seconds, () => ... )`, `Every( seconds, () => ... )` | Run code later, once or repeatedly |
+| `Reply( player, text )`, `Broadcast( text )` | Chat line for one player, or everyone, starting with `[Name]`. Rich text: see below |
+| `Puts( text )` | Line in the server console |
+| `Players`, `FindPlayer( nameOrSteamId )` | Connected players |
+| `Give( player, "M4", 1 )`, `GiveKit( player, "kevlar" )` | Items by their name in the admin menu; kits of the admin menu (`starter`, `kevlar`, `builder`, `raider`, `mining`, `research`, `medical`, `resources`) |
+| `SaveInventory( player )`, `RestoreInventory( player, saved )` | Copy an inventory and put it back. The copy can go in your data file |
+| `Respawn( player )` | Respawn a dead player now, without a sleeping bag |
+| `IsAdmin( player )` | The host of a lobby, or an admin of the dedicated server (`admin` claim in `users.json`, or made admin from Admin > Players). Commands with `adminOnly` use it. The server owner can also reserve a whole plugin for admins (`rl_plugins_admin_only`, section 1) |
+| `SetButton( player, "id", "label", "/command", key )`, `RemoveButton( player, "id" )` | A button in the player's inventory screen that runs a chat command. `key` 1 to 4 also binds it to **Server plugin key N** (0: no key). Same `id` again: the button is updated (its label can show a state, "Fly: ON") |
+| `ShowMenu( player, menu )`, `CloseMenu( player )` | A window with buttons, see below |
+| `SetFly( player, on )` | Fly like an admin (it stops at death). `player.IsFlying` tells the state |
+| `SetHudText( player, "id", text, corner, image )`, `RemoveHudText( player, "id" )` | Rich text on the player's HUD, in a corner: `topleft`, `top`, `topright` (default) or `right`, with an optional image above it (see **Images**). Same `id` again: replaced. Update it from a timer (`Every`) to show a score or a distance |
+| `SetMarker( player, "id", position, label )`, `RemoveMarker( player, "id" )` | A marker on a point of the world: its label and ground distance float over the point (at the screen's edge when it is out of view), with a flag on the map (G). Same `id` again: moved |
+| `Meters( a, b )`, `Compass( from, to )`, `MapCell( position )` | Ground distance in meters; direction on the game's map ("north-east"); map square ("F7") |
+| `RegisterPermission( "kits.vip" )` | Declare a permission of your plugin (listed by `rl_perm list`) |
+| `HasPermission( steamId, "kits.vip" )` | May this player use it? Admins may use everything |
+| `InGroup( steamId, "vip" )`, `GroupsOf( steamId )`, `AllGroups` | Groups of a player, all groups |
+| `CreateGroup( "vip", parent )`, `AddToGroup( steamId, "vip" )`, `RemoveFromGroup( ... )` | Manage groups (saved at once) |
+| `GrantPermission( groupOrSteamId, perm )`, `RevokePermission( ... )` | Manage permissions |
+| `PlayerCount`, `MaxPlayers` | Players connected and slots of the server |
+| `LoadConfig<T>()` | Settings from `plugins/config/<Name>.json`, written with `T`'s defaults the first time |
+| `SaveConfig( config )` | Write the settings back (an admin changed them in game) |
+| `LoadData<T>()`, `SaveData( data )` | Your data in `plugins/data/<Name>.json`, kept across restarts: scores, positions, each player's settings (Airdrop keeps what every player chose to see). `T` is a class of your file with properties `{ get; set; }`; lists and dictionaries work |
+| `Scene`, `Name` | The server's scene, and the plugin's name |
+
+### Rich text
+
+`Reply`, `Broadcast` and menu texts accept the rich text tags Oxide authors know from Unity: `<b>bold</b>`,
+`<i>italic</i>`, `<u>underline</u>`, `<s>strike</s>`, `<color=#ff8800>colour</color>` (or a colour name:
+`<color=orange>`), `<size=20>size</size>` (8 to 40). Any other tag is shown as typed, so a player's name cannot inject
+anything. `[Name]` is added in front of every line in the plugin's colour.
+
+### Buttons, keys and menus
+
+Players never run plugin code: a button, a key or a menu entry runs one of the plugin's chat commands, with the same
+rights as typing it. So a plugin only has to write its commands, then point buttons at them.
+
+```csharp
+public override void OnPlayerConnected( RustPlayer player )
+{
+	SetButton( player, "shop", "Shop", "/shop", 4 );   // inventory screen + Server plugin key 4
+}
+
+void OnShop( ChatCommand cmd )
+{
+	var menu = new PluginMenu { Title = "Shop", Text = "Pick a <b>kit</b>." };
+	menu.Buttons.Add( new PluginMenuButton { Label = "Starter", Command = "/shop starter", Item = "Stone Hatchet", Group = "Kits" } );
+	menu.Buttons.Add( new PluginMenuButton { Label = "Kevlar", Command = "/shop kevlar", Item = "Kevlar Vest", Group = "Kits" } );
+	ShowMenu( cmd.Player, menu );
+}
+```
+
+| `PluginMenu` | |
+| --- | --- |
+| `Title`, `Text`, `Image` | Window title; text under it (rich text); a banner image above the text |
+| `Buttons` | `PluginMenuButton`: `Label`, `Command`, `Image` (icon from an image address) or `Item` (icon of that item), `Group` (heading; consecutive buttons with the same group sit under it), `Selected` (highlighted) |
+| `Search` | A search box that filters the buttons (long lists) |
+| `KeepOpen` | The window stays open after a click (Give uses it to give several items) |
+
+Buttons, menus, HUD texts and markers are removed when the plugins restart: set them again in `OnLoaded` (for the players already there)
+and `OnPlayerConnected`.
+
+### Images
+
+Menus (`Image` of a menu or a button) and HUD texts (`image`) can show a picture from the web: an `https://` address on
+one of these image hosts, which every player's game accepts: `i.imgur.com`, `cdn.discordapp.com`,
+`media.discordapp.net`, `raw.githubusercontent.com`, `avatars.githubusercontent.com`,
+`user-images.githubusercontent.com` and `rustlegacy.io`. Any other address is ignored. The list is fixed in the game:
+connections go through Steam's relay so a server never learns its players' IP addresses, and an image on the server
+owner's own website would give them away. Upload a logo to Imgur or a Discord channel and copy the image's address.
+
+### Custom items
+
+A plugin can make new items out of the game's own with `DefineItem`, in `OnLoaded`:
+
+```csharp
+var m4 = ItemDatabase.Find( "M4" );
+var golden = new PluginItem { Id = "legendary_golden_m4", Base = "M4", Title = "Golden M4", Description = "Hits harder." };
+golden.Stats["Damage"] = m4.Damage * 1.25f;
+DefineItem( golden );
+Give( player, "Golden M4" );
+```
+
+| `PluginItem` | |
+| --- | --- |
+| `Id` | Unique and stable: it is what the world save keeps. Prefix it with your plugin's name |
+| `Base` | The game item it is made from. It keeps that item's model, sounds and rules: ammo, crafting, durability, building |
+| `Title`, `Description` | What players see |
+| `Icon` | An image address (see **Images**) or another item's name to borrow its icon; empty: the base's |
+| `Tint` | Its color, `"#rrggbb"`: on its icon, as a frame around it in the inventory, on its name, and on its model in hand. Give every custom item one, so players can tell it from its base at a glance |
+| `PaintModel` | `true`: its model in hand is painted all in `Tint` (a golden gun) instead of only tinted, since a tint barely shows on a dark weapon |
+| `Stats` | Values changed, by name: `Damage`, `DamageMin`, `Spread`, `FireRate`, `ClipSize`, `MaxStack`, `ReloadTime`, `Range`, `MaxUses`... any number of the item's definition |
+
+`Give( player, "Golden M4" )` gives it by its title or its id, and `IsItem( stack, "legendary_golden_m4" )` tells if a
+stack is one. A custom item never stacks with its base, but it counts as its base wherever the game counts items: a
+custom ammo is fired like the plain ammo, a custom wood burns and builds like wood. A placed custom item (a sleeping
+bag, a box) becomes its base once placed. If its plugin is removed, the item stays where it is as its base, and comes
+back when the plugin does. Plugins cannot add a new kind of item (a new model or weapon behaviour) yet.
+
+### Custom mobs
+
+`DefineMob` makes a mob out of a game species, and `SpawnMob` places it (or a game species: `SpawnMob( "Wolf", at )`):
+
+```csharp
+var alpha = new PluginMob { Name = "Alpha Wolf", Base = "Wolf", Health = 500, Damage = 35, Scale = 1.5f, Aggressive = "yes", Tint = "#5a5a5a" };
+alpha.Loot.Add( new PluginMobLoot { Item = "Leather", Min = 15, Max = 20 } );
+DefineMob( alpha );
+var animal = SpawnMob( "Alpha Wolf", position );
+```
+
+| `PluginMob` | |
+| --- | --- |
+| `Name`, `Base` | Its name, and the game species it is made from: Chicken, Rabbit, Boar, Stag, Wolf, Bear, Mutant Wolf, Mutant Bear, Zombie, Fast Zombie, Slow Zombie |
+| `Health`, `Damage` | 0: the base's |
+| `Speed`, `Scale` | Multipliers, 1 = the base's |
+| `Aggressive` | `"yes"` hunts players, `"no"` flees, empty: as its base |
+| `Tint` | A colour on its skin, `"#rrggbb"` |
+| `Loot` | What butchering it gives (`PluginMobLoot`: `Item`, `Min`, `Max`); empty: the base's |
+
+It keeps its base's model and animations: the models of the s&box cloud have none of the Legacy animations, so a mob
+cannot use one. Custom mobs are removed when the plugins restart (spawn them again in `OnLoaded` if you want them to
+stay); game species spawned with `SpawnMob` stay like any animal.
+
+### Models and sounds from the s&box cloud
+
+Every public model and sound on [sbox.game](https://sbox.game) can be used by a plugin through its package name
+(`facepunch.present_box`, `igrotronika.coin1`...). The server mounts it and the players download it when they join,
+as s&box does for maps. Packages only bring content: models, materials, sounds, never code.
+
+| Helper | Does |
+| --- | --- |
+| `UsePackage( "org.package" )` | Mount a package on the server now (call it in `OnLoaded`), so players get it while they join |
+| `SpawnProp( asset, position, yaw, solid )` | Place an object: `asset` is a model package or a model path of the game. It appears on every player's screen as soon as the model is loaded, with a collision if `solid`. It is removed when the plugins restart and is not saved with the world: keep its positions in your data. Returns its `GameObject` |
+| `RemoveProp( prop )` | Remove an object this plugin placed |
+| `PlaySound( asset, position )` | Play a sound for every player: a sound package or a `.sound` path of the game |
+
+Find packages on sbox.game (models and sounds), or with the `Package.FindAsync` search of s&box. Mind their size:
+every player downloads them.
+
+On a player (`RustPlayer`): `DisplayName`, `SteamId`, `Health`, `IsDead`, `WorldPosition`,
+`Teleport( position )`, `Notify( text )` (popup), `Inventory` (`Clear()`, `Give(...)`, `Count(...)`), `Heal( amount )`.
+
+These names, the hooks and the helpers are the plugin API. The rest of the game is reachable too (every public
+class), but it can change from one update to the next without notice: plugins that stay on the API keep working.
+
+### Script engine rules
+
+The script engine runs most of C#, with a few differences. The error messages tell you what to change; these are the
+ones you will meet first:
+
+- Write `RustLegacy.DamageInfo`, not `DamageInfo`: s&box has a type with the same name, and the hook would not match ("No approved virtual base method matches").
+- Test objects with `x != null`. `x.IsValid()` fails when `x` is null.
+- No `static` fields or properties that change, and no `static` computed properties (`static long Now => ...`): keep state in fields of your plugin class and write a method (`long Now() => ...`).
+- Callbacks take one parameter at most (`Action`, `Action<T>`, `Func<T>`, `Func<T, TResult>`): that is why commands receive one `cmd`.
+- LINQ lambdas sometimes need a plain loop instead ("Cannot infer an unambiguous compatible delegate signature"), for instance over a `Dictionary`.
+- No `switch` expressions, `lock` or `goto`. Use `if` / `else`.
+- `List.RemoveAll( x => ... )` takes a `Predicate`, which the script engine does not pass: remove in a backwards `for` loop.
+- Helper classes in your file are shared by every plugin: give them your plugin's name as a prefix (`ArenaConfig`, not `Config`).
+- Async: only named `async Task` methods, resumed each tick; `Task.Delay` is not available. Use `After` instead.
+- `out var` sometimes fails ("needs value arguments whose types are known"): declare the variable first (`int n = 0; int.TryParse( s, out n )`).
+
+Facepunch's documentation of the script engine: <https://sbox.game/dev/doc/code/scripting/>.
+
+[Arena.cs](https://rustlegacy.io/plugins/Arena.cs) is a complete example: chat commands, a menu and a button, config,
+saved data, inventories, damage rules, deaths and respawns. [Creative.cs](https://rustlegacy.io/plugins/Creative.cs) and
+[Give.cs](https://rustlegacy.io/plugins/Give.cs) are short ones, [Airdrop.cs](https://rustlegacy.io/plugins/Airdrop.cs) shows HUD texts, markers and per-player settings, [NoMobs.cs](https://rustlegacy.io/plugins/NoMobs.cs) blocks spawns and [ServerInfo.cs](https://rustlegacy.io/plugins/ServerInfo.cs) shows images [Presents.cs](https://rustlegacy.io/plugins/Presents.cs) uses models and sounds from the cloud, [Legendary.cs](https://rustlegacy.io/plugins/Legendary.cs) defines custom items and [AlphaWolf.cs](https://rustlegacy.io/plugins/AlphaWolf.cs) a custom mob.
+
+## 5. Share a plugin
+
+The server browser shows the plugins of a lobby (on its line and in the selected server's panel), and its search box
+finds lobbies by plugin name. A dedicated server only shows how many plugins it runs: Steam keeps 128 characters of data
+per dedicated server, and the game's own data already fill them. For now, share the `.cs` file directly (GitHub, Discord). Tell server owners which version of Rust Legacy you tested it
+with.
+
+The ready-made plugins and this guide are on GitHub, under the MIT license:
+[rustlegacyio/rustlegacy-plugins](https://github.com/rustlegacyio/rustlegacy-plugins). Bug reports and pull requests
+are welcome there.
+
+A plugin list is planned, so players and server owners can find them in one place. What it will need from authors:
+
+- One public file per plugin, or a GitHub repository with the `.cs` file at its root.
+- A header comment: what it does, its commands, its settings.
+- A version and the Rust Legacy version it was tested with.
+
+Two places are considered: a page on this site fed by a list of GitHub repositories (a plugin is added by pull request),
+and s&box addon packages on sbox.game (s&box's documentation says addons can carry script files for games that load them; not tried yet). The choice will be announced here.
