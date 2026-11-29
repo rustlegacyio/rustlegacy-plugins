@@ -68,7 +68,7 @@ engine blocks it).
 
 ## 2. Ready-made plugins
 
-Thirteen plugins come with the game's documentation, also on GitHub with screenshots:
+Seventeen plugins come with the game's documentation, also on GitHub with screenshots:
 [rustlegacyio/rustlegacy-plugins](https://github.com/rustlegacyio/rustlegacy-plugins). Download one, put it in the `plugins` folder, done. Their buttons sit
 at the top left of the inventory screen; the keys are **Server plugin key 1 to 4** (H, J, K and N by default), which
 each player can change in the s&box key bindings.
@@ -212,6 +212,12 @@ give two with `/teleporter [player]`; a player places them, and using one (E, **
 once every 30 seconds. Two pads per player. The pad is a Small Stash with a metal plate from the s&box cloud as its
 model: the short file is a starting point for your own objects.
 
+### Rally
+
+[Rally.cs](https://rustlegacy.io/plugins/Rally.cs): a custom car, the Rally: an orange Catamount with a stronger engine
+(top speed 90 instead of 71.5). Admins put one in front of them with `/rally`. The cars stay in the world and the
+save; if the plugin is removed, the Rallies already out keep their color and speed.
+
 Kits, ReservedSlots and Home each give their permission to the `vip` group the first time they run; after that the
 server owner decides (`rl_perm revoke vip home.use` sticks).
 
@@ -298,6 +304,16 @@ that returns something other than `null` decides.
 | --- | --- |
 | `bool? CanSpawnAnimal( string kind, string species, Vector3 position )` | A zombie, mutant or animal is about to appear. `kind`: `zombie`, `mutant` or `animal`; `species`: "Wolf", "Fast Zombie"... `false`: it does not appear, its spawn point tries again later |
 | `void OnAirdrop( SupplyCrate crate )` | A plane dropped a crate (it is still falling). `crate.WorldPosition` follows it; `crate.IsValid` turns false when it is gone |
+
+**Vehicles** (see **Vehicles** below)
+
+| Hook | When |
+| --- | --- |
+| `bool? CanEnterVehicle( RustPlayer player, Vehicle vehicle )` | A player is about to take the wheel of a free car. `false`: refused, they get "You cannot drive this" |
+| `void OnVehicleEnter( RustPlayer player, Vehicle vehicle )` | A player took the wheel |
+| `void OnVehicleExit( RustPlayer player, Vehicle vehicle )` | The driver got out: the use key, death, a teleport, the car removed or blown up |
+| `bool? CanDamageVehicle( Vehicle vehicle, RustLegacy.DamageInfo info )` | A car is about to lose health: bullets, blows, explosions, and crashes (`info.Type` Generic, `info.Attacker` the driver who rammed). `false`: no damage. It comes before the server's PvP rule: shots at a driver hit the car, even with `rl_pvp 0`, so on a PvP-off server this is where a plugin protects other people's cars |
+| `void OnVehicleDestroyed( Vehicle vehicle, RustLegacy.DamageInfo info )` | A car blew up: its driver is already out, the wreck takes its place. `info.Attacker` destroyed it |
 
 A few of them at work:
 
@@ -494,6 +510,41 @@ It keeps its base's model and animations: the models of the s&box cloud have non
 cannot use one. Custom mobs are removed when the plugins restart (spawn them again in `OnLoaded` if you want them to
 stay); game species spawned with `SpawnMob` stay like any animal.
 
+### Vehicles
+
+`DefineVehicle` makes a car out of the game's Catamount, in `OnLoaded`; `SpawnVehicle` places one:
+
+```csharp
+DefineVehicle( new PluginVehicle { Name = "Rally", Base = "Catamount", TopSpeed = 90f, Tint = "#8a1408" } );
+var car = SpawnVehicle( "Rally", position, yaw );
+```
+
+| Helper | Does |
+| --- | --- |
+| `DefineVehicle( vehicle )` | Add a car to the game: the console command `vehicle.spawn Rally` places it too |
+| `SpawnVehicle( name, position, yaw )` | Place a car, yours or `"Catamount"`, facing `yaw` (degrees, 0 = +X). Returns its `Vehicle`, null for an unknown name (with a warning in the console) |
+| `RemoveVehicle( vehicle )` | Remove a car, any car, without a wreck. Its driver gets out first |
+
+| `PluginVehicle` | |
+| --- | --- |
+| `Name`, `Base` | Its name (64 characters at most), and the car it is made from: `"Catamount"` (also when empty), or a car of a plugin that loaded before this one (plugins load in file name order). Any other base: a warning in the console and the car is not defined |
+| `Model` | Its body: a model package of the s&box cloud (see **Models and sounds from the s&box cloud**) or a model path of the game; empty: the base's. Until the package is downloaded, the car shows the Catamount's body. Its collision is the model's bounding box, and the Catamount's wheels, seat and lights are moved in proportion to it. Pick a model facing +X, about the size of a car: each side of that box is kept between a quarter and four times the Catamount's. A model that does not load leaves the Catamount's body, with a warning in the console |
+| `Tint` | A colour on its body, `"#rrggbb"`. The Catamount's black body is repainted all in it (its stripes go); it shows brighter than its code (the Rally's `#8a1408` is orange). Over a `Skin` it is multiplied onto the skin instead |
+| `Skin` | A skin of the game for the Catamount's body: `"rust"` or `"flames"` (placeholders for now, the same names will get the final paint), any case. Empty: the base's. A name the game does not know: no skin, the black paint (not the base's skin). A cloud `Model` keeps its own look. The car still goes grey as it is damaged, and its wreck looks like every other |
+| `Health` | 0: the base's (Catamount 800) |
+| `TopSpeed` | The engine's top speed setting, m/s (Catamount 71.5), 1 to 150 |
+| `Mass` | kg (Catamount 1500), 100 to 20000 |
+| `MaxTurn`, `MinTurn` | Steering angle in degrees at low and at top speed (Catamount 15 and 10), 1 to 60 |
+| `EngineSound` | A sound name of the game (Catamount `"car_engine"`); an unknown name is silent |
+| `RepairItem`, `RepairAmount` | The item that repairs it (players hold E next to it), by its title (Catamount `"Metal Fragments"`), and how many of it repair it from 0 to full (Catamount 50), 1 to 10000. A game item only: a plugin's custom item (`DefineItem`) is not found. A title that is no item: it cannot be repaired |
+
+0 or empty keeps the base's value, and a value out of range is brought back in range: a car stays drivable whatever the
+numbers. On a `Vehicle`: `Name`, `Health`, `MaxHealth`, `Driver` (a `RustPlayer`, null when empty), `WorldPosition`,
+`Eject()` (the driver gets out).
+
+Cars stay when the plugins restart and are saved with the world. Each car carries its whole definition: if the plugin is
+removed, the cars already out keep their model, color and speed, and only new ones can no longer be spawned.
+
 ### Models and sounds from the s&box cloud
 
 Every public model and sound on [sbox.game](https://sbox.game) can be used by a plugin through its package name
@@ -511,7 +562,7 @@ Find packages on sbox.game (models and sounds), or with the `Package.FindAsync` 
 every player downloads them.
 
 On a player (`RustPlayer`): `DisplayName`, `SteamId`, `Health`, `IsDead`, `WorldPosition`,
-`Teleport( position )`, `Notify( text )` (popup), `Inventory` (`Clear()`, `Give(...)`, `Count(...)`), `Heal( amount )`.
+`Teleport( position )` (a driver gets out of his car first), `Notify( text )` (popup), `Inventory` (`Clear()`, `Give(...)`, `Count(...)`), `Heal( amount )`.
 
 These names, the hooks and the helpers are the plugin API. The rest of the game is reachable too (every public
 class), but it can change from one update to the next without notice: plugins that stay on the API keep working.
@@ -537,7 +588,7 @@ hook or a library call becomes the line below.
 | `OnDoorToggle` | `CanUseDoor( player, door )` |
 | `OnItemCraft` | `CanCraft( player, item, amount )` |
 | `OnAirdrop( Vector3 )` | `OnAirdrop( crate )`: `crate.WorldPosition` |
-| (no Oxide hook) | `OnGather`, `CanSpawnAnimal`, `CanDropDeathBag`, `OnDeployableUse` |
+| (no Oxide hook) | `OnGather`, `CanSpawnAnimal`, `CanDropDeathBag`, `OnDeployableUse`, the vehicle hooks (Legacy had no cars) |
 | `rust.SendChatMessage`, `SendReply` | `Reply( player, text )` |
 | `rust.BroadcastChat` | `Broadcast( text )` |
 | `rust.Notice`, `rust.InventoryNotice` | `player.Notify( text )` |
@@ -568,7 +619,7 @@ Facepunch's documentation of the script engine: <https://sbox.game/dev/doc/code/
 
 [Arena.cs](https://rustlegacy.io/plugins/Arena.cs) is a complete example: chat commands, a menu and a button, config,
 saved data, inventories, damage rules, deaths and respawns. [Creative.cs](https://rustlegacy.io/plugins/Creative.cs) and
-[Give.cs](https://rustlegacy.io/plugins/Give.cs) are short ones, [Airdrop.cs](https://rustlegacy.io/plugins/Airdrop.cs) shows HUD texts, markers and per-player settings, [NoMobs.cs](https://rustlegacy.io/plugins/NoMobs.cs) blocks spawns and [ServerInfo.cs](https://rustlegacy.io/plugins/ServerInfo.cs) shows images [Presents.cs](https://rustlegacy.io/plugins/Presents.cs) uses models and sounds from the cloud, [Legendary.cs](https://rustlegacy.io/plugins/Legendary.cs) defines custom items and [AlphaWolf.cs](https://rustlegacy.io/plugins/AlphaWolf.cs) a custom mob. [Chat.cs](https://rustlegacy.io/plugins/Chat.cs) uses `OnPlayerChat` and chat tags, [Remover.cs](https://rustlegacy.io/plugins/Remover.cs) the building helpers and `CanDamageBuilding`, [Teleporter.cs](https://rustlegacy.io/plugins/Teleporter.cs) makes a new object (`Model`, `UseLabel`, `OnDeployableUse`, `CanBuild`).
+[Give.cs](https://rustlegacy.io/plugins/Give.cs) are short ones, [Airdrop.cs](https://rustlegacy.io/plugins/Airdrop.cs) shows HUD texts, markers and per-player settings, [NoMobs.cs](https://rustlegacy.io/plugins/NoMobs.cs) blocks spawns and [ServerInfo.cs](https://rustlegacy.io/plugins/ServerInfo.cs) shows images [Presents.cs](https://rustlegacy.io/plugins/Presents.cs) uses models and sounds from the cloud, [Legendary.cs](https://rustlegacy.io/plugins/Legendary.cs) defines custom items and [AlphaWolf.cs](https://rustlegacy.io/plugins/AlphaWolf.cs) a custom mob. [Chat.cs](https://rustlegacy.io/plugins/Chat.cs) uses `OnPlayerChat` and chat tags, [Remover.cs](https://rustlegacy.io/plugins/Remover.cs) the building helpers and `CanDamageBuilding`, [Teleporter.cs](https://rustlegacy.io/plugins/Teleporter.cs) makes a new object (`Model`, `UseLabel`, `OnDeployableUse`, `CanBuild`), [Rally.cs](https://rustlegacy.io/plugins/Rally.cs) a custom car (`DefineVehicle`, `SpawnVehicle`).
 
 ## 5. Share a plugin
 

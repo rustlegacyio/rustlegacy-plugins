@@ -5,7 +5,7 @@
 <br>
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-d0452c)](LICENSE)
-[![Plugins](https://img.shields.io/badge/plugins-16-f2eade?labelColor=1b1b1b)](#-the-plugins)
+[![Plugins](https://img.shields.io/badge/plugins-17-f2eade?labelColor=1b1b1b)](#-the-plugins)
 ![C#](https://img.shields.io/badge/C%23-one_file_each-512BD4?logo=dotnet&logoColor=white)
 [![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/4ASt3cURrD)
 [![Play on s&box](https://img.shields.io/badge/play-s%26box-f2eade?logo=steam&logoColor=white&labelColor=1b1b1b)](https://sbox.game/redfive/rustlegacy)
@@ -15,7 +15,7 @@
 </div>
 
 Plugins change how a **[Rust Legacy](https://rustlegacy.io)** server plays: a PvP arena, kits, homes, VIP slots,
-airdrop markers, custom items and mobs. Each one is **a single C# file**: drop it in the server's `plugins` folder and
+airdrop markers, custom items, mobs and cars. Each one is **a single C# file**: drop it in the server's `plugins` folder and
 it runs within 2 seconds. No build, no SDK, no restart, and players need nothing.
 
 ## ⚡ Install a plugin
@@ -177,12 +177,19 @@ model from the s&box cloud.<br>
 </tr>
 <tr>
 <td valign="top">
+<a href="Rally.cs"><img src=".github/assets/screenshots/Rally.jpg" alt="Rally"></a>
+
+### 🏎️ [Rally](Rally.cs)
+A custom car: an orange Catamount with a stronger engine. The cars stay in the world and the save, even if the plugin
+is removed.<br>
+<code>/rally</code> (admins)
+</td>
+<td valign="top">
 
 ### ✍️ Your plugin here
 Wrote a plugin? Open a pull request or share it on [Discord](https://discord.gg/4ASt3cURrD).
 The [guide](GUIDE.md#4-write-a-plugin) shows everything a plugin can do.
 </td>
-<td></td>
 </tr>
 </table>
 
@@ -219,7 +226,7 @@ on your own computer. The [📖 plugin guide](GUIDE.md) covers it all:
 - 🪝 [Hooks](GUIDE.md#hooks): connections, damage, deaths, respawns, mob spawns, airdrops
 - 🧰 [Helpers](GUIDE.md#helpers): chat commands, timers, items and kits, inventories, groups and permissions, config and saved data
 - 🖱️ [Buttons, keys and menus](GUIDE.md#buttons-keys-and-menus), [rich text](GUIDE.md#rich-text), [images](GUIDE.md#images)
-- 🗡️ [Custom items](GUIDE.md#custom-items) and 🐺 [custom mobs](GUIDE.md#custom-mobs)
+- 🗡️ [Custom items](GUIDE.md#custom-items), 🐺 [custom mobs](GUIDE.md#custom-mobs) and 🏎️ [vehicles](GUIDE.md#vehicles)
 - ☁️ [Models and sounds from the s&box cloud](GUIDE.md#models-and-sounds-from-the-sbox-cloud)
 - ⚠️ [Script engine rules](GUIDE.md#script-engine-rules): what the sandbox allows
 
