@@ -531,6 +531,7 @@ var car = SpawnVehicle( "Rally", position, yaw );
 | `Model` | Its body: a model package of the s&box cloud (see **Models and sounds from the s&box cloud**) or a model path of the game; empty: the base's. Until the package is downloaded, the car shows the Catamount's body. Its collision is the model's bounding box, and the Catamount's wheels, seat and lights are moved in proportion to it. Pick a model facing +X, about the size of a car: each side of that box is kept between a quarter and four times the Catamount's. A model that does not load leaves the Catamount's body, with a warning in the console |
 | `Tint` | A colour on its body, `"#rrggbb"`. The Catamount's black body is repainted all in it (its stripes go); it shows brighter than its code (the Rally's `#8a1408` is orange). Over a `Skin` it is multiplied onto the skin instead |
 | `Skin` | A skin of the game for the Catamount's body: `"rust"` or `"flames"` (placeholders for now, the same names will get the final paint), any case. Empty: the base's. A name the game does not know: no skin, the black paint (not the base's skin). A cloud `Model` keeps its own look. The car still goes grey as it is damaged, and its wreck looks like every other |
+| `Icon` | Its picture on its tiles in the admin menu (World tab, VEHICLES): an image address (see **Images**). Empty: the base's; a car made from the Catamount without one shows a `?` |
 | `Health` | 0: the base's (Catamount 800) |
 | `TopSpeed` | The engine's top speed setting, m/s (Catamount 71.5), 1 to 150 |
 | `Mass` | kg (Catamount 1500), 100 to 20000 |
