@@ -624,10 +624,11 @@ saved data, inventories, damage rules, deaths and respawns. [Creative.cs](https:
 
 ## 5. Share a plugin
 
-The server browser shows the plugins of a lobby: on its line, and in a window opened from the selected server's panel,
+The server browser shows the plugins of a server: on its line, and in a window opened from the selected server's panel,
 which describes those of [rustlegacy-plugins](https://github.com/rustlegacyio/rustlegacy-plugins). Its search box finds
-lobbies by plugin name. A dedicated server only shows how many plugins it runs: Steam keeps 128 characters of data
-per dedicated server, and the game's own data already fill them. For now, share the `.cs` file directly (GitHub, Discord). Tell server owners which version of Rust Legacy you tested it
+servers by plugin name. A dedicated server sends their names to the rustlegacy.io server directory (`rl_directory_enabled`,
+in the hosting guide), which also lists them on <https://rustlegacy.io/servers>; with the directory off, the browser only
+shows how many plugins it runs. For now, share the `.cs` file directly (GitHub, Discord). Tell server owners which version of Rust Legacy you tested it
 with.
 
 The ready-made plugins and this guide are on GitHub, under the MIT license:
