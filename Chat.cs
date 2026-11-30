@@ -3,7 +3,8 @@
 // Admins: /mute <player> [minutes] (60 by default), /unmute <player>. A muted player's lines do not go out, they are
 // told for how long.
 // Install: copy this file into the server's data folder, plugins/Chat.cs. Settings: plugins/config/Chat.json (Tags:
-// group, text, colour, in order; BannedWords: replaced by stars, whatever their case).
+// group, text, colour, icon and its tooltip, in order: Icon is a Material icon name, "star", or an https image from Imgur, Discord or
+// GitHub; admins without one get the game's shield. BannedWords: replaced by stars, whatever their case).
 // Script engine rules: test objects with != null, no static fields that change, callbacks with one parameter at most.
 using RustLegacy;
 
@@ -12,6 +13,9 @@ public class ChatTag
 	public string Group { get; set; } = "";
 	public string Text { get; set; } = "";
 	public string Color { get; set; } = "#ffffff";
+	public string Icon { get; set; } = "";
+	/// <summary>The icon's tooltip; empty: the text.</summary>
+	public string Tooltip { get; set; } = "";
 }
 
 public class ChatConfig
@@ -19,7 +23,7 @@ public class ChatConfig
 	public List<ChatTag> Tags { get; set; } = new List<ChatTag>
 	{
 		new ChatTag { Group = "admin", Text = "[Admin]", Color = "#ff5a3c" },
-		new ChatTag { Group = "vip", Text = "[VIP]", Color = "#ffd200" },
+		new ChatTag { Group = "vip", Text = "[VIP]", Color = "#ffd200", Icon = "star" },
 	};
 	public List<string> BannedWords { get; set; } = new List<string>();
 }
@@ -55,7 +59,7 @@ public class Chat : RustPlugin
 		{
 			if ( (tag.Group == "admin" && IsAdmin( p )) || InGroup( p.SteamId, tag.Group ) )
 			{
-				SetChatTag( p, tag.Text, tag.Color );
+				SetChatTag( p, tag.Text, tag.Color, tag.Icon, tag.Tooltip );
 				return;
 			}
 		}

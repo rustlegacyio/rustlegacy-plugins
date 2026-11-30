@@ -194,9 +194,9 @@ player online under each group (a click puts them in or takes them out); `/group
 ### Chat
 
 [Chat.cs](https://rustlegacy.io/plugins/Chat.cs): a tag before the name of admins (`[Admin]`) and of the `vip` group
-(`[VIP]`) in the public chat, a word filter (the words of `BannedWords` in `plugins/config/Chat.json` become stars)
+(`[VIP]`, with a star) in the public chat, a word filter (the words of `BannedWords` in `plugins/config/Chat.json` become stars)
 and a mute: admins type `/mute <player> [minutes]` (60 by default) and `/unmute <player>`. Add a tag for any group in
-the settings.
+the settings, with an icon: a Material icon name or an image address (`Icon`), and its tooltip (`Tooltip`).
 
 ### Remover
 
@@ -355,7 +355,7 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `ShowMenu( player, menu )`, `CloseMenu( player )` | A window with buttons, see below |
 | `SetFly( player, on )` | Fly like an admin (it stops at death). `player.IsFlying` tells the state |
 | `SetFrozen( player, on )` | Freeze a player: they cannot walk or jump, they can still look, shoot and talk (jail, AFK check, an admin's freeze). `player.IsFrozen` tells the state. Released when the plugins restart |
-| `SetChatTag( player, "[VIP]", "#ffcc00" )` | A tag before the player's name in the public chat, for everyone (a group, a clan). `""` removes it. Removed when the plugins restart: set it again in `OnLoaded` and `OnPlayerConnected` |
+| `SetChatTag( player, "[VIP]", "#ffcc00", "star", "Supporter" )` | A tag before the player's name in the public chat, for everyone (a group, a clan), with an optional icon before it: the name of a [Material icon](https://fonts.google.com/icons) (`"star"`, `"verified"`, `"gavel"`), in the tag's color, or an image address (see **Images**). Admins already have a shield; an icon replaces it. The last value is the icon's tooltip, the tag by default; give one to a tag that is just an icon: `SetChatTag( player, "", "#ffcc00", "star", "VIP" )`. `""` for both removes it. Removed when the plugins restart: set it again in `OnLoaded` and `OnPlayerConnected` |
 | `SetHudText( player, "id", text, corner, image )`, `RemoveHudText( player, "id" )` | Rich text on the player's HUD, in a corner: `topleft`, `top`, `topright` (default) or `right`, with an optional image above it (see **Images**). Same `id` again: replaced. Update it from a timer (`Every`) to show a score or a distance |
 | `SetMarker( player, "id", position, label )`, `RemoveMarker( player, "id" )` | A marker on a point of the world: its label and ground distance float over the point (at the screen's edge when it is out of view), with a flag on the map (G). Same `id` again: moved |
 | `Meters( a, b )`, `Compass( from, to )`, `MapCell( position )` | Ground distance in meters; direction on the game's map ("north-east"); map square ("F7") |
@@ -431,7 +431,7 @@ and `OnPlayerConnected`.
 
 ### Images
 
-Menus (`Image` of a menu or a button) and HUD texts (`image`) can show a picture from the web: an `https://` address on
+Menus (`Image` of a menu or a button), HUD texts (`image`) and chat tags (`SetChatTag`'s icon) can show a picture from the web: an `https://` address on
 one of these image hosts, which every player's game accepts: `i.imgur.com`, `cdn.discordapp.com`,
 `media.discordapp.net`, `raw.githubusercontent.com`, `avatars.githubusercontent.com`,
 `user-images.githubusercontent.com` and `rustlegacy.io`. Any other address is ignored. The list is fixed in the game:
