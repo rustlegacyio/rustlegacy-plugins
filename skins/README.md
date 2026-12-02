@@ -49,3 +49,28 @@ their own texture. Items sharing a line share their models, so one skin fits the
 | Stone Hatchet, Uber Stone Hatchet | [stonehatchet.png](stonehatchet.png) (1024 × 1024) | [stonehatchet.png](stonehatchet.png) (1024 × 1024) |
 | Supply Signal | [supplysignal.png](supplysignal.png) (512 × 512) | [supplysignal.png](supplysignal.png) (512 × 512) |
 | Torch | [torch.png](torch.png) (1024 × 512) | [torch.png](torch.png) (1024 × 512) |
+
+## Worn armor
+
+A custom armor's `Texture` replaces the color texture of the piece it is worn as, on the body the others see (and on the
+corpse). `Tint` with `PaintModel` paints it all in that color, `Tint` alone tints its texture. The skin and the other
+pieces keep theirs, and so do the first-person sleeves.
+
+| Armor | `Texture` (worn) |
+| --- | --- |
+| Cloth Helmet | [worn_dusty_cloth_shemaug.png](worn_dusty_cloth_shemaug.png) (1024 × 512) |
+| Leather Helmet | [worn_black_woolyhat.png](worn_black_woolyhat.png) (1024 × 512) |
+| Kevlar Helmet | [worn_dark_kevlarhat.png](worn_dark_kevlarhat.png) (1024 × 512) |
+| Rad Suit Helmet | [worn_plastic_scrub_shemaug.png](worn_plastic_scrub_shemaug.png) (1024 × 512) |
+| Cloth Vest | [worn_dusty_cloth_tshirt.png](worn_dusty_cloth_tshirt.png) (1024 × 512) |
+| Leather Vest | [worn_red_hoody.png](worn_red_hoody.png) (1024 × 512) |
+| Kevlar Vest | [worn_kevlar_vest.png](worn_kevlar_vest.png) (1024 × 512) |
+| Rad Suit Vest | [worn_plastic_scrub_torso_suit.png](worn_plastic_scrub_torso_suit.png) (1024 × 512) |
+| Cloth Pants | [worn_cloth_shorts.png](worn_cloth_shorts.png) (1024 × 512) |
+| Leather Pants | [worn_jean_pants.png](worn_jean_pants.png) (1024 × 1024) |
+| Kevlar Pants | [worn_black_kevlar_pants.png](worn_black_kevlar_pants.png) (1024 × 1024) |
+| Rad Suit Pants | [worn_plastic_scrub_pants.png](worn_plastic_scrub_pants.png) (1024 × 1024) |
+| Cloth Boots | [worn_dusty_cloth_feet_wrap.png](worn_dusty_cloth_feet_wrap.png) (1024 × 1024) |
+| Leather Boots | [worn_brown_leather_boots.png](worn_brown_leather_boots.png) (1024 × 1024) |
+| Kevlar Boots | [worn_black_leather_boots.png](worn_black_leather_boots.png) (1024 × 1024) |
+| Rad Suit Boots | [worn_plastic_scrub_feet_wrap.png](worn_plastic_scrub_feet_wrap.png) (1024 × 1024) |
