@@ -322,7 +322,7 @@ that returns something other than `null` decides.
 | Hook | When |
 | --- | --- |
 | `void OnItemAdded( RustPlayer player, ItemDefinition item, int amount )` | Items entered a player's inventory: picked up, taken from a box or a body, crafted, given, or the respawn kit. Not gathering (`OnGather`), not a move within the inventory, not the inventory found again when connecting |
-| `bool? CanUseItem( RustPlayer player, ItemDefinition item )` | A player is about to eat, heal, study a blueprint or draw blood. `false`: nothing happens and nothing is used up |
+| `bool? CanUseItem( RustPlayer player, ItemDefinition item )` | A player is about to eat, heal (themself or the player in front), study a blueprint or draw blood. `false`: nothing happens and nothing is used up |
 | `void OnItemUsed( RustPlayer player, ItemDefinition item )` | After its effect: where a custom item gets an effect of its own. `IsItem( item, "id" )` tells which |
 
 #### World
