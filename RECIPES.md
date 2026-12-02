@@ -1,0 +1,226 @@
+# Plugin recipes
+
+Three plugins built step by step, each a complete file to copy. The [plugin guide](GUIDE.md) explains every hook and
+helper they use. To try one, follow **3. Test on your own computer** in the guide.
+
+## A new weapon (variant and skin)
+
+A **Marksman M4**: an M4 that hits harder and spreads less, with a smaller clip, its own colour and an animated skin.
+Admins give it with `/marksman`.
+
+1. Create `plugins/MarksmanM4.cs` with a class of the same name.
+2. In `OnLoaded`, start from the game's M4 (`ItemDatabase.Find`) and change its numbers in `Stats`.
+3. Give it a `Tint`, so players tell it from a plain M4 at a glance.
+4. Add the skin: `Texture` for the first person view, `WorldTexture` for the model the others see. The example below uses
+   the guide's liquid metal frames; for your own picture, paint over the M4's two textures from the
+   [skins folder](https://github.com/rustlegacyio/rustlegacy-plugins/tree/main/skins) and put their addresses instead.
+5. Register an admin command that gives it.
+
+```csharp
+using RustLegacy;
+
+public class MarksmanM4 : RustPlugin
+{
+	public override string Description => "The Marksman M4: harder hits, tighter spread, an animated skin. Admins: /marksman";
+
+	public override void OnLoaded()
+	{
+		var m4 = ItemDatabase.Find( "M4" );
+		var dir = "https://raw.githubusercontent.com/rustlegacyio/rustlegacy-plugins/main/skins/examples/liquid_metal/";
+		var frames = "";
+		foreach ( var n in new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 8, 7, 6, 5, 4, 3, 2 } ) frames += dir + "0" + n + ".jpg ";
+
+		var marksman = new PluginItem
+		{
+			Id = "marksmanm4_rifle", Base = "M4", Title = "Marksman M4", Description = "Hits harder, spreads less, holds 20.",
+			Tint = "#c8ccd4", Texture = frames, WorldTexture = frames, TextureFps = 6,
+		};
+		marksman.Stats["Damage"] = m4.Damage * 1.2f;
+		marksman.Stats["DamageMin"] = m4.DamageMin * 1.2f;
+		marksman.Stats["Spread"] = m4.Spread * 0.6f;
+		marksman.Stats["ClipSize"] = 20;
+		DefineItem( marksman );
+
+		AddCommand( "marksman", OnMarksman, "Give yourself or a player a Marksman M4", true, "[player]" );
+	}
+
+	void OnMarksman( ChatCommand cmd )
+	{
+		var target = cmd.Args.Length > 0 ? FindPlayer( cmd.Args[0] ) : cmd.Player;
+		if ( target == null ) { Reply( cmd.Player, "No such player." ); return; }
+		Give( target, "Marksman M4" );
+		Reply( cmd.Player, $"Marksman M4 given to {target.DisplayName}." );
+	}
+}
+```
+
+The item keeps everything else of the M4: its ammo, its sounds, its crafting. If the plugin is removed, the rifles in
+the world turn back into plain M4s, and come back when it returns.
+
+## A shop
+
+A **coin shop**: players earn coins by playing (every minute online, every kill) and spend them on items in a window.
+The coins show on the HUD and are kept across restarts.
+
+1. Put the prices in a config class, so the server owner can change them in `plugins/config/CoinShop.json`.
+2. Keep each player's coins in a data class, saved in `plugins/data/CoinShop.json`.
+3. Pay coins with a timer (`Every`) and in `OnPlayerDeath`, for the killer.
+4. Add a `/shop` command and a button in the inventory screen that runs it. Each item of the window runs `/shop <number>`.
+5. On a click, check the coins again (they may have changed since the window opened), take them and give the item.
+
+```csharp
+using RustLegacy;
+
+public class CoinShopOffer
+{
+	public string Item { get; set; } = "";
+	public int Amount { get; set; } = 1;
+	public int Price { get; set; }
+}
+
+public class CoinShopConfig
+{
+	public int CoinsPerMinute { get; set; } = 2;
+	public int CoinsPerKill { get; set; } = 10;
+	public List<CoinShopOffer> Offers { get; set; } = new List<CoinShopOffer>
+	{
+		new CoinShopOffer { Item = "Bandage", Amount = 5, Price = 10 },
+		new CoinShopOffer { Item = "Small Medkit", Amount = 2, Price = 25 },
+		new CoinShopOffer { Item = "Hatchet", Amount = 1, Price = 30 },
+		new CoinShopOffer { Item = "Revolver", Amount = 1, Price = 120 },
+		new CoinShopOffer { Item = "9mm Ammo", Amount = 30, Price = 50 },
+	};
+}
+
+public class CoinShopData
+{
+	/// <summary>SteamID → coins.</summary>
+	public Dictionary<string, int> Coins { get; set; } = new Dictionary<string, int>();
+}
+
+public class CoinShop : RustPlugin
+{
+	public override string Description => "Coins earned by playing and by kills, spent in a shop. /shop or the Shop button";
+
+	CoinShopConfig _config;
+	CoinShopData _data;
+
+	public override void OnLoaded()
+	{
+		_config = LoadConfig<CoinShopConfig>();
+		_data = LoadData<CoinShopData>();
+		AddCommand( "shop", OnShop, "Spend your coins", false, "[item number]" );
+		foreach ( var p in Players ) Welcome( p );
+		Every( 60f, () => { foreach ( var p in Players ) if ( !p.IsDead ) Add( p, _config.CoinsPerMinute ); SaveData( _data ); } );
+	}
+
+	public override void OnUnloaded() => SaveData( _data );
+
+	public override void OnPlayerConnected( RustPlayer player ) => Welcome( player );
+
+	void Welcome( RustPlayer player )
+	{
+		SetButton( player, "shop", "Shop", "/shop" );
+		Hud( player );
+	}
+
+	public override void OnPlayerDeath( RustPlayer player, RustLegacy.DamageInfo info )
+	{
+		var killer = info.Attacker != null ? info.Attacker.Components.GetInAncestorsOrSelf<RustPlayer>() : null;
+		if ( killer != null && killer != player ) Add( killer, _config.CoinsPerKill );
+	}
+
+	int Coins( RustPlayer player ) => _data.Coins.ContainsKey( player.SteamId ) ? _data.Coins[player.SteamId] : 0;
+
+	void Add( RustPlayer player, int amount )
+	{
+		_data.Coins[player.SteamId] = Coins( player ) + amount;
+		Hud( player );
+	}
+
+	void Hud( RustPlayer player ) => SetHudText( player, "coins", $"<b>{Coins( player )}</b> coins" );
+
+	void OnShop( ChatCommand cmd )
+	{
+		int pick = 0;
+		if ( cmd.Args.Length > 0 && int.TryParse( cmd.Args[0], out pick ) && pick >= 1 && pick <= _config.Offers.Count )
+			Buy( cmd.Player, _config.Offers[pick - 1] );
+		ShowMenu( cmd.Player, Window( cmd.Player ) );
+	}
+
+	void Buy( RustPlayer player, CoinShopOffer offer )
+	{
+		if ( Coins( player ) < offer.Price ) { player.Notify( $"You need {offer.Price} coins." ); return; }
+		Add( player, -offer.Price );
+		Give( player, offer.Item, offer.Amount );
+		player.Notify( $"Bought {offer.Amount} {offer.Item}" );
+	}
+
+	PluginMenu Window( RustPlayer player )
+	{
+		var menu = new PluginMenu { Title = "Shop", Text = $"You have <b>{Coins( player )}</b> coins.", KeepOpen = true };
+		for ( var i = 0; i < _config.Offers.Count; i++ )
+		{
+			var o = _config.Offers[i];
+			var label = o.Amount > 1 ? $"{o.Amount} × {o.Item}" : o.Item;
+			menu.Buttons.Add( new PluginMenuButton { Label = $"{label} · {o.Price} coins", Item = o.Item, Command = $"/shop {i + 1}" } );
+		}
+		return menu;
+	}
+}
+```
+
+## A hardcore server
+
+Rules that make every life count:
+
+| Rule | Hook |
+| --- | --- |
+| Half the resources from every node, tree and carcass | `OnGather` |
+| No bag on death: the inventory is lost | `CanDropDeathBag` |
+| Players can always hurt each other, even with `rl_pvp 0` | `CanTakeDamage` |
+| No crafting of Explosive Charges | `CanCraft` |
+
+1. Return half the amount from `OnGather`. A hit often gives a single resource, so keep each player's odd half and
+   give it on their next hit: halving 1 would otherwise give 0 or, rounded up, 1.
+2. Return `false` from `CanDropDeathBag`.
+3. In `CanTakeDamage`, return `true` when the attacker is a player. Return `null` otherwise: animals and falls follow the
+   game's rules.
+4. In `CanCraft`, refuse the items of a list and tell the player why.
+
+```csharp
+using RustLegacy;
+
+public class Hardcore : RustPlugin
+{
+	public override string Description => "Hardcore: half gathering, inventory lost on death, PvP always on, no explosives crafting.";
+
+	/// <summary>Each player's half resource left over, given with their next hit (SteamID → 0 or 1).</summary>
+	Dictionary<string, int> _carry = new Dictionary<string, int>();
+
+	public override int? OnGather( RustPlayer player, ItemDefinition item, int amount )
+	{
+		var total = amount + (_carry.ContainsKey( player.SteamId ) ? _carry[player.SteamId] : 0);
+		_carry[player.SteamId] = total % 2;
+		return total / 2;
+	}
+
+	public override bool? CanDropDeathBag( RustPlayer player ) => false;
+
+	public override bool? CanTakeDamage( RustPlayer victim, RustLegacy.DamageInfo info )
+	{
+		var attacker = info.Attacker != null ? info.Attacker.Components.GetInAncestorsOrSelf<RustPlayer>() : null;
+		return attacker != null && attacker != victim ? true : null;
+	}
+
+	public override bool? CanCraft( RustPlayer player, ItemDefinition item, int amount )
+	{
+		if ( item.Title != "Explosive Charge" ) return null;
+		player.Notify( "No explosives crafting on this server." );
+		return false;
+	}
+}
+```
+
+Write the rules where players see them before they join: in the server's name or description, and in a welcome
+window ([ServerInfo.cs](https://rustlegacy.io/plugins/ServerInfo.cs)).
