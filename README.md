@@ -5,12 +5,12 @@
 <br>
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-d0452c)](LICENSE)
-[![Plugins](https://img.shields.io/badge/plugins-17-f2eade?labelColor=1b1b1b)](#-the-plugins)
+[![Plugins](https://img.shields.io/badge/plugins-18-f2eade?labelColor=1b1b1b)](#-the-plugins)
 ![C#](https://img.shields.io/badge/C%23-one_file_each-512BD4?logo=dotnet&logoColor=white)
 [![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/4ASt3cURrD)
 [![Play on s&box](https://img.shields.io/badge/play-s%26box-f2eade?logo=steam&logoColor=white&labelColor=1b1b1b)](https://sbox.game/redfive/rustlegacy)
 
-**[🌐 Website](https://rustlegacy.io)** · **[🎮 Play](https://sbox.game/redfive/rustlegacy)** · **[💬 Discord](https://discord.gg/4ASt3cURrD)** · **[📖 Plugin guide](GUIDE.md)** · **[📊 Server dashboard](https://github.com/rustlegacyio/rustlegacy-dashboard)**
+**[🌐 Website](https://rustlegacy.io)** · **[🎮 Play](https://sbox.game/redfive/rustlegacy)** · **[💬 Discord](https://discord.gg/4ASt3cURrD)** · **[📖 Plugin guide](GUIDE.md)** · **[🍳 Recipes](RECIPES.md)** · **[📊 Server dashboard](https://github.com/rustlegacyio/rustlegacy-dashboard)**
 
 </div>
 
@@ -185,6 +185,15 @@ is removed.<br>
 <code>/rally</code> (admins)
 </td>
 <td valign="top">
+<a href="ClearSky.cs"><img src=".github/assets/screenshots/ClearSky.jpg" alt="ClearSky"></a>
+
+### ☀️ [ClearSky](ClearSky.cs)
+No rain and no storm: a clear sky all the time, for an arena or a build server. Remove the file and the showers come
+back.
+</td>
+</tr>
+<tr>
+<td valign="top">
 
 ### ✍️ Your plugin here
 Wrote a plugin? Open a pull request or share it on [Discord](https://discord.gg/4ASt3cURrD).
@@ -196,6 +205,13 @@ The [guide](GUIDE.md#4-write-a-plugin) shows everything a plugin can do.
 Kits, ReservedSlots and Home give their permission to the `vip` group the first time they run. After that, the server
 owner decides: `rl_perm add <player> vip`, `rl_perm revoke vip home.use`... (see
 [Groups and permissions](GUIDE.md#groups-and-permissions)).
+
+---
+
+## 🎨 Weapon skins
+
+A custom item can wear your own picture on the weapon in hand, still or animated. The **[skins](skins/)** folder has the
+texture of every weapon and tool to paint over, and what to do next.
 
 ---
 
