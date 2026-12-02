@@ -2,8 +2,11 @@
 // half, and you wake up with half your health. Every minute alive earns a point; every hour of points is a level, and each
 // level adds 10 to your maximum health, up to 200 (the health bar grows with it). A death keeps your level.
 //   /level    your level, points and maximum health
+// The Rad Tonic, a drink made at a workbench from a can of beans and anti-radiation pills, clears 300 rads; half the guns
+// found in crates come as a Rad Tonic instead, and the 9mm Pistol costs twice its metal.
 // It shows the plugin rules of the game: Metabolism (hunger, cold...), SetSetting (server settings, put back when the
-// plugin stops) and SetMaxHealth (a maximum per player).
+// plugin stops), SetMaxHealth (a maximum per player), DefineRecipe and RecipeOf, OnLootSpawned, OnItemAdded and
+// OnItemUsed.
 // Install: copy this file into the server's data folder, plugins/Survival.cs.
 // Script engine rules: test objects with != null, no static fields that change, callbacks with one parameter at most.
 using RustLegacy;
@@ -21,12 +24,20 @@ public class SurvivalConfig
 	public int PointsPerLevel { get; set; } = 60;
 	public float HealthPerLevel { get; set; } = 10f;
 	public float MaxHealthCap { get; set; } = 200f;
+	/// <summary>Rads a Rad Tonic clears.</summary>
+	public float TonicRads { get; set; } = 300f;
+	/// <summary>Chance for a gun found in loot to come as a Rad Tonic instead (0 to 1).</summary>
+	public float GunToTonicChance { get; set; } = 0.5f;
+	/// <summary>The 9mm Pistol's ingredients are multiplied by this.</summary>
+	public int PistolCostFactor { get; set; } = 2;
 }
 
 public class SurvivalData
 {
 	/// <summary>Points (minutes alive) by SteamID.</summary>
 	public Dictionary<string, int> Points { get; set; } = new();
+	/// <summary>Players who were told what the Rad Tonic does.</summary>
+	public List<string> TonicTold { get; set; } = new();
 }
 
 public class Survival : RustPlugin
@@ -44,6 +55,19 @@ public class Survival : RustPlugin
 		Metabolism.HungerRate = _config.HungerRate;
 		SetSetting( "rl_gather_rate", _config.GatherRate );
 		foreach ( var p in Players ) ApplyLevel( p );
+
+		DefineItem( new PluginItem { Id = "survival_rad_tonic", Base = "Can of Beans", Title = "Rad Tonic", Tint = "#7cff4a",
+			Description = $"A bitter green drink. Clears {_config.TonicRads:0} rads." } );
+		var tonic = new PluginRecipe { Result = "survival_rad_tonic", Workbench = true, KnownByDefault = true, Duration = 5f };
+		tonic.Ingredients["Can of Beans"] = 1;
+		tonic.Ingredients["Anti-Radiation Pills"] = 1;
+		DefineRecipe( tonic );
+		var pistol = RecipeOf( "9mm Pistol" );
+		if ( pistol != null )
+		{
+			foreach ( var name in pistol.Ingredients.Keys.ToList() ) pistol.Ingredients[name] *= _config.PistolCostFactor;
+			DefineRecipe( pistol );
+		}
 		AddCommand( "level", OnLevel, "Your survival level and maximum health" );
 		Every( 60f, Tick );
 		Every( 300f, Save );
@@ -57,6 +81,31 @@ public class Survival : RustPlugin
 	{
 		ApplyLevel( player );
 		player.Health = player.MaxHealth * _config.SpawnHealthFraction;
+	}
+
+	public override void OnItemUsed( RustPlayer player, ItemDefinition item )
+	{
+		if ( IsItem( item, "survival_rad_tonic" ) ) player.Radiation = MathF.Max( 0f, player.Radiation - _config.TonicRads );
+	}
+
+	public override void OnItemAdded( RustPlayer player, ItemDefinition item, int amount )
+	{
+		if ( !IsItem( item, "survival_rad_tonic" ) || _data.TonicTold.Contains( player.SteamId ) ) return;
+		_data.TonicTold.Add( player.SteamId );
+		Reply( player, $"A <color=#7cff4a>Rad Tonic</color>: drink it to clear {_config.TonicRads:0} rads." );
+	}
+
+	public override void OnLootSpawned( string table, Vector3 position, List<LootDrop> drops )
+	{
+		foreach ( var drop in drops )
+		{
+			var def = ItemDatabase.Find( drop.Item );
+			if ( def != null && def.IsFirearm && Game.Random.Float( 0f, 1f ) < _config.GunToTonicChance )
+			{
+				drop.Item = "survival_rad_tonic";
+				drop.Amount = 1;
+			}
+		}
 	}
 
 	void Tick()

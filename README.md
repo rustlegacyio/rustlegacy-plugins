@@ -198,7 +198,8 @@ back.
 
 ### 🥶 [Survival](Survival.cs)
 A harder island: the cold hurts at night, hunger comes faster, gathering gives half, and you wake up with half your
-health. Every hour alive is a level that adds 10 to your maximum health, up to 200.<br>
+health. Every hour alive is a level that adds 10 to your maximum health, up to 200. A Rad Tonic to craft, guns in crates
+that turn into it, a pistol that costs twice its metal.<br>
 <code>/level</code>
 </td>
 <td valign="top">
