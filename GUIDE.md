@@ -225,6 +225,15 @@ model: the short file is a starting point for your own objects.
 (top speed 90 instead of 71.5). Admins put one in front of them with `/rally`. The cars stay in the world and the
 save; if the plugin is removed, the Rallies already out keep their color and speed.
 
+### Survival
+
+[Survival.cs](https://rustlegacy.io/plugins/Survival.cs): a harder island, and a reward for staying alive. The cold hurts
+at night (3 health a minute), hunger comes half again as fast, gathering gives half, and you wake up with half your
+health. Every minute alive earns a point and every 60 points is a level, which adds 10 to your maximum health, up to 200:
+the health bar grows with it, and a death keeps the level. `/level` shows yours. The numbers are in
+`plugins/config/Survival.json`, the points in `plugins/data/Survival.json`. Remove the file and the server's gathering,
+hunger and health go back to normal.
+
 Kits, ReservedSlots and Home each give their permission to the `vip` group the first time they run; after that the
 server owner decides (`rl_perm revoke vip home.use` sticks).
 
@@ -598,11 +607,50 @@ numbers. On a `Vehicle`: `Name`, `Health`, `MaxHealth`, `Driver` (a `RustPlayer`
 Cars stay when the plugins restart and are saved with the world. Each car carries its whole definition: if the plugin is
 removed, the cars already out keep their model, color and speed, and only new ones can no longer be spawned.
 
+### Player rules and server settings
+
+A player's vitals can be read and changed: `player.Health`, `player.Calories`, `player.Radiation`, `player.Bleeding`
+(health lost every 8 s), `player.Poison`, `player.Temperature` (1 warm by a fire, -1 in the cold of the night, 0 by
+day). Survival wakes players up with half their health:
+
+```csharp
+public override void OnPlayerRespawned( RustPlayer player ) => player.Health = player.MaxHealth * 0.5f;
+```
+
+**Maximum health and calories, per player.** `SetMaxHealth( player, 200 )` and `SetMaxCalories( player, 5000 )` change
+one player's maximums (Legacy: 100 and 3000), read back with `player.MaxHealth` and `player.MaxCalories`. Their health
+bar follows, and the health above a lowered maximum comes down to it. Only the server sets them, so levels, classes or
+VIP perks are safe from cheaters. They are not saved and go back to 100 and 3000 when the plugins restart: keep your
+players' levels in your data and set the maximums again in `OnLoaded` (for the players online) and
+`OnPlayerConnected`. Survival does exactly that.
+
+**Metabolism, for the whole server.** `Metabolism` holds multipliers of the game's metabolism, 1 by default (Legacy):
+
+| Value | Multiplies |
+| --- | --- |
+| `Metabolism.HungerRate` | Calories burned standing, walking and running |
+| `Metabolism.ColdRate` | Calories burned in the cold |
+| `Metabolism.RadiationRate` | Damage of radiation above 500 rads (not how fast it goes down) |
+| `Metabolism.RegenRate` | Health regeneration, and the calories it costs |
+| `Metabolism.StarvingDamage`, `Metabolism.BleedDamage`, `Metabolism.PoisonDamage` | Damage of hunger, bleeding and poison |
+| `Metabolism.ColdDamagePerMinute` | Not a multiplier, 0 by default: health lost a minute in the cold of the night. In Legacy the cold only burns calories |
+
+They go back to their defaults when the plugins restart: set them in `OnLoaded`. If two plugins set the same value, the
+last one wins.
+
+**Server settings.** `SetSetting( "rl_gather_rate", 0.5f )` changes a server setting as the host would in the console,
+and `GetSetting( "rl_pvp" )` reads one (1 or 0 for on and off). Every setting of the game settings can be changed
+(gathering, crafting, day and night, loot, mobs, bots, cars, decay, PvP...) except the admin menu ones, which are
+refused with a warning. When the plugins stop (plugin removed, file changed, server stopped, even a crash), the
+setting goes back to the value it had before, unless the host typed another value in the meantime: the host's value
+stays.
+
 ### Models and sounds from the s&box cloud
 
 Every public model and sound on [sbox.game](https://sbox.game) can be used by a plugin through its package name
 (`facepunch.present_box`, `igrotronika.coin1`...). The server mounts it and the players download it when they join,
-as s&box does for maps. Packages only bring content: models, materials, sounds, never code.
+as s&box does for maps. Packages only bring content: models, materials, sounds, never code. A package of any other type
+(a library, an addon, a game) is refused with a warning in the server console: its code would run on every player's PC.
 
 | Helper | Does |
 | --- | --- |
@@ -613,6 +661,17 @@ as s&box does for maps. Packages only bring content: models, materials, sounds, 
 
 Find packages on sbox.game (models and sounds), or with the `Package.FindAsync` search of s&box. Mind their size:
 every player downloads them.
+
+**A package never changes behind your back.** The first time a plugin uses a package, the server writes the revision it
+got in `plugins/packages.json` (`{ "facepunch.present_box": 441990 }`) and keeps using that one, even when the author
+publishes a new version. Players always get the server's revision. To pin a revision yourself, write it after a `#`:
+`UsePackage( "facepunch.present_box#285737" )`. To move to the latest version, run
+`rl_plugins_update_packages facepunch.present_box` (or without a name, for all of them) in the server console, then
+restart the server.
+
+**A package can still disappear** if its author deletes it: the server console then says which one is gone, and the
+object is not shown. To keep a package for good, ask its author if you may publish a copy in your own sbox.game
+organisation, and use your copy's name.
 
 On a player (`RustPlayer`): `DisplayName`, `SteamId`, `Health`, `IsDead`, `WorldPosition`,
 `Teleport( position )` (a driver gets out of his car first), `Notify( text )` (popup), `Inventory` (`Clear()`, `Give(...)`, `Count(...)`), `Heal( amount )`.

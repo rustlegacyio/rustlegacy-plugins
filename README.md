@@ -5,7 +5,7 @@
 <br>
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-d0452c)](LICENSE)
-[![Plugins](https://img.shields.io/badge/plugins-18-f2eade?labelColor=1b1b1b)](#-the-plugins)
+[![Plugins](https://img.shields.io/badge/plugins-19-f2eade?labelColor=1b1b1b)](#-the-plugins)
 ![C#](https://img.shields.io/badge/C%23-one_file_each-512BD4?logo=dotnet&logoColor=white)
 [![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/4ASt3cURrD)
 [![Play on s&box](https://img.shields.io/badge/play-s%26box-f2eade?logo=steam&logoColor=white&labelColor=1b1b1b)](https://sbox.game/redfive/rustlegacy)
@@ -193,6 +193,14 @@ back.
 </td>
 </tr>
 <tr>
+<td valign="top">
+<a href="Survival.cs"><img src=".github/assets/screenshots/Survival.jpg" alt="Survival"></a>
+
+### 🥶 [Survival](Survival.cs)
+A harder island: the cold hurts at night, hunger comes faster, gathering gives half, and you wake up with half your
+health. Every hour alive is a level that adds 10 to your maximum health, up to 200.<br>
+<code>/level</code>
+</td>
 <td valign="top">
 
 ### ✍️ Your plugin here
