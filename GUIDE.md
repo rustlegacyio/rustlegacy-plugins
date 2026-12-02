@@ -267,7 +267,7 @@ They run on the server. Override only the ones you need. A hook that returns `bo
 `false` refuses, `true` allows, `null` lets the game's rules decide. For those, the first plugin (in file name order)
 that returns something other than `null` decides.
 
-**Plugin and players**
+#### Plugin and players
 
 | Hook | When |
 | --- | --- |
@@ -278,7 +278,7 @@ that returns something other than `null` decides.
 | `void OnPlayerDisconnected( RustPlayer player )` | A player leaves, before their sleeper and inventory are saved |
 | `string OnPlayerChat( RustPlayer player, string message )` | A player writes in the public chat (not commands or whispers). `null`: the line goes out as it is; `""`: it is blocked; another text goes out instead. Each plugin gets the text the previous one returned |
 
-**Combat, death and respawn**
+#### Combat, death and respawn
 
 | Hook | When |
 | --- | --- |
@@ -288,7 +288,7 @@ that returns something other than `null` decides.
 | `Vector3? OnPlayerRespawn( RustPlayer player )` | A player respawns. Return a position to replace the sleeping bag or the beach |
 | `void OnPlayerRespawned( RustPlayer player )` | A player respawned, with the starting Rock, Bandage and Torch |
 
-**Building, doors and placed objects**
+#### Building, doors and placed objects
 
 | Hook | When |
 | --- | --- |
@@ -298,21 +298,23 @@ that returns something other than `null` decides.
 | `bool? CanUseDoor( RustPlayer player, GameObject door )` | A player opens or closes a placed door. `true`: they may, even locked (clan or friends' doors); `false`: they may not; `null`: owner, code and lock decide |
 | `void OnDeployableUse( RustPlayer player, GameObject deployable )` | A player picked the action of a custom placed object (`UseLabel`, see **Custom items**) |
 
-**Gathering and crafting**
+#### Gathering and crafting
 
 | Hook | When |
 | --- | --- |
 | `int? OnGather( RustPlayer player, ItemDefinition item, int amount )` | A player gathers from ore, a wood pile, a tree or a carcass. Return a number to replace `amount`, what the player gets (0: nothing); the ore, tree or carcass loses the same as without it. Each plugin gets the number the previous one returned |
 | `bool? CanCraft( RustPlayer player, ItemDefinition item, int amount )` | A player starts a craft, before the resources are taken. `false`: refused |
 
-**World**
+#### World
 
 | Hook | When |
 | --- | --- |
 | `bool? CanSpawnAnimal( string kind, string species, Vector3 position )` | A zombie, mutant or animal is about to appear. `kind`: `zombie`, `mutant` or `animal`; `species`: "Wolf", "Fast Zombie"... `false`: it does not appear, its spawn point tries again later |
 | `void OnAirdrop( SupplyCrate crate )` | A plane dropped a crate (it is still falling). `crate.WorldPosition` follows it; `crate.IsValid` turns false when it is gone |
 
-**Vehicles** (see **Vehicles** below)
+#### Vehicles
+
+See **Vehicles** below.
 
 | Hook | When |
 | --- | --- |
