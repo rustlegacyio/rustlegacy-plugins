@@ -140,8 +140,9 @@ survivors are not mobs: `rl_bots 0` turns them off.
 ### ClearSky
 
 [ClearSky.cs](https://rustlegacy.io/plugins/ClearSky.cs): no rain and no storm, a clear sky all the time. The weather is
-the same for the whole island, so it is for the whole server: a shower that starts is stopped at once, before its drops
-fade in, and so are the admin menu's RAIN / STORM and `rl_rain`. Remove the file and the showers come back by themselves.
+the same for the whole island, so it is for the whole server: a shower never starts, and the admin menu's RAIN / STORM
+and `rl_rain` are refused too. Remove the file and the showers come back by themselves. It is the example of
+`CanChangeWeather` and `SetWeather`.
 
 ### ServerInfo
 
@@ -231,8 +232,10 @@ save; if the plugin is removed, the Rallies already out keep their color and spe
 at night (3 health a minute), hunger comes half again as fast, gathering gives half, and you wake up with half your
 health. Every minute alive earns a point and every 60 points is a level, which adds 10 to your maximum health, up to 200:
 the health bar grows with it, and a death keeps the level. `/level` shows yours. The numbers are in
-`plugins/config/Survival.json`, the points in `plugins/data/Survival.json`. Remove the file and the server's gathering,
-hunger and health go back to normal.
+`plugins/config/Survival.json`, the points in `plugins/data/Survival.json`. It also adds a drink, the Rad Tonic (made at
+a workbench from a Can of Beans and Anti-Radiation Pills, everyone knows the recipe), which clears 300 rads; half the guns
+found in crates and airdrops come as a Rad Tonic instead, and the 9mm Pistol costs twice its metal. Remove the file and
+the server's gathering, hunger, health, recipes and loot go back to normal.
 
 Kits, ReservedSlots and Home each give their permission to the `vip` group the first time they run; after that the
 server owner decides (`rl_perm revoke vip home.use` sticks).
@@ -314,12 +317,22 @@ that returns something other than `null` decides.
 | `int? OnGather( RustPlayer player, ItemDefinition item, int amount )` | A player gathers from ore, a wood pile, a tree or a carcass. Return a number to replace `amount`, what the player gets (0: nothing); the ore, tree or carcass loses the same as without it. Each plugin gets the number the previous one returned |
 | `bool? CanCraft( RustPlayer player, ItemDefinition item, int amount )` | A player starts a craft, before the resources are taken. `false`: refused |
 
+#### Items
+
+| Hook | When |
+| --- | --- |
+| `void OnItemAdded( RustPlayer player, ItemDefinition item, int amount )` | Items entered a player's inventory: picked up, taken from a box or a body, crafted, given, or the respawn kit. Not gathering (`OnGather`), not a move within the inventory, not the inventory found again when connecting |
+| `bool? CanUseItem( RustPlayer player, ItemDefinition item )` | A player is about to eat, heal, study a blueprint or draw blood. `false`: nothing happens and nothing is used up |
+| `void OnItemUsed( RustPlayer player, ItemDefinition item )` | After its effect: where a custom item gets an effect of its own. `IsItem( item, "id" )` tells which |
+
 #### World
 
 | Hook | When |
 | --- | --- |
 | `bool? CanSpawnAnimal( string kind, string species, Vector3 position )` | A zombie, mutant or animal is about to appear. `kind`: `zombie`, `mutant` or `animal`; `species`: "Wolf", "Fast Zombie"... `false`: it does not appear, its spawn point tries again later |
 | `void OnAirdrop( SupplyCrate crate )` | A plane dropped a crate (it is still falling). `crate.WorldPosition` follows it; `crate.IsValid` turns false when it is gone |
+| `void OnLootSpawned( string table, Vector3 position, List<LootDrop> drops )` | A loot table was rolled, before its box is filled: world crates, airdrops, animals' and mobs' bags, bots' stashes. Change `drops` (each a `LootDrop` with `Item` and `Amount`): remove, add, change. See **Recipes, loot and weather** |
+| `bool? CanChangeWeather( string next )` | The weather is about to change to `"clear"`, `"rain"` or `"storm"`: a shower drawn by the game, the admin menu, `rl_rain`. `false`: it does not. A plugin's `SetWeather` always goes through |
 
 #### Vehicles
 
@@ -607,6 +620,40 @@ numbers. On a `Vehicle`: `Name`, `Health`, `MaxHealth`, `Driver` (a `RustPlayer`
 Cars stay when the plugins restart and are saved with the world. Each car carries its whole definition: if the plugin is
 removed, the cars already out keep their model, color and speed, and only new ones can no longer be spawned.
 
+### Recipes, loot and weather
+
+**Recipes.** `DefineRecipe( new PluginRecipe { ... } )` in `OnLoaded` adds a recipe or replaces one:
+
+| `PluginRecipe` | |
+| --- | --- |
+| `Result` | What it makes: a game item ("M4") or one of your custom items by its id. A game item that already has a recipe gets yours instead, and the players who knew it still do |
+| `Amount` | How many one craft makes (1) |
+| `Ingredients` | Item name → amount (`recipe.Ingredients["Wood"] = 50;`). A custom item as an ingredient takes only that custom item; a game item takes any of its stacks |
+| `Duration` | Seconds (0: the replaced recipe's, or 1) |
+| `Workbench` | Only near a workbench |
+| `KnownByDefault` | Every player knows it, without a blueprint |
+
+`RecipeOf( "9mm Pistol" )` gives the recipe as it is now, to change and define again (Survival doubles every ingredient),
+`RemoveRecipe( "Pipe Shotgun" )` stops an item from being crafted, `Teach( player, "M4" )` teaches a recipe as a blueprint
+would. When the plugins restart their recipes are forgotten and the game's come back: define yours in `OnLoaded`. Players
+see them in their crafting window at once.
+
+**Loot.** `OnLootSpawned` gets the table's name, the box's position and what was drawn, which you change. The tables you
+meet are the game's own: `junkspawnlist`, `ammospawnlist`, `medicalspawnlist`, `weaponspawnlist`... (crates and barrels
+of the world), `airdrop` (supply drops), `ailootlist` (zombies and mutants), `blueprintspawnlist` (bots' stashes);
+`Puts( table )` in the hook shows them as they come. An item name the game does not know is skipped with a warning.
+
+```csharp
+public override void OnLootSpawned( string table, Vector3 position, List<LootDrop> drops )
+{
+	if ( table == "airdrop" ) drops.Add( new LootDrop { Item = "golden_m4", Amount = 1 } );   // a custom item
+}
+```
+
+**Weather and time.** `Weather` is `"clear"`, `"rain"` or `"storm"` for the whole island, `SetWeather( "storm", true )`
+changes it (`true`: at once, without the 2 minute fade). `Hour` is Legacy's time of day (0 to 24), `SetHour( 21.5f )`
+changes it. `CanChangeWeather` keeps a weather: ClearSky refuses everything but `"clear"`.
+
 ### Player rules and server settings
 
 A player's vitals can be read and changed: `player.Health`, `player.Calories`, `player.Radiation`, `player.Bleeding`
@@ -731,7 +778,7 @@ Facepunch's documentation of the script engine: <https://sbox.game/dev/doc/code/
 
 [Arena.cs](https://rustlegacy.io/plugins/Arena.cs) is a complete example: chat commands, a menu and a button, config,
 saved data, inventories, damage rules, deaths and respawns. [Creative.cs](https://rustlegacy.io/plugins/Creative.cs) and
-[Give.cs](https://rustlegacy.io/plugins/Give.cs) are short ones, [Airdrop.cs](https://rustlegacy.io/plugins/Airdrop.cs) shows HUD texts, markers and per-player settings, [NoMobs.cs](https://rustlegacy.io/plugins/NoMobs.cs) blocks spawns and [ServerInfo.cs](https://rustlegacy.io/plugins/ServerInfo.cs) shows images [Presents.cs](https://rustlegacy.io/plugins/Presents.cs) uses models and sounds from the cloud, [Legendary.cs](https://rustlegacy.io/plugins/Legendary.cs) defines custom items and [AlphaWolf.cs](https://rustlegacy.io/plugins/AlphaWolf.cs) a custom mob. [Chat.cs](https://rustlegacy.io/plugins/Chat.cs) uses `OnPlayerChat` and chat tags, [Remover.cs](https://rustlegacy.io/plugins/Remover.cs) the building helpers and `CanDamageBuilding`, [Teleporter.cs](https://rustlegacy.io/plugins/Teleporter.cs) makes a new object (`Model`, `UseLabel`, `OnDeployableUse`, `CanBuild`), [Rally.cs](https://rustlegacy.io/plugins/Rally.cs) a custom car (`DefineVehicle`, `SpawnVehicle`).
+[Give.cs](https://rustlegacy.io/plugins/Give.cs) are short ones, [Airdrop.cs](https://rustlegacy.io/plugins/Airdrop.cs) shows HUD texts, markers and per-player settings, [NoMobs.cs](https://rustlegacy.io/plugins/NoMobs.cs) blocks spawns and [ServerInfo.cs](https://rustlegacy.io/plugins/ServerInfo.cs) shows images [Presents.cs](https://rustlegacy.io/plugins/Presents.cs) uses models and sounds from the cloud, [Legendary.cs](https://rustlegacy.io/plugins/Legendary.cs) defines custom items and [AlphaWolf.cs](https://rustlegacy.io/plugins/AlphaWolf.cs) a custom mob. [Chat.cs](https://rustlegacy.io/plugins/Chat.cs) uses `OnPlayerChat` and chat tags, [Remover.cs](https://rustlegacy.io/plugins/Remover.cs) the building helpers and `CanDamageBuilding`, [Teleporter.cs](https://rustlegacy.io/plugins/Teleporter.cs) makes a new object (`Model`, `UseLabel`, `OnDeployableUse`, `CanBuild`), [Rally.cs](https://rustlegacy.io/plugins/Rally.cs) a custom car (`DefineVehicle`, `SpawnVehicle`), [Survival.cs](https://rustlegacy.io/plugins/Survival.cs) the player rules, recipes, loot and item hooks, [ClearSky.cs](https://rustlegacy.io/plugins/ClearSky.cs) the weather.
 
 ## 5. Share a plugin
 
