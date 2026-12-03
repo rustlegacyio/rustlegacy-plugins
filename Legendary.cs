@@ -45,7 +45,8 @@ public class Legendary : RustPlugin
 		var ak = new PluginItem { Id = "legendary_ak47", Base = "M4", Title = "AK-47", Description = "Hits harder than the M4, kicks harder too.",
 			Icon = "https://cdn.sbox.game/org/rust/w_ak47/thumb/5778661eda70940b277d1b98e50415b9dce6f8a78d3aa911abf51c802e160717-rgba.png",
 			ViewModel = "rust.v_ak47", ViewOffset = "-6,-7,-149", ViewAngles = "0,3,0", Sight = "AK47_ROOT_Bone 8,-3.07,145.5",
-			WorldModel = "rust.w_ak47", WorldAngles = "20,90,0", WorldScale = 0.42f };
+			Muzzle = "AK47_ROOT_Bone 72,-3.07,139.9",
+			WorldModel = "rust.w_ak47", WorldOffset = "-0.9,3,0", WorldAngles = "0,100,-90", WorldScale = 0.42f };
 		ak.Sequences["deploy"] = "v_ak47u@deploy";
 		ak.Sequences["idle"] = "v_ak47u@idle";
 		ak.Sequences["fire"] = "v_ak47u@fire_1";
@@ -62,8 +63,9 @@ public class Legendary : RustPlugin
 		ak.Stats["Range"] = 160 * 39.37f;   // bullets fly 160 m (inches in the game: 39.37 per meter)
 		ak.Stats["ProjectileSpeed"] = 250 * 39.37f;   // at 250 m/s, slower than the M4's 300
 		ak.Stats["ClipSize"] = 30;
-		ak.Stats["ReloadTime"] = 2.6f;   // seconds; its reload animation is played to last as long
+		ak.Stats["ReloadTime"] = 5.8f;   // seconds (the hotbar slot fills meanwhile); its reload animation is played to last as long
 		ak.Stats["DeployTime"] = 1f;   // seconds before it fires once taken in hand, its deploy animation too
+		ak.Stats["WearRate"] = 0.5f;   // wears half as fast as the game's weapons; LosesCondition / Repairable 0 or 1 work too
 		Define( ak );
 
 		AddCommand( "legendary", OnCommand, "Legendary items", true, "[item name]" );
