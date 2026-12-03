@@ -203,6 +203,14 @@ that turn into it, a pistol that costs twice its metal.<br>
 <code>/level</code>
 </td>
 <td valign="top">
+<a href="Outpost.cs"><img src=".github/assets/screenshots/Outpost.jpg" alt="Outpost"></a>
+
+### 🏕️ [Outpost](Outpost.cs)
+A barter counter: a trader in a pilot's suit swaps resources for ammo and medicine, two soldiers guard him and a lantern
+lights it at night. Shows human NPCs (a soldier and a pilot), the use action of an NPC and a lit prop from the s&box cloud.<br>
+<code>/outpost set</code> <code>/outpost remove</code> (admins) · E on the trader
+</td>
+<td valign="top">
 
 ### ✍️ Your plugin here
 Wrote a plugin? Open a pull request or share it on [Discord](https://discord.gg/4ASt3cURrD).

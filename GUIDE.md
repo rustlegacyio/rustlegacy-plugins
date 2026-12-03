@@ -237,6 +237,18 @@ a workbench from a Can of Beans and Anti-Radiation Pills, everyone knows the rec
 found in crates and airdrops come as a Rad Tonic instead, and the 9mm Pistol costs twice its metal. Remove the file and
 the server's gathering, hunger, health, recipes and loot go back to normal.
 
+### Outpost
+
+[Outpost.cs](https://rustlegacy.io/plugins/Outpost.cs): a barter counter. An admin places it with `/outpost set` where
+they stand, facing where they look: a trader in a pilot's suit, a soldier 3 m on each side and a lantern 1.5 m in front
+that lights the counter at night. Press E on the trader (**Trade**) to swap resources for supplies: 100 Wood for a
+Bandage, 50 Metal Fragments for 30 556 Ammo, 20 Leather for a Small Medkit, one click per trade, greyed when you cannot
+pay (nothing is taken if your inventory is full). The trader cannot be hurt; the guards (kevlar, M4) both shoot whoever
+hits one of them, then walk back to their post; killed, they drop their bag and come back when the plugins restart.
+`/outpost remove` takes it all away. The position and the offers are in `plugins/config/Outpost.json`. It shows human
+NPCs (`DefineBot` with the Soldier and Pilot bodies, `OnBotUse`) and a prop from the s&box cloud (`facepunch.lantern`)
+lit with `SetLight`.
+
 Kits, ReservedSlots and Home each give their permission to the `vip` group the first time they run; after that the
 server owner decides (`rl_perm revoke vip home.use` sticks).
 
@@ -309,6 +321,7 @@ that returns something other than `null` decides.
 | `bool? CanDamageBuilding( GameObject target, RustLegacy.DamageInfo info )` | A building piece or a placed object is about to take damage (bullets, melee, explosives). `false`: no damage |
 | `bool? CanUseDoor( RustPlayer player, GameObject door )` | A player opens or closes a placed door. `true`: they may, even locked (clan or friends' doors); `false`: they may not; `null`: owner, code and lock decide |
 | `void OnDeployableUse( RustPlayer player, GameObject deployable )` | A player picked the action of a custom placed object (`UseLabel`, see **Custom items**) |
+| `void OnBotUse( RustPlayer player, HostileBot bot )` | A player picked the action of a human NPC (`UseLabel`, see **Human NPCs**) |
 
 #### Gathering and crafting
 
@@ -380,6 +393,7 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `Players`, `FindPlayer( nameOrSteamId )` | Connected players |
 | `Give( player, "M4", 1 )`, `GiveKit( player, "kevlar" )` | Items by their name in the admin menu; kits of the admin menu (`starter`, `kevlar`, `builder`, `raider`, `mining`, `research`, `medical`, `resources`) |
 | `SaveInventory( player )`, `RestoreInventory( player, saved )` | Copy an inventory and put it back. The copy can go in your data file |
+| `ClearInventory( steamId )`, `ResetBlueprints( steamId )` | Empty a player's inventory (crafts under way are lost), or take them back to the blueprints everyone knows. Online or offline: when they are away, their save and their sleeper are changed. `false` if that SteamID never played on this world. With `PlacedBy` and `Demolish`, a fresh start for one player (see below) |
 | `Respawn( player )` | Respawn a dead player now, without a sleeping bag |
 | `IsAdmin( player )` | The host of a lobby, or an admin of the dedicated server (`admin` claim in `users.json`, or made admin from Admin > Players). Commands with `adminOnly` use it. The server owner can also reserve a whole plugin for admins (`rl_plugins_admin_only`, section 1) |
 | `SetButton( player, "id", "label", "/command", key )`, `RemoveButton( player, "id" )` | A button in the player's inventory screen that runs a chat command. `key` 1 to 4 also binds it to **Server plugin key N** (0: no key). Same `id` again: the button is updated (its label can show a state, "Fly: ON") |
@@ -420,6 +434,16 @@ void OnOwner( ChatCommand cmd )
 	var target = Aimed( cmd.Player, 10f );
 	var owner = target != null ? OwnerOf( target ) : "";
 	Reply( cmd.Player, owner == "" ? "Nobody's." : $"{PlacedItem( target )?.DisplayTitle} of {owner}" );
+}
+```
+
+```csharp
+// a fresh start for one player, online or offline: after so many hours played, or a whole clan at once
+void WipePlayer( string steamId )
+{
+	foreach ( var placed in PlacedBy( steamId ).ToList() ) Demolish( placed );   // box contents fall in bags
+	ClearInventory( steamId );
+	ResetBlueprints( steamId );
 }
 ```
 
@@ -685,20 +709,40 @@ var guard = SpawnBot( "Gate Guard", position, yaw: 90f );
 | `PluginBot` | |
 | --- | --- |
 | `Name` | Shown above its head, on its bag ("Gate Guard's bag") and in death messages |
-| `Base` | Its body: `"Survivor"` (empty too), `"Soldier"` or `"Pilot"`. Any other value: the NPC is not defined |
+| `Base` | Its body: `"Survivor"` (empty too), `"Soldier"` or `"Pilot"` (below). Any other value: the NPC is not defined |
 | `Kit` | Item (admin menu name or custom item id) → amount. It wears the best armor of each slot and holds the best gun it has ammo for; nothing else is added |
 | `Health` | 0: 100; otherwise 1 to 10000. It heals back to it out of combat |
-| `Behavior` | `"roam"` (empty too), `"guard"` or `"passive"` |
-| `UseLabel` | What a player sees when looking at it to press E (`"Trade"`); empty: none |
-| `Invulnerable` | Takes no damage |
+| `Behavior` | `"roam"` (empty too), `"guard"` or `"passive"` (below). Any other value: the NPC is not defined |
+| `UseLabel` | The action in the use menu (E) when a player looks at it (`"Trade"`); choosing it calls `OnBotUse( player, bot )` (within reach, while it lives). Empty: none |
+| `Invulnerable` | Loses no health. A guard or a roamer still fights back when hit; a passive one does not react |
 
 | Helper | |
 | --- | --- |
 | `SpawnBot( name, position, yaw )` | Places the NPC on the ground below `position`, facing `yaw`, with its kit only (a gun's clip is full). Its home is that spot. Null, and a warning, for an unknown name |
 | `RemoveBot( bot )` | Removes it without a bag or a body |
 
+![A Soldier and a Pilot](https://raw.githubusercontent.com/rustlegacyio/rustlegacy-plugins/main/.github/assets/npc_bodies.jpg)
+
+`"Soldier"` and `"Pilot"` are the soldier of the December 2013 alpha, in its desert camo or in the pilot's black. They
+have their own animations (aim, fire and reload with the gun they hold) and fall as a ragdoll. Armor in their kit
+protects them but is not drawn on them. A Survivor wears its armor like a player.
+
+| `Behavior` | What it does |
+| --- | --- |
+| `"roam"` | Wanders and fights any player it sees, and goes to check gunshots, like a survivor |
+| `"guard"` | Stands on its home spot, facing its `yaw`. Fights a player who comes within 30 m of that spot, or who hits it; follows a fight 30 m from home at most, then walks back to its post |
+| `"passive"` | Stands on its home spot like a guard and only fights back against whoever hits it; follows a fight 30 m from home at most, then walks back. Without a gun, it runs away |
+
+NPCs of the same plugin back each other up: when a player hurts one, every guard or passive NPC of that plugin within
+30 m of it fights that player as if hit too (an invulnerable passive one, like a trader, stays out of it). A guard or
+a roamer without a gun runs from the players it would fight.
+
+Survivors, wolves and bears leave NPCs alone, and NPCs never start a fight with them; either side fights back when hit.
+NPCs do not talk: no taunts, whispers, begging or answer to "friendly?".
+
 Killed, it drops its bag and body like a player. NPCs are not saved and are removed when the plugins restart: spawn
-them again in `OnLoaded`. They fight like the game's survivors. A custom weapon in an NPC's hands looks and shoots like
+them again in `OnLoaded`. `rl_bot_clear` and the admin's removal of all hostile bots remove them too; they come back
+when the plugins restart (the Outpost's also with `/outpost set`). They fight like the game's survivors. A custom weapon in an NPC's hands looks and shoots like
 its base item (the NPC reads the base item's id).
 
 ### Vehicles
@@ -820,9 +864,9 @@ as s&box does for maps. Packages only bring content: models, materials, sounds, 
 | --- | --- |
 | `UsePackage( "org.package" )` | Mount a package on the server now (call it in `OnLoaded`), so players get it while they join |
 | `SetLight( placed, "#66ccff", meters )` | Lights a placed object or a prop of your plugin for everyone (1 to 30 m); `""` puts it out (a custom item gets back its own `Light`). Not saved |
-| `SpawnProp( asset, position, yaw, solid )` | Place an object: `asset` is a model package or a model path of the game. It appears on every player's screen as soon as the model is loaded, with a collision if `solid`. It is removed when the plugins restart and is not saved with the world: keep its positions in your data. Returns its `GameObject` |
+| `SpawnProp( asset, position, yaw, solid )` | Place an object: `asset` is a model package, a model path of the game or a `mount://` path (below). It appears on every player's screen as soon as the model is loaded, with a collision if `solid`. It is removed when the plugins restart and is not saved with the world: keep its positions in your data. Returns its `GameObject` |
 | `RemoveProp( prop )` | Remove an object this plugin placed |
-| `PlaySound( asset, position )` | Play a sound for every player: a sound package or a `.sound` path of the game |
+| `PlaySound( asset, position )` | Play a sound for every player: a sound package, a `.sound` path of the game or a `mount://` `.wav.vsnd` (below) |
 
 Find packages on sbox.game (models and sounds), or with the `Package.FindAsync` search of s&box. Mind their size:
 every player downloads them.
@@ -843,6 +887,32 @@ On a player (`RustPlayer`): `DisplayName`, `SteamId`, `Health`, `IsDead`, `World
 
 These names, the hooks and the helpers are the plugin API. The rest of the game is reachable too (every public
 class), but it can change from one update to the next without notice: plugins that stay on the API keep working.
+
+#### Models from installed games (mount://)
+
+s&box reads the files of some games installed on the PC (its mounts): Half-Life 2, Counter-Strike: Source, Team Fortress 2,
+Garry's Mod, Portal, Left 4 Dead, Quake, Doom... A plugin can use their models and sounds with a `mount://` path wherever
+it takes a model or a sound: `SpawnProp`, the `Model`, `ViewModel` and `WorldModel` of a custom item, the `Model` of a
+vehicle, and sounds (`PlaySound`, an item's `Sounds`, a vehicle's `EngineSound`).
+
+```csharp
+SpawnProp( "mount://hl2/models/props_c17/oildrum001.mdl.vmdl", position, solid: false );
+PlaySound( "mount://hl2/sound/ambient/alarms/klaxon1.wav.vsnd", position );
+```
+
+- **Each player needs the game installed** on his own PC: nothing is downloaded, and owning it on Steam is not enough. A
+  player who does not have it sees nothing in its place, and his console says it once
+  (`[Plugins] mount 'hl2' missing: mount://hl2/... not shown`). The server needs no game: a dedicated server prints that
+  line too. A game the player turned off in the s&box mount settings is mounted for the session anyway.
+- **A `mount://` prop never has a collision**, even with `solid = true`: players without the game would walk through what
+  the others bump into. A placed custom item with a `mount://` model keeps its base item's collision.
+- **The path keeps the file's own extension, then s&box's**: `models/x.mdl.vmdl`, `sound/x.wav.vsnd` (never
+  `sound/x.wav`). Copy it from the editor's Asset Browser once the game is mounted there. A file the game does not have
+  shows nothing, with one line in the console. Sounds are `.wav.vsnd` files.
+- **The mount's name** is the part after `mount://`. With s&box 26.12: `hl2`, `ep1`, `ep2`, `lostcoast`, `hls`, `hl2dm`,
+  `hldms`, `css`, `dods`, `tf2`, `gmod`, `portal`, `portal2`, `l4d`, `l4d2`, `csgo`, `dota`, `alienswarm`, `bms`, `r2`,
+  `jbep3`, `bgt` (Source), `hl1`, `opfor`, `bshift`, `cstrike`, `czero`, `ricochet`, `tfc`, `dmc`, `dod`, `svencoop`,
+  `cof`, `csnz` (GoldSrc), `quake`, `quake3`, `rtcw`, `wolfet`, `doom`, `ns2`, `overgrowth`, `ss_hd_tfe`, `ss_hd_tse`.
 
 ### Coming from Oxide
 
