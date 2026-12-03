@@ -20,13 +20,13 @@ it runs within 2 seconds. No build, no SDK, no restart, and players need nothing
 
 ## ⚡ Install a plugin
 
-1. Download a `.cs` file from this repository.
-2. Put it in the `plugins` folder of the game's data folder:
+**Lobby hosted from the main menu**: these plugins come with the game. In **host game**, turn them on in the
+**Plugins** tab of the game settings, one list per save.
 
-   | Server | Folder |
-   | --- | --- |
-   | Dedicated server | `data/redfive/rustlegacy/plugins/` in the server folder |
-   | Lobby hosted from the main menu | `data/redfive/rustlegacy/plugins/` in the s&box install (`steamapps/common/sbox`) |
+**Dedicated server**:
+
+1. Download a `.cs` file from this repository.
+2. Put it in `data/redfive/rustlegacy/plugins/` in the server folder.
 
 3. Done. Settings appear in `plugins/config/<Name>.json` the first time it runs; `rl_plugins` in the server console
    lists what runs.

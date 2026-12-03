@@ -8,15 +8,20 @@ Plugins run on the server only. Players need nothing: they join as usual and use
 
 ## 1. Install a plugin
 
-Put the `.cs` file in the `plugins` folder of the game's data folder:
+**Lobby hosted from the main menu**: the plugins of rustlegacy.io/plugins come with the game. In **host game**, open the
+**Plugins** tab of the game settings and turn on the ones you want: each save has its own list, none by default. To run
+your own plugin, or your edited copy of one, put its `.cs` file in `data/redfive/rustlegacy/plugins/` inside the s&box
+install (Steam: `steamapps/common/sbox`): it shows in the same tab (a file named like a bundled plugin replaces it), turn
+it on there too.
 
-| Server | Folder |
-| --- | --- |
-| Dedicated server | `data/redfive/rustlegacy/plugins/` inside the server folder (next to `rustlegacy_world.json`) |
-| Lobby hosted from the main menu | `data/redfive/rustlegacy/plugins/` inside the s&box install (Steam: `steamapps/common/sbox`) |
+**Dedicated server**: put the `.cs` file in `data/redfive/rustlegacy/plugins/` inside the server folder (next to
+`rustlegacy_world.json`). Every file of the folder runs, unless the folder has an `enabled.txt` file: then only the
+plugins it names run, one name per line (`#` starts a comment, an empty file runs none). It can also name a plugin of
+rustlegacy.io/plugins with no file in the folder, which runs the copy that comes with the game. A game started in the
+s&box editor reads the same file.
 
 Create the folder if it does not exist. The server reads it every 2 seconds: a new or changed file starts within
-2 seconds, a deleted file stops. No restart needed.
+2 seconds, a deleted file stops, and so does a name added to or removed from `enabled.txt`. No restart needed.
 
 - A plugin's settings are in `plugins/config/<Name>.json`, written the first time it runs. Edit the file, then save the plugin file again (or run `rl_plugins_reload`) to apply them.
 - Its saved data (scores, positions...) is in `plugins/data/<Name>.json`.
@@ -257,7 +262,7 @@ server owner decides (`rl_perm revoke vip home.use` sticks).
 You do not need a dedicated server to try a plugin, or to write one:
 
 1. Put the plugin in the s&box install's `data/redfive/rustlegacy/plugins/` folder.
-2. Start Rust Legacy, pick **host game** in the main menu. Your lobby runs the plugin; its messages and errors are in the s&box console.
+2. Start Rust Legacy, pick **host game** in the main menu, turn the plugin on in the **Plugins** tab of the game settings and start. Your lobby runs the plugin; its messages and errors are in the s&box console.
 3. Edit and save the file while you play: it restarts within 2 seconds.
 
 To test a dedicated server before opening it to players, start `sbox-server` on your own computer as in the hosting
@@ -901,18 +906,75 @@ PlaySound( "mount://hl2/sound/ambient/alarms/klaxon1.wav.vsnd", position );
 ```
 
 - **Each player needs the game installed** on his own PC: nothing is downloaded, and owning it on Steam is not enough. A
-  player who does not have it sees nothing in its place, and his console says it once
-  (`[Plugins] mount 'hl2' missing: mount://hl2/... not shown`). The server needs no game: a dedicated server prints that
-  line too. A game the player turned off in the s&box mount settings is mounted for the session anyway.
+  game the player turned off in his s&box mount settings counts as missing. A player without it sees no prop in its
+  place, a placed custom item with its base item's model and a vehicle with the Catamount's body, and his console says it
+  once (`[Plugins] mount 'hl2' missing: mount://hl2/... not shown`). The server needs no game and mounts none: a
+  dedicated server prints that line too.
 - **A `mount://` prop never has a collision**, even with `solid = true`: players without the game would walk through what
   the others bump into. A placed custom item with a `mount://` model keeps its base item's collision.
 - **The path keeps the file's own extension, then s&box's**: `models/x.mdl.vmdl`, `sound/x.wav.vsnd` (never
   `sound/x.wav`). Copy it from the editor's Asset Browser once the game is mounted there. A file the game does not have
-  shows nothing, with one line in the console. Sounds are `.wav.vsnd` files.
+  counts as missing too (no prop, the base item's model, the Catamount's body), with one line in the console. Sounds are
+  `.wav.vsnd` files: a `.sound` event from a mount does not play.
+- **A vehicle body from a mount is only a look**: the car keeps the Catamount's size, wheels and seat, on every PC.
 - **The mount's name** is the part after `mount://`. With s&box 26.12: `hl2`, `ep1`, `ep2`, `lostcoast`, `hls`, `hl2dm`,
   `hldms`, `css`, `dods`, `tf2`, `gmod`, `portal`, `portal2`, `l4d`, `l4d2`, `csgo`, `dota`, `alienswarm`, `bms`, `r2`,
   `jbep3`, `bgt` (Source), `hl1`, `opfor`, `bshift`, `cstrike`, `czero`, `ricochet`, `tfc`, `dmc`, `dod`, `svencoop`,
   `cof`, `csnz` (GoldSrc), `quake`, `quake3`, `rtcw`, `wolfet`, `doom`, `ns2`, `overgrowth`, `ss_hd_tfe`, `ss_hd_tse`.
+- **Not tried for real yet:** no model from a mount has been seen in game and no mount sound heard, as the test PC had
+  no supported game installed.
+
+### Plugins in a Workshop addon
+
+A plugin that needs its own models and sounds can come in an s&box Workshop addon: one item holds the plugin and its
+files, and every player downloads it before joining, as for a map.
+
+1. **Create an addon project** in the s&box editor. Its `.sbproj` must say it is made for Rust Legacy:
+   `"ParentPackage": "redfive.rustlegacy"` in its `Metadata`. s&box only loads addons made for the game being hosted.
+2. **Write the plugin in a `.server.csx` file** in the addon's `Assets` folder, anywhere but a `plugins/` folder
+   (`Assets/scripts/Racing.server.csx`).
+   The plugin is named after its class: `public class Racing : RustPlugin`. Like a plugin of the folder, a `.server.csx`
+   runs on the server only. Its source is not secret, though: it is a file of a public Workshop item that every player
+   downloads, so anyone can read it. Keep secrets (webhook URLs, API keys) out of it: put them in a data file of the
+   server (`plugins/config/Racing.json`, from `LoadConfig`). The addon's files are mounted on every PC, so its models go
+   wherever a model path of the game does (`models/akm/v_akm.vmdl`), and its sounds as a `.sound` file
+   (`sounds/akm/fire.sound`): a bare `.vsnd` path of an addon does not play.
+3. **Publish it** to the Workshop from the editor.
+4. **Turn it on.** Lobby: subscribe to the addon on the Workshop. When you host, s&box loads the subscribed addons made
+   for Rust Legacy (except the ones you turned off in s&box), and their plugins show at the end of the **Plugins** tab of
+   the game settings: tick them like the others. A subscribed addon loads into every lobby you host even with its plugin
+   unticked, so the players who join download it anyway (and its shared `.csx` run on their PCs): turn it off in s&box
+   to keep it out of a lobby. Dedicated server: list the addon's Workshop ID in `config/workshop.json`
+   in the server folder, a JSON array of items or collections (`[ 3312345678 ]`), or start the server with
+   `+host_workshop_collection <collection ID>`. The server installs them at each start. Then the plugin runs like a file
+   of the folder: with no `enabled.txt` it runs, with one it runs if its name is there.
+
+- **A file of the folder or a plugin that comes with the game wins over an addon plugin of the same name**, and the server
+  console says so: `[Plugins] Racing: the plugins folder's copy runs, not the addon's`. The addon's script stays off
+  until the server restarts.
+- `rl_plugins` shows where each addon plugin comes from: `Racing: running (Workshop addon, scripts/racing.server.csx)`.
+- Addon plugins stop and start again with the others (`rl_plugins_reload`, a changed file).
+- An example addon is coming to the Workshop: **Woodland M4**, Legacy's M4 repainted in woodland camouflage.
+- **Tried so far:** an addon mounted locally on the editor's host, its plugin loading, `enabled.txt`, a restart without
+  duplicates, and a test client receiving the addon's model and sound from the host. **Not tried yet:** a real Workshop
+  subscription, a player's s&box downloading the addon, the host lobby's Plugins tab listing an addon plugin, and
+  `config/workshop.json` on a dedicated server.
+
+**What an addon can touch.** Its `.server.csx` files are plugins: they run on the server, with the same API and the
+same script engine rules. Its other `.csx` files (shared scripts) also run on every player's PC, but only through
+s&box's script engine, which allows the APIs of its whitelist: no files of the PC, no programs, no free network access.
+Its models, materials, sounds and textures go to every player. What remains possible is what any server can already
+do: heavy downloads, loud sounds, garish images, and everything an admin can do in game on his own server.
+
+**Its risks**, for the server owner:
+
+- **An update by its author blocks new players until the server restarts.** The Workshop only serves the latest version,
+  and s&box refuses a player whose version of the addon differs from the server's.
+- **A shared `.csx` that does not compile on a player's PC disconnects him.** For an addon made for Rust Legacy, any
+  change to the game's public classes can break it: only the `RustPlugin` API is promised. Keep the code in `.server.csx`
+  files.
+- **There is no pinned revision** (unlike `plugins/packages.json` for cloud packages), **and the author can delete his item.**
+- None of this touches a server that turns on no addon. The official servers load none.
 
 ### Coming from Oxide
 
@@ -988,4 +1050,5 @@ A plugin list is planned, so players and server owners can find them in one plac
 - A version and the Rust Legacy version it was tested with.
 
 Two places are considered: a page on this site fed by a list of GitHub repositories (a plugin is added by pull request),
-and s&box addon packages on sbox.game (s&box's documentation says addons can carry script files for games that load them; not tried yet). The choice will be announced here.
+and s&box addon packages on sbox.game (a plugin can already come in one: see **Plugins in a Workshop addon** above, with
+what has been tried). The choice will be announced here.
