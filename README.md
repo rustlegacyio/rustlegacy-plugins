@@ -5,7 +5,7 @@
 <br>
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-d0452c)](LICENSE)
-[![Plugins](https://img.shields.io/badge/plugins-20-f2eade?labelColor=1b1b1b)](#-the-plugins)
+[![Plugins](https://img.shields.io/badge/plugins-21-f2eade?labelColor=1b1b1b)](#-the-plugins)
 ![C#](https://img.shields.io/badge/C%23-one_file_each-512BD4?logo=dotnet&logoColor=white)
 [![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/4ASt3cURrD)
 [![Play on s&box](https://img.shields.io/badge/play-s%26box-f2eade?logo=steam&logoColor=white&labelColor=1b1b1b)](https://sbox.game/redfive/rustlegacy)
@@ -194,6 +194,14 @@ back.
 </tr>
 <tr>
 <td valign="top">
+<a href="Economy.cs"><img src=".github/assets/screenshots/Economy.jpg" alt="Economy"></a>
+
+### 💰 [Economy](Economy.cs)
+Money earned by playing, gathering and kills, a shop in tiles, selling back, payments between players and the richest
+list. Its windows show everything a plugin menu can do: tabs, tiles, prices, a text field.<br>
+<code>/eco</code> <code>/shop</code> <code>/sell</code> <code>/pay</code> · Shop button
+</td>
+<td valign="top">
 <a href="Survival.cs"><img src=".github/assets/screenshots/Survival.jpg" alt="Survival"></a>
 
 ### 🥶 [Survival](Survival.cs)
@@ -202,6 +210,8 @@ health. Every hour alive is a level that adds 10 to your maximum health, up to 2
 that turn into it, a pistol that costs twice its metal.<br>
 <code>/level</code>
 </td>
+</tr>
+<tr>
 <td valign="top">
 <a href="Outpost.cs"><img src=".github/assets/screenshots/Outpost.jpg" alt="Outpost"></a>
 
