@@ -79,8 +79,8 @@ HUD. Each player picks what they see.<br>
 <a href="Legendary.cs"><img src=".github/assets/screenshots/Legendary.jpg" alt="Legendary"></a>
 
 ### ✨ [Legendary](Legendary.cs)
-Custom items with their own colors: a Golden M4 (+25 % damage, gold in hand), a Hunter's Bow and a Survivor's Medkit.
-They survive a plugin removal.<br>
+Custom items with their own colors: a Golden M4 (+25 % damage, gold in hand), a Hunter's Bow, a Survivor's Medkit, a
+Golden Vest, Binoculars and an AK-47 with its own model from the s&box cloud. They survive a plugin removal.<br>
 <code>/legendary</code> (admins)
 </td>
 <td valign="top">
