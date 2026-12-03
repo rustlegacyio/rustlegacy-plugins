@@ -34,6 +34,8 @@ public class Teleporter : RustPlugin
 			Tint = "#7a5cff",
 			Model = _config.Model,
 			UseLabel = "Teleport",
+			Light = "#7a5cff",   // a soft purple glow, so a pad is found at night
+			LightRadius = 4,
 		} );
 		AddCommand( "teleporter", OnGive, "Give two Teleport Pads", true, "[player]" );
 	}

@@ -486,7 +486,7 @@ Give( player, "Golden M4" );
 | `Id` | Unique and stable: it is what the world save keeps. Prefix it with your plugin's name |
 | `Base` | The game item it is made from. It keeps that item's model, sounds and rules: ammo, crafting, durability, building |
 | `Title`, `Description` | What players see |
-| `Icon` | An image address (see **Images**) or another item's name to borrow its icon; empty: the base's |
+| `Icon` | An image address (see **Images**; the thumbnail of a package on sbox.game works too) or another item's name to borrow its icon; empty: the base's |
 | `Tint` | Its color, `"#rrggbb"`: on its icon, as a frame around it in the inventory, on its name, and on its model in hand. Give every custom item one, so players can tell it from its base at a glance |
 | `PaintModel` | `true`: its model in hand is painted all in `Tint` (a golden gun) instead of only tinted, since a tint barely shows on a dark weapon |
 | `Texture` | A skin: an image address (see **Images**) that replaces its model's texture in first person. Several addresses separated by spaces make an animated skin. See **Skins** below. Wins over `PaintModel` |
@@ -495,6 +495,9 @@ Give( player, "Golden M4" );
 | `Stats` | Values changed, by name: `Damage`, `DamageMin`, `Spread`, `FireRate`, `ClipSize`, `MaxStack`, `ReloadTime`, `Range`, `MaxUses`, `MaxHealth`... any number of the item's definition |
 | `Model` | Objects you place only: its model once placed, a model package of the s&box cloud (see **Models and sounds from the s&box cloud**) or a model path of the game; empty: the base's. Not for doors and window bars, whose frame fits the base's model. Its collision is the model's bounding box. While placing, the ghost and the room checks are the base's: pick a base about the model's size |
 | `UseLabel` | Objects you place only: an action in the use menu (E), `"Open shop"`. Choosing it calls `OnDeployableUse` |
+| `Light`, `LightRadius` | Objects you place only: once placed it lights the place around it, `"#ffb347"` (a lantern), within `LightRadius` meters (6 by default, 1 to 30). Every player sees it, also after the world is loaded again |
+| `Zoom` | Right click zooms to that field of view in degrees, whatever the base (binoculars from a flare: `Zoom = 15`; the right click then zooms instead of throwing the flare). The item hides while zoomed in |
+| `ViewModel`, `WorldModel`, `Sequences`, `Sight`, `Muzzle`, `ViewOffset`, `ViewAngles`, `Sounds` | A weapon or tool with its own model: see **Your own weapon model** below |
 
 `Give( player, "Golden M4" )` gives it by its title or its id, and `IsItem( stack, "legendary_golden_m4" )` tells if a
 stack is one. A custom item never stacks with its base, but it counts as its base wherever the game counts items: a
@@ -519,6 +522,59 @@ public override void OnDeployableUse( RustPlayer player, GameObject deployable )
 
 Building pieces (walls, foundations...) keep the base's shape, since the building grid fits it: a custom piece changes
 its tint, its name and its values, not its model. Plugins cannot add a new weapon behaviour.
+
+**Armor numbers and looks.** `Stats` also takes armor numbers, one per damage type: `Protection.Bullet`, `Protection.Melee`,
+`Protection.Explosion`, `Protection.Radiation`, `Protection.Cold`, `Protection.Generic`. Worn, a custom armor wears its
+`Tint`: tinted, or painted all over with `PaintModel`, or a skin with `Texture`, on the piece the others see on the body
+and on the corpse; the skin of the body and the other pieces keep theirs. The textures to paint over are in
+[skins](https://github.com/rustlegacyio/rustlegacy-plugins/tree/main/skins#worn-armor).
+
+```csharp
+var vest = new PluginItem { Id = "myplugin_golden_vest", Base = "Kevlar Vest", Title = "Golden Vest", Tint = "#ffc83c", PaintModel = true };
+vest.Stats["Protection.Bullet"] = 45;
+DefineItem( vest );
+```
+
+**Your own weapon model.** A weapon keeps its base's rules (ammo, damage, fire rate, recoil: change them with `Stats`), but
+it can show any model in hand, with its own animations, arms and sounds:
+
+| `PluginItem` | |
+| --- | --- |
+| `ViewModel` | The model in first person, arms included: a model package of the s&box cloud (pinned like any package), a model path of the game or of a Workshop addon, or a `mount://` path. Nothing shows in hand until it is loaded |
+| `WorldModel` | The model the others see in its hand |
+| `Sequences` | Its animations by role, `deploy`, `idle`, `fire`, `reload`, and `aim` / `aimfire` played while aiming (right click) → the model's own animation names. A model whose own aim animations bring its sights to the eye (Rust's do) aims with them; a role left out moves the model the game's own way |
+| `ViewOffset`, `ViewAngles` | Where the model sits in front of the eye, `"x,y,z"` in inches (forward, left, up) and `"pitch,yaw,roll"` |
+| `WorldOffset`, `WorldAngles`, `WorldScale` | The held model on the hand the others see: offset, turn and scale. A model of another game is often bigger and lies along another axis than Legacy's (Rust's AK-47: `WorldAngles = "0,90,0"`, `WorldScale = 0.42f`) |
+| `Sight`, `Muzzle` | `"bone x,y,z"`: a bone of the model, then where on it to aim through and where the shots leave |
+| `Sounds` | By role, `fire`, `reload`, `deploy`, `dryfire` → a sound package, a `.sound` path or a sound of the game |
+
+```csharp
+// Rust's AK-47 from Facepunch's models on sbox.game, the M4's ammo, harder damage and recoil (Legendary.cs has it all)
+var m4 = ItemDatabase.Find( "M4" );
+var ak = new PluginItem { Id = "myplugin_ak47", Base = "M4", Title = "AK-47",
+	Icon = "https://cdn.sbox.game/org/rust/w_ak47/thumb/5778661eda70940b277d1b98e50415b9dce6f8a78d3aa911abf51c802e160717-rgba.png",
+	ViewModel = "rust.v_ak47", ViewOffset = "-8,1.6,-145", WorldModel = "rust.w_ak47", WorldAngles = "0,90,0", WorldScale = 0.42f };
+ak.Sequences["deploy"] = "v_ak47u@deploy";
+ak.Sequences["idle"] = "v_ak47u@idle";
+ak.Sequences["fire"] = "v_ak47u@fire_1";
+ak.Sequences["reload"] = "v_ak47u@reload";
+ak.Sequences["aim"] = "v_ak47u@idle_ADS";
+ak.Sequences["aimfire"] = "v_ak47u@fire_ADS";
+ak.Sounds["fire"] = "drakefruit.m4a1_shot";
+ak.Sounds["reload"] = "drakefruit.rifle_reload";
+ak.Stats["Damage"] = m4.Damage * 1.2f;
+ak.Stats["RecoilPitchMax"] = m4.RecoilPitchMax * 1.6f;
+DefineItem( ak );
+```
+
+To place a model from another game, find a bone on its weapon (`Model.Load( path ).Bones` in the s&box console), read
+where it sits in the model, and set `ViewOffset` to minus the point where the eye should be: Rust's view models are made
+for an eye about 140 inches above their origin, Legacy's for an eye at their origin. Its animation names are in
+`Model.Load( path ).AnimationNames`. What stays the base's: the body's pose in third person, the bullets and their
+damage, unless `Stats` changes them (`Damage`, `RecoilPitchMin`, `RecoilPitchMax`, `RecoilYawMax`, `FireRate`, `ClipSize`...).
+What a model of another game can't do here: wear the game's arms (it shows its own), take the base's mods (silencer,
+sights), shrink with the view model's field of view, or stay out of walls. Custom items show in the admin menu's items,
+under their own name and color.
 
 **Skins.** A weapon or a tool in hand can wear your own picture. Each model wraps its texture by a fixed layout, so a
 skin is a repaint of the base's texture, not any picture: the
@@ -702,6 +758,7 @@ as s&box does for maps. Packages only bring content: models, materials, sounds, 
 | Helper | Does |
 | --- | --- |
 | `UsePackage( "org.package" )` | Mount a package on the server now (call it in `OnLoaded`), so players get it while they join |
+| `SetLight( placed, "#66ccff", meters )` | Lights a placed object or a prop of your plugin for everyone (1 to 30 m); `""` puts it out (a custom item gets back its own `Light`). Not saved |
 | `SpawnProp( asset, position, yaw, solid )` | Place an object: `asset` is a model package or a model path of the game. It appears on every player's screen as soon as the model is loaded, with a collision if `solid`. It is removed when the plugins restart and is not saved with the world: keep its positions in your data. Returns its `GameObject` |
 | `RemoveProp( prop )` | Remove an object this plugin placed |
 | `PlaySound( asset, position )` | Play a sound for every player: a sound package or a `.sound` path of the game |
