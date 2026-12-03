@@ -485,7 +485,7 @@ Give( player, "Golden M4" );
 | --- | --- |
 | `Id` | Unique and stable: it is what the world save keeps. Prefix it with your plugin's name |
 | `Base` | The game item it is made from. It keeps that item's model, sounds and rules: ammo, crafting, durability, building |
-| `Title`, `Description` | What players see |
+| `Title`, `Description` | What players see: in the inventory, the admin menu and the messages ("Your AK-47 broke!", "1 x AK-47") |
 | `Icon` | An image address (see **Images**; the thumbnail of a package on sbox.game works too) or another item's name to borrow its icon; empty: the base's |
 | `Tint` | Its color, `"#rrggbb"`: on its icon, as a frame around it in the inventory, on its name, and on its model in hand. Give every custom item one, so players can tell it from its base at a glance |
 | `PaintModel` | `true`: its model in hand is painted all in `Tint` (a golden gun) instead of only tinted, since a tint barely shows on a dark weapon |
@@ -545,10 +545,13 @@ unit: 39.37 per meter.
 | `ProjectileSpeed` | Bullet speed in inches per second (the M4: 300 m/s); `ProjectileDrop` makes them dip, in degrees per second (arrows) |
 | `FireRate` | Seconds between two shots (the M4: 0.125); `Automatic` 1 or 0 |
 | `ClipSize` | Rounds in the magazine |
-| `ReloadTime` | Seconds to reload |
-| `DeployTime` | Seconds after taking it in hand before it can fire or aim (switching weapons) |
+| `ReloadTime` | Seconds to reload: the hotbar slot fills meanwhile |
+| `DeployTime` | Seconds after taking it in hand before it can fire or aim (switching weapons): the hotbar slot fills meanwhile |
 | `RecoilPitchMin`, `RecoilPitchMax`, `RecoilYawMin`, `RecoilYawMax` | Kick of a shot, in degrees, drawn between min and max; `AimRecoilSubtract`, `CrouchRecoilSubtract` take a share off while aiming or crouching |
 | `Spread`, `Pellets` | Shotgun pellets and their spread in degrees |
+| `LosesCondition` | 1: it wears with use, 0: never (any item: weapons, tools, armor) |
+| `WearRate` | How fast it wears, times the game's wear: 0.5 lasts twice as long, 2 half as long |
+| `Repairable` | 1: the repair bench fixes it, 0: it can't be repaired |
 
 **Your own weapon model.** A weapon keeps its base's rules (ammo, damage, fire rate, recoil: change them with `Stats`), but
 it can show any model in hand, with its own animations, arms and sounds:
@@ -557,11 +560,11 @@ it can show any model in hand, with its own animations, arms and sounds:
 | --- | --- |
 | `ViewModel` | The model in first person, arms included: a model package of the s&box cloud (pinned like any package), a model path of the game or of a Workshop addon, or a `mount://` path. Nothing shows in hand until it is loaded |
 | `WorldModel` | The model the others see in its hand |
-| `Sequences` | Its animations by role, `deploy`, `idle`, `fire`, `reload`, and `aim` / `aimfire` played while aiming (right click) → the model's own animation names. `deploy` and `reload` are played to last the weapon's `DeployTime` and `ReloadTime`. A role left out moves the model the game's own way |
+| `Sequences` | Its animations by role, `deploy`, `idle`, `fire`, `reload`, and `aim` / `aimfire` played while aiming (right click) → the model's own animation names. `deploy` and `reload` are played to last the weapon's `DeployTime` and `ReloadTime` (give them the animations' own lengths to keep their speed: 2.07 s and 5.8 s on the AK-47). A role left out moves the model the game's own way |
 | `ViewOffset`, `ViewAngles` | Where the model sits in front of the eye when not aiming, `"x,y,z"` in inches (forward, left, up) and `"pitch,yaw,roll"`. Running turns it down and inward on its own |
-| `WorldOffset`, `WorldAngles`, `WorldScale` | The held model on the hand the others see: offset, turn and scale. A model of another game is often bigger and lies along another axis than Legacy's (Rust's AK-47: `WorldAngles = "20,90,0"`, `WorldScale = 0.42f`) |
+| `WorldOffset`, `WorldAngles`, `WorldScale` | The held model on the hand the others see: offset, turn and scale. A model of another game is often bigger and lies along another axis than Legacy's (Rust's AK-47: `WorldOffset = "-0.9,3,0"`, `WorldAngles = "0,100,-90"`, `WorldScale = 0.42f`). On the hand, Legacy's guns point along +y with their top towards -x, the pistol grip at the hand: `"0,90,-90"` turns a model whose barrel is +x and top +z (most Source models) that way, then the offset (x: down, y: forward, in inches) puts its grip in the right hand and its handguard on the left, and the middle angle tilts the barrel up |
 | `Sight` | `"bone x,y,z"`: where the eye goes when aiming, a point in the model's own coordinates (as it is modeled, the weapon along +x), behind the rear sight on the line to the front sight; the point then follows that bone's animation. Aiming brings it on the eye, centered and straight |
-| `Muzzle` | `"bone x,y,z"` the same way: where the shots leave (flash, tracers) |
+| `Muzzle` | `"bone x,y,z"` the same way: where the shots leave (flash, tracers); without it they leave a little below the eye |
 | `Sounds` | By role, `fire`, `reload`, `deploy`, `dryfire` → a sound package (a `.sound` or a bare sound file), a `.sound` path or a sound of the game |
 
 ```csharp
@@ -570,7 +573,7 @@ var m4 = ItemDatabase.Find( "M4" );
 var ak = new PluginItem { Id = "myplugin_ak47", Base = "M4", Title = "AK-47",
 	Icon = "https://cdn.sbox.game/org/rust/w_ak47/thumb/5778661eda70940b277d1b98e50415b9dce6f8a78d3aa911abf51c802e160717-rgba.png",
 	ViewModel = "rust.v_ak47", ViewOffset = "-6,-7,-149", ViewAngles = "0,3,0", Sight = "AK47_ROOT_Bone 8,-3.07,145.5",
-	WorldModel = "rust.w_ak47", WorldAngles = "20,90,0", WorldScale = 0.42f };
+	Muzzle = "AK47_ROOT_Bone 72,-3.07,139.9", WorldModel = "rust.w_ak47", WorldOffset = "-0.9,3,0", WorldAngles = "0,100,-90", WorldScale = 0.42f };
 ak.Sequences["deploy"] = "v_ak47u@deploy";
 ak.Sequences["idle"] = "v_ak47u@idle";
 ak.Sequences["fire"] = "v_ak47u@fire_1";
@@ -584,7 +587,8 @@ ak.Stats["RecoilPitchMax"] = m4.RecoilPitchMax * 1.6f;
 ak.Stats["Range"] = 160 * 39.37f;
 ak.Stats["ProjectileSpeed"] = 250 * 39.37f;
 ak.Stats["ClipSize"] = 30;
-ak.Stats["ReloadTime"] = 2.6f;
+ak.Stats["ReloadTime"] = 5.8f;
+ak.Stats["WearRate"] = 0.5f;
 ak.Stats["DeployTime"] = 1f;
 DefineItem( ak );
 ```
