@@ -492,7 +492,7 @@ Give( player, "Golden M4" );
 | `Texture` | A skin: an image address (see **Images**) that replaces its model's texture in first person. Several addresses separated by spaces make an animated skin. See **Skins** below. Wins over `PaintModel` |
 | `WorldTexture` | The same for the model the other players see in its hand, which has its own texture. Empty: the others see the base's |
 | `TextureFps` | Frames per second of an animated skin, 8 by default |
-| `Stats` | Values changed, by name: `Damage`, `DamageMin`, `Spread`, `FireRate`, `ClipSize`, `MaxStack`, `ReloadTime`, `Range`, `MaxUses`, `MaxHealth`... any number of the item's definition |
+| `Stats` | Values changed, by name: `Damage`, `DamageMin`, `Spread`, `FireRate`, `ClipSize`, `MaxStack`, `ReloadTime`, `Range`, `MaxUses`, `MaxHealth`... any number of the item's definition (weapons: see **Weapon numbers** below) |
 | `Model` | Objects you place only: its model once placed, a model package of the s&box cloud (see **Models and sounds from the s&box cloud**) or a model path of the game; empty: the base's. Not for doors and window bars, whose frame fits the base's model. Its collision is the model's bounding box. While placing, the ghost and the room checks are the base's: pick a base about the model's size |
 | `UseLabel` | Objects you place only: an action in the use menu (E), `"Open shop"`. Choosing it calls `OnDeployableUse` |
 | `Light`, `LightRadius` | Objects you place only: once placed it lights the place around it, `"#ffb347"` (a lantern), within `LightRadius` meters (6 by default, 1 to 30). Every player sees it, also after the world is loaded again |
@@ -535,6 +535,21 @@ vest.Stats["Protection.Bullet"] = 45;
 DefineItem( vest );
 ```
 
+**Weapon numbers.** The `Stats` a gun reads, the base's value kept for any left out. Distances are in inches, the game's
+unit: 39.37 per meter.
+
+| `Stats` | |
+| --- | --- |
+| `Damage`, `DamageMin` | Damage of a hit, drawn between the two |
+| `Range` | How far its bullets fly, in inches (the M4: 140 m, `140 * 39.37f`) |
+| `ProjectileSpeed` | Bullet speed in inches per second (the M4: 300 m/s); `ProjectileDrop` makes them dip, in degrees per second (arrows) |
+| `FireRate` | Seconds between two shots (the M4: 0.125); `Automatic` 1 or 0 |
+| `ClipSize` | Rounds in the magazine |
+| `ReloadTime` | Seconds to reload |
+| `DeployTime` | Seconds after taking it in hand before it can fire or aim (switching weapons) |
+| `RecoilPitchMin`, `RecoilPitchMax`, `RecoilYawMin`, `RecoilYawMax` | Kick of a shot, in degrees, drawn between min and max; `AimRecoilSubtract`, `CrouchRecoilSubtract` take a share off while aiming or crouching |
+| `Spread`, `Pellets` | Shotgun pellets and their spread in degrees |
+
 **Your own weapon model.** A weapon keeps its base's rules (ammo, damage, fire rate, recoil: change them with `Stats`), but
 it can show any model in hand, with its own animations, arms and sounds:
 
@@ -542,36 +557,46 @@ it can show any model in hand, with its own animations, arms and sounds:
 | --- | --- |
 | `ViewModel` | The model in first person, arms included: a model package of the s&box cloud (pinned like any package), a model path of the game or of a Workshop addon, or a `mount://` path. Nothing shows in hand until it is loaded |
 | `WorldModel` | The model the others see in its hand |
-| `Sequences` | Its animations by role, `deploy`, `idle`, `fire`, `reload`, and `aim` / `aimfire` played while aiming (right click) → the model's own animation names. A model whose own aim animations bring its sights to the eye (Rust's do) aims with them; a role left out moves the model the game's own way |
-| `ViewOffset`, `ViewAngles` | Where the model sits in front of the eye, `"x,y,z"` in inches (forward, left, up) and `"pitch,yaw,roll"` |
-| `WorldOffset`, `WorldAngles`, `WorldScale` | The held model on the hand the others see: offset, turn and scale. A model of another game is often bigger and lies along another axis than Legacy's (Rust's AK-47: `WorldAngles = "0,90,0"`, `WorldScale = 0.42f`) |
-| `Sight`, `Muzzle` | `"bone x,y,z"`: a bone of the model, then where on it to aim through and where the shots leave |
-| `Sounds` | By role, `fire`, `reload`, `deploy`, `dryfire` → a sound package, a `.sound` path or a sound of the game |
+| `Sequences` | Its animations by role, `deploy`, `idle`, `fire`, `reload`, and `aim` / `aimfire` played while aiming (right click) → the model's own animation names. `deploy` and `reload` are played to last the weapon's `DeployTime` and `ReloadTime`. A role left out moves the model the game's own way |
+| `ViewOffset`, `ViewAngles` | Where the model sits in front of the eye when not aiming, `"x,y,z"` in inches (forward, left, up) and `"pitch,yaw,roll"`. Running turns it down and inward on its own |
+| `WorldOffset`, `WorldAngles`, `WorldScale` | The held model on the hand the others see: offset, turn and scale. A model of another game is often bigger and lies along another axis than Legacy's (Rust's AK-47: `WorldAngles = "20,90,0"`, `WorldScale = 0.42f`) |
+| `Sight` | `"bone x,y,z"`: where the eye goes when aiming, a point in the model's own coordinates (as it is modeled, the weapon along +x), behind the rear sight on the line to the front sight; the point then follows that bone's animation. Aiming brings it on the eye, centered and straight |
+| `Muzzle` | `"bone x,y,z"` the same way: where the shots leave (flash, tracers) |
+| `Sounds` | By role, `fire`, `reload`, `deploy`, `dryfire` → a sound package (a `.sound` or a bare sound file), a `.sound` path or a sound of the game |
 
 ```csharp
 // Rust's AK-47 from Facepunch's models on sbox.game, the M4's ammo, harder damage and recoil (Legendary.cs has it all)
 var m4 = ItemDatabase.Find( "M4" );
 var ak = new PluginItem { Id = "myplugin_ak47", Base = "M4", Title = "AK-47",
 	Icon = "https://cdn.sbox.game/org/rust/w_ak47/thumb/5778661eda70940b277d1b98e50415b9dce6f8a78d3aa911abf51c802e160717-rgba.png",
-	ViewModel = "rust.v_ak47", ViewOffset = "-8,1.6,-145", WorldModel = "rust.w_ak47", WorldAngles = "0,90,0", WorldScale = 0.42f };
+	ViewModel = "rust.v_ak47", ViewOffset = "-6,-7,-149", ViewAngles = "0,3,0", Sight = "AK47_ROOT_Bone 8,-3.07,145.5",
+	WorldModel = "rust.w_ak47", WorldAngles = "20,90,0", WorldScale = 0.42f };
 ak.Sequences["deploy"] = "v_ak47u@deploy";
 ak.Sequences["idle"] = "v_ak47u@idle";
 ak.Sequences["fire"] = "v_ak47u@fire_1";
 ak.Sequences["reload"] = "v_ak47u@reload";
 ak.Sequences["aim"] = "v_ak47u@idle_ADS";
 ak.Sequences["aimfire"] = "v_ak47u@fire_ADS";
-ak.Sounds["fire"] = "drakefruit.m4a1_shot";
+ak.Sounds["fire"] = "rust.extragunshota";
 ak.Sounds["reload"] = "drakefruit.rifle_reload";
 ak.Stats["Damage"] = m4.Damage * 1.2f;
 ak.Stats["RecoilPitchMax"] = m4.RecoilPitchMax * 1.6f;
+ak.Stats["Range"] = 160 * 39.37f;
+ak.Stats["ProjectileSpeed"] = 250 * 39.37f;
+ak.Stats["ClipSize"] = 30;
+ak.Stats["ReloadTime"] = 2.6f;
+ak.Stats["DeployTime"] = 1f;
 DefineItem( ak );
 ```
 
-To place a model from another game, find a bone on its weapon (`Model.Load( path ).Bones` in the s&box console), read
-where it sits in the model, and set `ViewOffset` to minus the point where the eye should be: Rust's view models are made
-for an eye about 140 inches above their origin, Legacy's for an eye at their origin. Its animation names are in
-`Model.Load( path ).AnimationNames`. What stays the base's: the body's pose in third person, the bullets and their
-damage, unless `Stats` changes them (`Damage`, `RecoilPitchMin`, `RecoilPitchMax`, `RecoilYawMax`, `FireRate`, `ClipSize`...).
+To place a model from another game, set `ViewOffset` to minus the point of the model where the eye should be, then move
+it until the weapon rests at the right of the screen: Rust's view models are made for an eye about 140 inches above
+their origin, Legacy's for an eye at their origin. For `Sight`, take the bone that carries the weapon
+(`Model.Load( path ).Bones` in the s&box console) and read the sights' height in the model: `Model.Load( path ).GetVertices()`
+gives its points (on the AK-47, the front sight's tip is at x 69, y -3.07, z 145.5: the eye goes on that height, 61 inches
+behind it, at 8,-3.07,145.5). Its
+animation names are in `Model.Load( path ).AnimationNames`. What stays the base's: the body's pose in third person, the bullets and their
+damage, unless `Stats` changes them (**Weapon numbers** above).
 What a model of another game can't do here: wear the game's arms (it shows its own), take the base's mods (silencer,
 sights), shrink with the view model's field of view, or stay out of walls. Custom items show in the admin menu's items,
 under their own name and color.
