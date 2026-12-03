@@ -44,21 +44,26 @@ public class Legendary : RustPlugin
 		// their revision in plugins/packages.json), its own animations (aiming included), icon, sounds, damage and recoil
 		var ak = new PluginItem { Id = "legendary_ak47", Base = "M4", Title = "AK-47", Description = "Hits harder than the M4, kicks harder too.",
 			Icon = "https://cdn.sbox.game/org/rust/w_ak47/thumb/5778661eda70940b277d1b98e50415b9dce6f8a78d3aa911abf51c802e160717-rgba.png",
-			ViewModel = "rust.v_ak47", ViewOffset = "-8,1.6,-145", ViewAngles = "0,0,0",
-			WorldModel = "rust.w_ak47", WorldAngles = "0,90,0", WorldScale = 0.42f };
+			ViewModel = "rust.v_ak47", ViewOffset = "-6,-7,-149", ViewAngles = "0,3,0", Sight = "AK47_ROOT_Bone 8,-3.07,145.5",
+			WorldModel = "rust.w_ak47", WorldAngles = "20,90,0", WorldScale = 0.42f };
 		ak.Sequences["deploy"] = "v_ak47u@deploy";
 		ak.Sequences["idle"] = "v_ak47u@idle";
 		ak.Sequences["fire"] = "v_ak47u@fire_1";
 		ak.Sequences["reload"] = "v_ak47u@reload";
 		ak.Sequences["aim"] = "v_ak47u@idle_ADS";
 		ak.Sequences["aimfire"] = "v_ak47u@fire_ADS";
-		ak.Sounds["fire"] = "drakefruit.m4a1_shot";
+		ak.Sounds["fire"] = "rust.extragunshota";
 		ak.Sounds["reload"] = "drakefruit.rifle_reload";
 		ak.Stats["Damage"] = m4.Damage * 1.2f;
 		ak.Stats["DamageMin"] = m4.DamageMin * 1.2f;
 		ak.Stats["RecoilPitchMin"] = m4.RecoilPitchMin * 1.6f;
 		ak.Stats["RecoilPitchMax"] = m4.RecoilPitchMax * 1.6f;
 		ak.Stats["RecoilYawMax"] = m4.RecoilYawMax * 1.5f;
+		ak.Stats["Range"] = 160 * 39.37f;   // bullets fly 160 m (inches in the game: 39.37 per meter)
+		ak.Stats["ProjectileSpeed"] = 250 * 39.37f;   // at 250 m/s, slower than the M4's 300
+		ak.Stats["ClipSize"] = 30;
+		ak.Stats["ReloadTime"] = 2.6f;   // seconds; its reload animation is played to last as long
+		ak.Stats["DeployTime"] = 1f;   // seconds before it fires once taken in hand, its deploy animation too
 		Define( ak );
 
 		AddCommand( "legendary", OnCommand, "Legendary items", true, "[item name]" );
