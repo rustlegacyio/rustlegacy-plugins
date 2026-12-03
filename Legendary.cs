@@ -3,6 +3,7 @@
 // zoom) and an AK-47 with its own model, animations and arms, taken from Facepunch's Rust models on the s&box cloud. They keep their base's model and rules (ammo, crafting, durability) and have their own name,
 // description, icon and values. They stay in inventories, boxes and the world save; if this plugin is removed they turn
 // back into the plain item.
+// The AK-47 is also crafted like the M4, a recipe everyone knows.
 // Admins: /legendary opens a menu to give them. Other plugins can give them too: Give( player, "Golden M4" ).
 // Install: copy this file into the server's data folder, plugins/Legendary.cs.
 // Script engine rules: test objects with != null, no static fields that change, callbacks with one parameter at most.
@@ -67,6 +68,14 @@ public class Legendary : RustPlugin
 		ak.Stats["DeployTime"] = 1f;   // seconds before it fires once taken in hand, its deploy animation too
 		ak.Stats["WearRate"] = 0.5f;   // wears half as fast as the game's weapons; LosesCondition / Repairable 0 or 1 work too
 		Define( ak );
+		// the AK-47 is also crafted: the M4's recipe (ingredients, workbench), known by everyone since no blueprint drops for it
+		var akRecipe = RecipeOf( "M4" );
+		if ( akRecipe != null )
+		{
+			akRecipe.Result = "legendary_ak47";
+			akRecipe.KnownByDefault = true;
+			DefineRecipe( akRecipe );
+		}
 
 		AddCommand( "legendary", OnCommand, "Legendary items", true, "[item name]" );
 	}

@@ -954,11 +954,12 @@ files, and every player downloads it before joining, as for a map.
   until the server restarts.
 - `rl_plugins` shows where each addon plugin comes from: `Racing: running (Workshop addon, scripts/racing.server.csx)`.
 - Addon plugins stop and start again with the others (`rl_plugins_reload`, a changed file).
-- An example addon is coming to the Workshop: **Woodland M4**, Legacy's M4 repainted in woodland camouflage.
-- **Tried so far:** an addon mounted locally on the editor's host, its plugin loading, `enabled.txt`, a restart without
-  duplicates, and a test client receiving the addon's model and sound from the host. **Not tried yet:** a real Workshop
-  subscription, a player's s&box downloading the addon, the host lobby's Plugins tab listing an addon plugin, and
-  `config/workshop.json` on a dedicated server.
+- Example addon: [**Woodland M4**](https://steamcommunity.com/sharedfiles/filedetails/?id=3850168555) (Workshop item
+  3850168555), Legacy's M4 repainted in woodland camouflage; its plugin gives it with `/woodland`.
+- **Tried so far:** that addon published, downloaded and mounted by the engine's Workshop path on a host, its plugin
+  loading and its weapon firing, `enabled.txt`, a restart without duplicates, and a test client showing the addon's model
+  and playing its sound. **Not tried yet:** another player's s&box (another Steam account) downloading the addon, the host
+  lobby's Plugins tab listing an addon plugin, and `config/workshop.json` on a dedicated server.
 
 **What an addon can touch.** Its `.server.csx` files are plugins: they run on the server, with the same API and the
 same script engine rules. Its other `.csx` files (shared scripts) also run on every player's PC, but only through
