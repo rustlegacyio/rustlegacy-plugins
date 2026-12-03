@@ -669,6 +669,38 @@ It keeps its base's model and animations: the models of the s&box cloud have non
 cannot use one. Custom mobs are removed when the plugins restart (spawn them again in `OnLoaded` if you want them to
 stay); game species spawned with `SpawnMob` stay like any animal.
 
+### Human NPCs
+
+`DefineBot` describes a human NPC, in `OnLoaded`; `SpawnBot` places one, `RemoveBot` takes it away:
+
+```csharp
+DefineBot( new PluginBot
+{
+	Name = "Gate Guard", Behavior = "guard", Health = 300,
+	Kit = new() { ["Kevlar Helmet"] = 1, ["Kevlar Vest"] = 1, ["M4"] = 1, ["556 Ammo"] = 120 },
+} );
+var guard = SpawnBot( "Gate Guard", position, yaw: 90f );
+```
+
+| `PluginBot` | |
+| --- | --- |
+| `Name` | Shown above its head, on its bag ("Gate Guard's bag") and in death messages |
+| `Base` | Its body: `"Survivor"` (empty too), `"Soldier"` or `"Pilot"`. Any other value: the NPC is not defined |
+| `Kit` | Item (admin menu name or custom item id) → amount. It wears the best armor of each slot and holds the best gun it has ammo for; nothing else is added |
+| `Health` | 0: 100; otherwise 1 to 10000. It heals back to it out of combat |
+| `Behavior` | `"roam"` (empty too), `"guard"` or `"passive"` |
+| `UseLabel` | What a player sees when looking at it to press E (`"Trade"`); empty: none |
+| `Invulnerable` | Takes no damage |
+
+| Helper | |
+| --- | --- |
+| `SpawnBot( name, position, yaw )` | Places the NPC on the ground below `position`, facing `yaw`, with its kit only (a gun's clip is full). Its home is that spot. Null, and a warning, for an unknown name |
+| `RemoveBot( bot )` | Removes it without a bag or a body |
+
+Killed, it drops its bag and body like a player. NPCs are not saved and are removed when the plugins restart: spawn
+them again in `OnLoaded`. They fight like the game's survivors. A custom weapon in an NPC's hands looks and shoots like
+its base item (the NPC reads the base item's id).
+
 ### Vehicles
 
 `DefineVehicle` makes a car out of the game's Catamount, in `OnLoaded`; `SpawnVehicle` places one:
