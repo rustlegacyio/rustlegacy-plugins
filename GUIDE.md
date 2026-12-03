@@ -177,6 +177,15 @@ plain M4, bow and medkit, and become legendary again when it comes back.
 as big, black, 500 health, more leather and fat when butchered) appears somewhere on the island and everyone is told
 the map square. Admins: `/alpha` spawns one in front of them, `/alpha clear` removes it.
 
+### Economy
+
+[Economy.cs](https://rustlegacy.io/plugins/Economy.cs): money for every player. It is earned by playing (25 every 10
+minutes online, a bar on the HUD fills up to the next payday), by gathering (4 for every 100 resources) and by killing
+other players (30). `/shop` (or the **Shop** button of the inventory screen) sells resources, weapons, ammo, medical items, tools and
+building items in tiles, greyed when too expensive; `/sell` buys resources back; `/pay` sends money to another player
+(a menu with an amount to type, or `/pay <player> <amount>`); `/richest` lists the ten richest. Admins: `/eco give`,
+`take` and `set <player> <amount>`. Prices, rewards and the items for sale are in `plugins/config/Economy.json`.
+
 ### Kits
 
 [Kits.cs](https://rustlegacy.io/plugins/Kits.cs): kits claimed with `/kit` or the **Kits** button (key 4), each with its
@@ -290,6 +299,14 @@ public class Welcome : RustPlugin
 }
 ```
 
+Give it a `Description`, one sentence: players read it in the **plugins** panel of their pause menu (Escape), next to a
+badge telling a plugin of rustlegacy.io/plugins from one made for your server. Plain text, 200 characters at most.
+Without one, a plugin of the site keeps the site's line and yours shows only its name.
+
+```csharp
+	public override string Description => "Says how many players are online. /online";
+```
+
 ### Hooks
 
 They run on the server. Override only the ones you need. A hook that returns `bool?` answers "may this happen?":
@@ -396,7 +413,9 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `Reply( player, text )`, `Broadcast( text )` | Chat line for one player, or everyone, starting with `[Name]`. Rich text: see below |
 | `Puts( text )` | Line in the server console |
 | `Players`, `FindPlayer( nameOrSteamId )` | Connected players |
-| `Give( player, "M4", 1 )`, `GiveKit( player, "kevlar" )` | Items by their name in the admin menu; kits of the admin menu (`starter`, `kevlar`, `builder`, `raider`, `mining`, `research`, `medical`, `resources`) |
+| `Give( player, "M4", 1 )`, `GiveKit( player, "kevlar" )` | Items by their name in the admin menu; kits of the admin menu (`starter`, `kevlar`, `builder`, `raider`, `mining`, `research`, `medical`, `resources`). `Give` returns how many did not fit in the inventory (0: all given), so a shop can pay the rest back |
+| `CountItem( player, "Wood" )`, `TakeItem( player, "Wood", 500 )` | How many of an item a player carries; take some away (`false`, and nothing taken, if they have fewer) |
+| `Notify( player, text, icon, seconds )` | A notice in the middle of the screen, like the game's own ("Door is now locked"). `icon`: a character or a [FontAwesome 4](https://fontawesome.com/v4/cheatsheet/) glyph (`"\uf155"` the dollar); `""` picks one from the text |
 | `SaveInventory( player )`, `RestoreInventory( player, saved )` | Copy an inventory and put it back. The copy can go in your data file |
 | `ClearInventory( steamId )`, `ResetBlueprints( steamId )` | Empty a player's inventory (crafts under way are lost), or take them back to the blueprints everyone knows. Online or offline: when they are away, their save and their sleeper are changed. `false` if that SteamID never played on this world. With `PlacedBy` and `Demolish`, a fresh start for one player (see below) |
 | `Respawn( player )` | Respawn a dead player now, without a sleeping bag |
@@ -407,6 +426,7 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `SetFrozen( player, on )` | Freeze a player: they cannot walk or jump, they can still look, shoot and talk (jail, AFK check, an admin's freeze). `player.IsFrozen` tells the state. Released when the plugins restart |
 | `SetChatTag( player, "[VIP]", "#ffcc00", "star", "Supporter" )` | A tag before the player's name in the public chat, for everyone (a group, a clan), with an optional icon before it: the name of a [Material icon](https://fonts.google.com/icons) (`"star"`, `"verified"`, `"gavel"`), in the tag's color, or an image address (see **Images**). Admins already have a shield; an icon replaces it. The last value is the icon's tooltip, the tag by default; give one to a tag that is just an icon: `SetChatTag( player, "", "#ffcc00", "star", "VIP" )`. `""` for both removes it. Removed when the plugins restart: set it again in `OnLoaded` and `OnPlayerConnected` |
 | `SetHudText( player, "id", text, corner, image )`, `RemoveHudText( player, "id" )` | Rich text on the player's HUD, in a corner: `topleft`, `top`, `topright` (default) or `right`, with an optional image above it (see **Images**). Same `id` again: replaced. Update it from a timer (`Every`) to show a score or a distance |
+| `SetHudBar( player, "id", text, fraction, "#ccff00", corner )` | Like `SetHudText`, with a progress bar under the text: `fraction` from 0 to 1 (a capture, a countdown, a gauge). `RemoveHudText` removes it |
 | `SetMarker( player, "id", position, label )`, `RemoveMarker( player, "id" )` | A marker on a point of the world: its label and ground distance float over the point (at the screen's edge when it is out of view), with a flag on the map (G). Same `id` again: moved |
 | `Meters( a, b )`, `Compass( from, to )`, `MapCell( position )` | Ground distance in meters; direction on the game's map ("north-east"); map square ("F7") |
 | `RegisterPermission( "kits.vip" )` | Declare a permission of your plugin (listed by `rl_perm list`) |
@@ -482,9 +502,28 @@ void OnShop( ChatCommand cmd )
 | `PluginMenu` | |
 | --- | --- |
 | `Title`, `Text`, `Image` | Window title; text under it (rich text); a banner image above the text |
-| `Buttons` | `PluginMenuButton`: `Label`, `Command`, `Image` (icon from an image address) or `Item` (icon of that item), `Group` (heading; consecutive buttons with the same group sit under it), `Selected` (highlighted) |
-| `Search` | A search box that filters the buttons (long lists) |
-| `KeepOpen` | The window stays open after a click (Give uses it to give several items) |
+| `Tabs` | `PluginMenuButton`s in a row of tabs under the title, the `Selected` one lit. A tab runs its command like a button: answer it with the window of that tab |
+| `Buttons` | `PluginMenuButton`s, small buttons side by side (see below) |
+| `Grid` | The buttons become tiles, a big icon above the label and the note: a shop |
+| `Search` | A search box that filters the buttons by label or group (long lists) |
+| `Input` | A text field with this placeholder (`"Amount"`). What the player types replaces `{input}` in the command of the button they click: `"/pay 7656... {input}"`. Only letters, digits, spaces and `. _ -` go through, and a button with `{input}` does nothing while the field is empty. Check it in your command like anything a player types |
+| `Footer` | A line at the bottom of the window (rich text): a balance, a hint |
+| `KeepOpen` | The window stays open after a click (Give uses it to give several items). Send the menu again to refresh it |
+
+| `PluginMenuButton` | |
+| --- | --- |
+| `Label`, `Command` | Text (rich text) and the chat command a click runs |
+| `Item` or `Image` | Icon: an item's (`"M4"`), or an image address (see **Images**) |
+| `Group` | Heading: consecutive buttons with the same group sit under it |
+| `Description` | A smaller second line under the label; the button then takes the whole row |
+| `Note` | Text on the right (in tiles: under the label), in the plugin colour: a price, a delay |
+| `Tooltip` | Shown when the mouse is over it |
+| `Disabled` | Greyed out, a click does nothing: too expensive, locked. Its tooltip can say why |
+| `Color` | A coloured edge on the left (`"#ffd700"`): a rarity, a rank, a danger |
+| `Selected` | Highlighted: the current choice |
+
+[Economy.cs](https://rustlegacy.io/plugins/Economy.cs) uses all of them: tabs, a grid with prices and greyed tiles, a
+search, a sell list with descriptions and coloured edges, an amount field, a footer, notices and a HUD bar.
 
 Buttons, menus, HUD texts and markers are removed when the plugins restart: set them again in `OnLoaded` (for the players already there)
 and `OnPlayerConnected`.
@@ -614,9 +653,10 @@ ak.Sounds["reload"] = "drakefruit.rifle_reload";
 ak.Stats["Damage"] = m4.Damage * 1.2f;
 ak.Stats["RecoilPitchMax"] = m4.RecoilPitchMax * 1.6f;
 ak.Stats["Range"] = 160 * 39.37f;
-ak.Stats["ProjectileSpeed"] = 250 * 39.37f;
+ak.Stats["ProjectileSpeed"] = 375 * 39.37f;
+ak.Stats["FireRate"] = 60f / 450;
 ak.Stats["ClipSize"] = 30;
-ak.Stats["ReloadTime"] = 5.8f;
+ak.Stats["ReloadTime"] = 4.4f;
 ak.Stats["WearRate"] = 0.5f;
 ak.Stats["DeployTime"] = 1f;
 DefineItem( ak );

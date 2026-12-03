@@ -62,10 +62,11 @@ public class Legendary : RustPlugin
 		ak.Stats["RecoilPitchMax"] = m4.RecoilPitchMax * 1.6f;
 		ak.Stats["RecoilYawMax"] = m4.RecoilYawMax * 1.5f;
 		ak.Stats["Range"] = 160 * 39.37f;   // bullets fly 160 m (inches in the game: 39.37 per meter)
-		ak.Stats["ProjectileSpeed"] = 250 * 39.37f;   // at 250 m/s, slower than the M4's 300
+		ak.Stats["ProjectileSpeed"] = 375 * 39.37f;   // at 375 m/s, current Rust's 5.56 ammo (wiki.facepunch.com)
+		ak.Stats["FireRate"] = 60f / 450;   // 450 rounds a minute as in current Rust, the M4 fires 480
 		ak.Stats["ClipSize"] = 30;
-		ak.Stats["ReloadTime"] = 5.8f;   // seconds (the hotbar slot fills meanwhile); its reload animation is played to last as long
-		ak.Stats["DeployTime"] = 1f;   // seconds before it fires once taken in hand, its deploy animation too
+		ak.Stats["ReloadTime"] = 4.4f;   // seconds, as in current Rust (wiki.rustclash.com); the hotbar slot fills meanwhile and its reload animation is played to last as long
+		ak.Stats["DeployTime"] = 1f;   // seconds before it fires once taken in hand (current Rust: 1 s), its deploy animation too
 		ak.Stats["WearRate"] = 0.5f;   // wears half as fast as the game's weapons; LosesCondition / Repairable 0 or 1 work too
 		Define( ak );
 		// the AK-47 is also crafted: the M4's recipe (ingredients, workbench), known by everyone since no blueprint drops for it
