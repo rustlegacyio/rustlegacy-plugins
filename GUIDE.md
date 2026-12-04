@@ -760,6 +760,7 @@ var guard = SpawnBot( "Gate Guard", position, yaw: 90f );
 | `Behavior` | `"roam"` (empty too), `"guard"` or `"passive"` (below). Any other value: the NPC is not defined |
 | `UseLabel` | The action in the use menu (E) when a player looks at it (`"Trade"`); choosing it calls `OnBotUse( player, bot )` (within reach, while it lives). Empty: none |
 | `Invulnerable` | Loses no health. A guard or a roamer still fights back when hit; a passive one does not react |
+| `HoldFire` | Fights without ever firing: it aims, strafes and takes cover like the others. It still needs a gun in its kit (no ammo needed: its clip stays full, so it never flees for lack of ammo) |
 
 | Helper | |
 | --- | --- |
@@ -929,6 +930,10 @@ organisation, and use your copy's name.
 
 On a player (`RustPlayer`): `DisplayName`, `SteamId`, `Health`, `IsDead`, `WorldPosition`,
 `Teleport( position )` (a driver gets out of his car first), `Notify( text )` (popup), `Inventory` (`Clear()`, `Give(...)`, `Count(...)`), `Heal( amount )`.
+
+`StreamerMode` is true when the player turned on the streamer mode: their `DisplayName` is then an anonymous name, the same
+on your server every session. Never show their `SteamId` to other players, and don't tell another player whether
+`FindPlayer( steamId )` found them: someone who knows a streamer's SteamID would learn they are on your server.
 
 These names, the hooks and the helpers are the plugin API. The rest of the game is reachable too (every public
 class), but it can change from one update to the next without notice: plugins that stay on the API keep working.
