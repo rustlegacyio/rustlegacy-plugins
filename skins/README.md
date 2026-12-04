@@ -19,7 +19,7 @@ megapixels in all at most (16 frames of 512 × 512, or 4 of 1024 × 1024). A GIF
 (ezgif.com's *Split* tool), it does not animate on a weapon by itself. [examples/liquid_metal](examples/liquid_metal)
 holds the frames of the guide's animated example, a pattern that fits any item.
 
-The skin covers the weapon itself: arms, hands and small separate parts (a flare's cap, a pipe shotgun's shell) keep
+The skin covers the weapon itself: arms, hands and small separate parts (a flare's cap, a pipe shotgun's shell, an M4's magazine) keep
 their own texture. Items sharing a line share their models, so one skin fits them all.
 
 > These textures are the original Rust Legacy art by Facepunch Studios, shared here so you can make skins for this game.
@@ -37,7 +37,7 @@ their own texture. Items sharing a line share their models, so one skin fits the
 | Hatchet, Uber Hatchet, Uber Thunder Hatchet | [hatchet.png](hatchet.png) (512 × 512) | [hatchet.png](hatchet.png) (512 × 512) |
 | Hunting Bow, Uber Hunting Bow | [huntingbow_first_person.png](huntingbow_first_person.png) (2048 × 1024) | [huntingbow_world.png](huntingbow_world.png) (256 × 128) |
 | Large Medkit | [large_medkit.png](large_medkit.png) (256 × 256) | [large_medkit.png](large_medkit.png) (256 × 256) |
-| M4 | [m4_first_person.png](m4_first_person.png) (1024 × 1024) | [m4_world.png](m4_world.png) (512 × 512) |
+| M4 | [m4.png](m4.png) (1024 × 1024) | [m4.png](m4.png) (1024 × 1024) |
 | MP5A4 | [mp5.png](mp5.png) (1024 × 1024) | [mp5.png](mp5.png) (1024 × 1024) |
 | P250 | [p250.png](p250.png) (1024 × 1024) | [p250.png](p250.png) (1024 × 1024) |
 | Pick Axe, Uber Pick Axe | [pickaxe.png](pickaxe.png) (1024 × 512) | [pickaxe.png](pickaxe.png) (1024 × 512) |

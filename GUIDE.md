@@ -375,9 +375,10 @@ See **Vehicles** below.
 
 | Hook | When |
 | --- | --- |
-| `bool? CanEnterVehicle( RustPlayer player, Vehicle vehicle )` | A player is about to take the wheel of a free car. `false`: refused, they get "You cannot drive this" |
-| `void OnVehicleEnter( RustPlayer player, Vehicle vehicle )` | A player took the wheel |
-| `void OnVehicleExit( RustPlayer player, Vehicle vehicle )` | The driver got out: the use key, death, a teleport, the car removed or blown up |
+| `bool? CanEnterVehicle( RustPlayer player, Vehicle vehicle )` | A player is about to take a seat: the first free place of the car ("Enter": the wheel first, then the passenger places in order), or another place of the car they sit in (belt keys). `player.Seat` already holds the place they take (0: the wheel), so a plugin can let people ride and keep the wheel. `false`: refused, they keep their place and get "You cannot drive this" (the wheel) or "You cannot sit here" |
+| `void OnVehicleEnter( RustPlayer player, Vehicle vehicle )` | A player sat down, or moved to another place of the car: `player.Seat` is 0 at the wheel, 1 and up in a passenger place (`player.IsDriving` at the wheel) |
+| `bool? CanExitVehicle( RustPlayer player, Vehicle vehicle )` | A seated player pressed the use key to get out. `false`: they stay, with "You cannot get out here" (a helicopter in the air). Death, a teleport, a disconnect, the vehicle removed or blown up always let them out |
+| `void OnVehicleExit( RustPlayer player, Vehicle vehicle )` | A player left their seat, driver or passenger: the use key, death, a teleport, the vehicle removed or blown up |
 | `bool? CanDamageVehicle( Vehicle vehicle, RustLegacy.DamageInfo info )` | A car is about to lose health: bullets, blows, explosions, and crashes (`info.Type` Generic, `info.Attacker` the driver who rammed). `false`: no damage. It comes before the server's PvP rule: shots at a driver hit the car, even with `rl_pvp 0`, so on a PvP-off server this is where a plugin protects other people's cars |
 | `void OnVehicleDestroyed( Vehicle vehicle, RustLegacy.DamageInfo info )` | A car blew up: its driver is already out, the wreck takes its place. `info.Attacker` destroyed it |
 
@@ -712,7 +713,7 @@ megapixels in all (16 frames of 512 × 512, or 4 of 1024 × 1024), since every p
 smaller than the template works, it is only less sharp. Players download the images the first time they see the item
 and see the plain item until then. If an image fails to load or breaks a limit, the item keeps its base's look and the
 game's console says why (on your own game: test with **3. Test on your own computer**). The skin covers the weapon
-itself: the arms, the hands, and small separate parts (a flare's cap, a pipe shotgun's shell) keep their texture.
+itself: the arms, the hands, and small separate parts (a flare's cap, a pipe shotgun's shell, an M4's magazine) keep their texture.
 
 ### Custom mobs
 
@@ -793,7 +794,8 @@ its base item (the NPC reads the base item's id).
 
 ### Vehicles
 
-`DefineVehicle` makes a car out of the game's Catamount, in `OnLoaded`; `SpawnVehicle` places one:
+`DefineVehicle` makes a vehicle out of the game's Catamount (or another plugin's vehicle), in `OnLoaded`; `SpawnVehicle`
+places one, `WorldVehicles` keeps some in the world like the game's road cars:
 
 ```csharp
 DefineVehicle( new PluginVehicle { Name = "Rally", Base = "Catamount", TopSpeed = 90f, Tint = "#8a1408" } );
@@ -804,7 +806,9 @@ var car = SpawnVehicle( "Rally", position, yaw );
 | --- | --- |
 | `DefineVehicle( vehicle )` | Add a car to the game: the console command `vehicle.spawn Rally` places it too |
 | `SpawnVehicle( name, position, yaw )` | Place a car, yours or `"Catamount"`, facing `yaw` (degrees, 0 = +X). Returns its `Vehicle`, null for an unknown name (with a warning in the console) |
-| `RemoveVehicle( vehicle )` | Remove a car, any car, without a wreck. Its driver gets out first |
+| `RemoveVehicle( vehicle )` | Remove a car, any car, without a wreck. Everyone in it gets out first |
+| `WorldVehicles( spawn )` | Keep vehicles in the world (`PluginWorldVehicle`, below), as `rl_vehicles` does with the road Catamounts: placed at the start, a lost one back after its delay. A new call for the same `Vehicle` replaces its entry, `Count = 0` ends it. When the plugin stops, the ones already out stay and no more come. Vanilla mode does not stop them: decide with `IsVanilla` |
+| `IsVanilla` | `true` when the server plays the Vanilla mode, `false` in Enhanced |
 
 | `PluginVehicle` | |
 | --- | --- |
@@ -819,10 +823,40 @@ var car = SpawnVehicle( "Rally", position, yaw );
 | `MaxTurn`, `MinTurn` | Steering angle in degrees at low and at top speed (Catamount 15 and 10), 1 to 60 |
 | `EngineSound` | A sound name of the game (Catamount `"car_engine"`); an unknown name is silent |
 | `RepairItem`, `RepairAmount` | The item that repairs it (players hold E next to it), by its title (Catamount `"Metal Fragments"`), and how many of it repair it from 0 to full (Catamount 50), 1 to 10000. A game item only: a plugin's custom item (`DefineItem`) is not found. A title that is no item: it cannot be repaired |
+| `Category` | Its family in the admin menu, where tiles are grouped by family (`"Bike"`, `"Helicopter"`, `"Boat"`...); empty: `"Car"` |
+| `Driver`, `Exit`, `Eyes`, `CenterOfMass` | Points of the model, `new VehiclePoint( forward, left, up )` in inches: where the driver's pelvis sits, where they get out, their eyes, the centre of mass. Empty: the base's, moved with a cloud body |
+| `Seats` | Passenger places, up to 8: `new VehicleSeat { Position = ..., Exit = ... }`. "Enter" seats a player in the first free place (the wheel first), the number keys switch places (1 is the wheel). Getting in needs the car under 5 km/h and a sound leg; getting out above 15 km/h hurts like a fall (bleeding above 25, injured leg above 35, death at 80 km/h). The Catamount has 3, so a car made from it has them unless it gives its own |
+| `Colliders` | Its collision, for a model that has none (most `rust.*` cloud vehicles): up to 16 `new VehicleCollider { Shape = "box", Center = ..., Size = ... }` or `{ Shape = "capsule", A = ..., B = ..., Radius = ... }`. A vehicle with colliders is not fitted to its model's box: give its points too |
+| `Storages` | Boxes opened from outside, up to 4: `new VehicleStorage { Name = "Trunk", Slots = 6, Open = ..., Accepts = ... }` (1 to 36 slots, `Accepts`: item titles it takes, empty for anything). A circle sits at `Open` (put it on the body's surface, slightly out): aimed at, E gives "Open Trunk", with a sound heard around; hidden while the vehicle moves (over 5 km/h), like "Enter". Saved with the world, dropped in a bag when it blows up. The Catamount has a 12-slot "Trunk" |
+| `FuelSlots`, `FuelItem`, `FuelIdle`, `FuelFull` | Fuel: its tank's slots (0: no fuel), the item it burns (empty: `"Low Grade Fuel"`), items per second with the engine on at idle and at full throttle. Its tank opens with "Open Fuel" at its circle, `FuelOpen` (the cap; empty: `Exit`); empty, the engine does not pull. The HUD shows a FUEL gauge. The Catamount has a 1-slot Low Grade Fuel tank (1/60 per second idling, 1/6 at full throttle), so a car made from it burns fuel too. The server's `rl_vehicle_fuel 0` turns fuel off for every vehicle |
+| `FuelOpen` | Where its fuel cap is, like `Open` of a box (empty: the base's, else `Exit`) |
+
+| `PluginWorldVehicle` | |
+| --- | --- |
+| `Vehicle` | The vehicle's name (yours, another plugin's, or `"Catamount"`) |
+| `Count` | How many to keep, 0 to 50 |
+| `Place` | `"road"` (beside the road, like the road cars) or `"open"` (anywhere on flat open terrain, away from players, buildings and other vehicles) |
+| `RespawnMinutes` | A lost one (blown up, drowned, removed) comes back after this many minutes, 1 to 240 (default 30) |
+| `MinHealth`, `MaxHealth` | Share of its health it starts with, drawn between the two (default 0.2 to 0.6) |
+| `MinFuel`, `MaxFuel` | Fuel items put in its tank, drawn between the two |
 
 0 or empty keeps the base's value, and a value out of range is brought back in range: a car stays drivable whatever the
-numbers. On a `Vehicle`: `Name`, `Health`, `MaxHealth`, `Driver` (a `RustPlayer`, null when empty), `WorldPosition`,
-`Eject()` (the driver gets out).
+numbers. On a `Vehicle`: `Name`, `Health`, `MaxHealth`, `Driver` (a `RustPlayer`, null when empty), `Occupants` (the
+driver then the passengers), `WorldPosition`, `Fuel` (items in its tank, -1 without fuel), `Storages` and `FuelTank` (its
+boxes, item containers), `Eject( player )` (one gets out), `EjectAll()` (everyone does).
+
+A two-seat buggy with a trunk and fuel, kept at three in the open:
+
+```csharp
+DefineVehicle( new PluginVehicle
+{
+	Name = "Buggy", Category = "Buggy", TopSpeed = 50f,
+	Seats = new() { new VehicleSeat { Position = new( -3f, -18.5f, 23.5f ), Exit = new( 0f, -46.5f, 4f ) } },
+	Storages = new() { new VehicleStorage { Name = "Trunk", Slots = 6, Open = new( -110f, 0f, 30f ) } },
+	FuelSlots = 1, FuelIdle = 0.01f, FuelFull = 0.05f,
+} );
+WorldVehicles( new PluginWorldVehicle { Vehicle = "Buggy", Count = 3, Place = "open", MinFuel = 5, MaxFuel = 20 } );
+```
 
 Cars stay when the plugins restart and are saved with the world. Each car carries its whole definition: if the plugin is
 removed, the cars already out keep their model, color and speed, and only new ones can no longer be spawned.
