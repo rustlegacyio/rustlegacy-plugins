@@ -6,6 +6,22 @@ build, no tools to install, and no access to the game's source code needed.
 
 Plugins run on the server only. Players need nothing: they join as usual and use the plugin through chat commands.
 
+**Plugin or addon?** The same code can ship two ways:
+
+| | Plugin | Workshop addon |
+| --- | --- | --- |
+| What it is | One `.cs` file | An s&box Workshop item, made in the s&box editor (it comes with s&box) |
+| What it holds | Code only | A plugin (a `.server.csx` file) and its own files: models, materials, textures, sounds, images |
+| Content it can use | The game's own models and sounds, public models and sounds of [sbox.game](https://sbox.game), installed games (`mount://`) | The same, plus its own files |
+| How a server gets it | The owner drops the file in the `plugins` folder | Subscribed on the Workshop (a lobby) or listed in `config/workshop.json` (a dedicated server) |
+| What players download | Nothing but the sbox.game packages it uses | The whole addon, before joining |
+| What you need | A text editor | The s&box editor. Neither needs the game's source code |
+
+Start with a plugin: it is one file, it reloads in 2 seconds while you play, and most plugins never need more. Move it
+into an addon when it needs a file that is not on sbox.game, such as your own model, a repainted texture or your own
+sounds. Another option is to publish that model or sound on sbox.game yourself; then a plain plugin can use it.
+See [Plugins in a Workshop addon](#plugins-in-a-workshop-addon).
+
 ## 1. Install a plugin
 
 **Lobby hosted from the main menu**: the plugins of rustlegacy.io/plugins come with the game. In **host game**, open the
@@ -237,7 +253,7 @@ model: the short file is a starting point for your own objects.
 ### Rally
 
 [Rally.cs](https://rustlegacy.io/plugins/Rally.cs): a custom car, the Rally: an orange Catamount with a stronger engine
-(top speed 90 instead of 71.5). Admins put one in front of them with `/rally`. The cars stay in the world and the
+(top speed 50 instead of 40). Admins put one in front of them with `/rally`. The cars stay in the world and the
 save; if the plugin is removed, the Rallies already out keep their color and speed.
 
 ### Survival
@@ -389,7 +405,7 @@ See **Vehicles** below.
 | `void OnVehicleEnter( RustPlayer player, Vehicle vehicle )` | A player sat down, or moved to another place of the car: `player.Seat` is 0 at the wheel, 1 and up in a passenger place (`player.IsDriving` at the wheel) |
 | `bool? CanExitVehicle( RustPlayer player, Vehicle vehicle )` | A seated player pressed the use key to get out. `false`: they stay, with "You cannot get out here" (a helicopter in the air). Death, a teleport, a disconnect, the vehicle removed or blown up always let them out |
 | `void OnVehicleExit( RustPlayer player, Vehicle vehicle )` | A player left their seat, driver or passenger: the use key, death, a teleport, the vehicle removed or blown up |
-| `bool? CanDamageVehicle( Vehicle vehicle, RustLegacy.DamageInfo info )` | A car is about to lose health: bullets, blows, explosions, and crashes (`info.Type` Generic, `info.Attacker` the driver who rammed). `false`: no damage. It comes before the server's PvP rule: shots at a driver hit the car, even with `rl_pvp 0`, so on a PvP-off server this is where a plugin protects other people's cars |
+| `bool? CanDamageVehicle( Vehicle vehicle, RustLegacy.DamageInfo info )` | A car is about to lose health: bullets, blows, explosions, and crashes (`info.Type` Generic, `info.Attacker` the driver who rammed). `false`: no damage. It comes before the server's PvP rule: shots at a driver hit the car (unless they come through a broken window: each of the Catamount's four windows has 60 health of its own, a hit on a window takes half from the car, and once a window is broken its riders take the shots that come through it; each of its four lamps breaks on one hit, which the car takes in full, and a broken headlamp no longer lights; an explosion breaks every window and lamp; a repair mends the windows and the lamps), even with `rl_pvp 0`, so on a PvP-off server this is where a plugin protects other people's cars |
 | `void OnVehicleDestroyed( Vehicle vehicle, RustLegacy.DamageInfo info )` | A car blew up: its driver is already out, the wreck takes its place. `info.Attacker` destroyed it |
 
 A few of them at work:
@@ -805,10 +821,11 @@ its base item (the NPC reads the base item's id).
 ### Vehicles
 
 `DefineVehicle` makes a vehicle out of the game's Catamount (or another plugin's vehicle), in `OnLoaded`; `SpawnVehicle`
-places one, `WorldVehicles` keeps some in the world like the game's road cars:
+places one. Every vehicle a plugin defines is also parked along the road like the game's road cars: 3 by default (none in
+Vanilla), the host sets how many in game settings > Vehicles (`rl_plugin_vehicles`). `WorldVehicles` changes how:
 
 ```csharp
-DefineVehicle( new PluginVehicle { Name = "Rally", Base = "Catamount", TopSpeed = 90f, Tint = "#8a1408" } );
+DefineVehicle( new PluginVehicle { Name = "Rally", Base = "Catamount", TopSpeed = 35f, Tint = "#8a1408" } );
 var car = SpawnVehicle( "Rally", position, yaw );
 ```
 
@@ -817,42 +834,53 @@ var car = SpawnVehicle( "Rally", position, yaw );
 | `DefineVehicle( vehicle )` | Add a car to the game: the console command `vehicle.spawn Rally` places it too |
 | `SpawnVehicle( name, position, yaw )` | Place a car, yours or `"Catamount"`, facing `yaw` (degrees, 0 = +X). Returns its `Vehicle`, null for an unknown name (with a warning in the console) |
 | `RemoveVehicle( vehicle )` | Remove a car, any car, without a wreck. Everyone in it gets out first |
-| `WorldVehicles( spawn )` | Keep vehicles in the world (`PluginWorldVehicle`, below), as `rl_vehicles` does with the road Catamounts: placed at the start, a lost one back after its delay. A new call for the same `Vehicle` replaces its entry, `Count = 0` ends it. When the plugin stops, the ones already out stay and no more come. Vanilla mode does not stop them: decide with `IsVanilla` |
+| `WorldVehicles( spawn )` | How your vehicle is kept in the world (`PluginWorldVehicle`, below) instead of the default (3 along the road, damaged, a little fuel, back after `rl_vehicle_respawn`): placed at the start, a lost one back after its delay. `Count` is only a default: the host's count in game settings > Vehicles wins, 0 included. A new call for the same `Vehicle` replaces its entry, `Count = 0` keeps none unless the host sets a count. When the plugin stops, the ones already out stay and no more come. Without an entry, none in Vanilla; with one, Vanilla does not stop them: decide with `IsVanilla`. A vehicle whose `Category` is "Boat" is only placed by its entry |
 | `IsVanilla` | `true` when the server plays the Vanilla mode, `false` in Enhanced |
 
 | `PluginVehicle` | |
 | --- | --- |
 | `Name`, `Base` | Its name (64 characters at most), and the car it is made from: `"Catamount"` (also when empty), or a car of a plugin that loaded before this one (plugins load in file name order). Any other base: a warning in the console and the car is not defined |
 | `Model` | Its body: a model package of the s&box cloud (see **Models and sounds from the s&box cloud**) or a model path of the game; empty: the base's. Until the package is downloaded, the car shows the Catamount's body. Its collision is the model's bounding box, and the Catamount's wheels, seat and lights are moved in proportion to it. Pick a model facing +X, about the size of a car: each side of that box is kept between a quarter and four times the Catamount's. A model that does not load leaves the Catamount's body, with a warning in the console |
-| `Tint` | A colour on its body, `"#rrggbb"`. The Catamount's black body is repainted all in it (its stripes go); it shows brighter than its code (the Rally's `#8a1408` is orange). Over a `Skin` it is multiplied onto the skin instead |
-| `Skin` | A skin of the game for the Catamount's body: `"rust"` or `"flames"` (placeholders for now, the same names will get the final paint), any case. Empty: the base's. A name the game does not know: no skin, the black paint (not the base's skin). A cloud `Model` keeps its own look. The car still goes grey as it is damaged, and its wreck looks like every other |
-| `Icon` | Its picture on its tiles in the admin menu (World tab, VEHICLES): an image address (see **Images**). Empty: the base's; a car made from the Catamount without one shows a `?` |
+| `Tint` | A colour on its body, `"#rrggbb"`. The Catamount's black body is repainted all in it (its stripes go); it shows brighter than its code (the Rally's `#8a1408` is orange). Over a `Skin` it is multiplied onto the skin instead. Its lights, plate, door handles and exhausts keep their own look |
+| `Paint` | A plain colour or a material per material of its body, for a cloud model shipped without textures (it shows all grey): `"part3=#5b6338;part4=materials/my_addon/body.vmat"`, each material by its file name without `.vmat`, any case. A colour keeps the material's other textures and its shine; a `.vmat` path (a material of the plugin's addon, listed in its `Resources`) replaces it, its textures laid on the model's own UVs (the Rust Minicopter addon). A name its model does not have is ignored |
+| `Skin` | A skin of the game for the Catamount's body: `"rust"` or `"flames"`, any case. Empty: the base's. A name the game does not know: no skin, the black paint (not the base's skin). A cloud `Model` keeps its own look. The car still goes grey as it is damaged, and its wreck looks like every other |
+| `Icon` | Its picture on its tiles in the admin menu (World tab, VEHICLES): an image address (see **Images**) or a picture among the files of the plugin's addon (`ui/my_addon/icon.png`, 64×64, listed in its `Resources`). Empty: the base's; a car made from the Catamount without one shows a `?` |
 | `Health` | 0: the base's (Catamount 800) |
-| `TopSpeed` | The engine's top speed setting, m/s (Catamount 71.5), 1 to 150 |
+| `TopSpeed` | The engine's top speed setting, m/s (Catamount 28: about 88 km/h reached on the flat), 1 to 150. On its wheels a vehicle never goes past 95 % of it, downhill included (Catamount 96 km/h) |
 | `Mass` | kg (Catamount 1500), 100 to 20000 |
+| `Acceleration` | The engine's pull at every speed, its top speed unchanged (Catamount 3.5), 0.1 to 10. The pull grows with the square of `TopSpeed`: a vehicle much slower than the Catamount barely climbs (give it fewer `Gears`, or more pull) |
+| `Gears` | 1 to 8, 0: the base's (Catamount 5). Fewer gears launch harder for the same top speed: one gear pulls three times a five-speed's first gear (the Motorbike: 1 gear, `Acceleration` 3) |
+| `Boost`, `BoostFuel` | While the driver holds Shift with the throttle forward: the engine's pull times `Boost`, 1 (none) to 3 (Catamount 1.5), fading out between 85 % of `TopSpeed` and `TopSpeed`: it launches harder and tops out about 8 % faster, whatever the vehicle (Catamount 88 to 95 km/h), and the fuel burnt at full throttle times `BoostFuel`, 1 to 10 (Catamount 2). Flames and smoke come out of its `Exhausts`. 0: the base's |
 | `MaxTurn`, `MinTurn` | Steering angle in degrees at low and at top speed (Catamount 15 and 10), 1 to 60 |
-| `EngineSound` | A sound name of the game (Catamount `"car_engine"`); an unknown name is silent |
+| `EngineSound` | A sound name of the game (Catamount `"car_engine"`) or an addon's `.sound`, its pitch following the speed; several separated by `;` (idle first, top revs last) are layers crossfaded by the speed (the Rust motorbike's); an unknown name or `"none"` is silent |
+| `StartSound`, `SkidSound`, `ImpactSound` | Sounds of the game played when the driver gets in (Catamount `"car_start"`; a rotor: when its engine starts), while it slides sideways on its drive wheels (`"car_skid"`) and on a crash (`"car_impact"`, also quieter on a knock that does no damage); `"none"`: silent. Empty: the base's |
+| `StopSound` | Played once as the engine stops (the driver gets out; a rotor: its engine off). Empty: none |
+| `EngineLoops` | More loops while the engine runs, `"key=volume;key=volume"` (the minicopter's engine and rattle under its rotor): a rotor's grow as it spins up. Empty: none |
 | `RepairItem`, `RepairAmount` | The item that repairs it (players hold E next to it), by its title (Catamount `"Metal Fragments"`), and how many of it repair it from 0 to full (Catamount 50), 1 to 10000. A game item only: a plugin's custom item (`DefineItem`) is not found. A title that is no item: it cannot be repaired |
 | `Category` | Its family in the admin menu, where tiles are grouped by family (`"Bike"`, `"Helicopter"`, `"Boat"`...); empty: `"Car"` |
-| `Driver`, `Exit`, `Eyes`, `CenterOfMass` | Points of the model, `new VehiclePoint( forward, left, up )` in inches: where the driver's pelvis sits, where they get out, their eyes, the centre of mass. Empty: the base's, moved with a cloud body |
-| `Seats` | Passenger places, up to 8: `new VehicleSeat { Position = ..., Exit = ... }`. "Enter" seats a player in the first free place (the wheel first), the number keys switch places (1 is the wheel). Getting in needs the car under 5 km/h and a sound leg; getting out above 15 km/h hurts like a fall (bleeding above 25, injured leg above 35, death at 80 km/h). The Catamount has 3, so a car made from it has them unless it gives its own, or `NoSeats = true` for none. A place can be `Armed = true`: its rider holds and fires their own items (number keys draw them, so they get out to change places), seen in first person from `Eyes` (default 25.7 in above `Position`), looking up to 110° left and right of the vehicle's front, 80° up and 60° down. `Exposed = true`: bullets, blows, arrows and blasts hit the rider, as on an open seat, instead of the vehicle (any other place hands them to the vehicle) |
+| `Driver`, `Exit`, `Eyes`, `CenterOfMass` | Points of the model, `new VehiclePoint( forward, left, up )` in inches: where the driver's pelvis sits, where they get out (on one side: the same point on the other side when it is blocked, then the roof, behind, in front; players walk through each other, so places may share one; never through a wall or a base's window, and nowhere checked fits: "No room to get out"), their eyes, the centre of mass. Empty: the base's, moved with a cloud body |
+| `Seats` | Passenger places, up to 8: `new VehicleSeat { Position = ..., Exit = ... }`. "Enter" seats a player in the first free place (the wheel first), the number keys switch places (1 is the wheel). Getting in needs the car under 5 km/h (and a `"Rotor"` vehicle on the ground) and a sound leg; getting out above 15 km/h hurts like a fall (bleeding above 25, injured leg above 35, death at 80 km/h). The Catamount has 3, so a car made from it has them unless it gives its own, or `NoSeats = true` for none. A place can be `Armed = true`: its rider holds and fires their own items (number keys draw them, so they get out to change places), seen in first person from `Eyes` (default 25.7 in above `Position`), looking up to 110° left and right of the vehicle's front, 80° up and 60° down. `Exposed = true`: bullets, blows, arrows and blasts hit the rider, as on an open seat, instead of the vehicle (any other place hands them to the vehicle) |
 | `Colliders` | Its collision, for a model that has none (most `rust.*` cloud vehicles): up to 16 `new VehicleCollider { Shape = "box", Center = ..., Size = ... }` or `{ Shape = "capsule", A = ..., B = ..., Radius = ... }`. A vehicle with colliders is not fitted to its model's box: give its points too. It has none of the Catamount's windows, and blows up into its own body, collided by these shapes, without loose wheels |
-| `Storages` | Boxes opened from outside, up to 4: `new VehicleStorage { Name = "Trunk", Slots = 6, Open = ..., Accepts = ... }` (1 to 36 slots, `Accepts`: item titles it takes, empty for anything). A circle sits at `Open` (put it on the body's surface, slightly out): aimed at, E gives "Open Trunk", with a sound heard around; hidden while the vehicle moves (over 5 km/h), like "Enter". Saved with the world, dropped in a bag when it blows up. The Catamount has a 12-slot "Trunk" (`NoStorages = true`: no box at all) |
-| `FuelSlots`, `FuelItem`, `FuelIdle`, `FuelFull` | Fuel: its tank's slots (0: no fuel), the item it burns (empty: `"Low Grade Fuel"`), items per second with the engine on at idle and at full throttle. Its tank opens with "Open Fuel" at its circle, `FuelOpen` (the cap; empty: `Exit`); empty, the engine does not pull. The HUD shows a FUEL gauge. The Catamount has a 1-slot Low Grade Fuel tank (1/60 per second idling, 1/6 at full throttle), so a car made from it burns fuel too. The server's `rl_vehicle_fuel 0` turns fuel off for every vehicle. `FuelSlots = -1`: no tank, even on the Catamount |
+| `Storages` | Boxes opened from outside, up to 4: `new VehicleStorage { Name = "Trunk", Slots = 6, Open = ..., Accepts = ... }` (1 to 36 slots, `Accepts`: item titles it takes, empty for anything). A circle sits at `Open` (put it on the body's surface, slightly out): aimed at, E gives "Open Trunk", with a sound heard around; hidden while the vehicle moves (over 5 km/h) or flies, like "Enter". Saved with the world, dropped in a bag when it blows up. The Catamount has a 12-slot "Trunk" (`NoStorages = true`: no box at all) |
+| `FuelSlots`, `FuelItem`, `FuelIdle`, `FuelFull` | Fuel: its tank's slots (0: the base's, -1: no tank), the item it burns (empty: `"Low Grade Fuel"`), items per second with the engine on at idle and at full throttle. Its tank opens with "Open Fuel" at its circle, `FuelOpen` (the cap; empty: `Exit`); empty, the engine does not pull. The HUD shows a FUEL gauge. The Catamount has a 1-slot Low Grade Fuel tank (1/60 per second idling, 1/6 at full throttle), so a car made from it burns fuel too. The server's `rl_vehicle_fuel 0` turns fuel off for every vehicle. `FuelSlots = -1`: no tank, even on the Catamount |
 | `FuelOpen` | Where its fuel cap is, like `Open` of a box (empty: the base's, else `Exit`) |
-| `Movement` | How it moves: empty, on its wheels like the Catamount; `"Bike"`, two wheels in line, kept upright and leaned into turns (the more it steers and the faster, up to 72° in theory); `"Rotor"`, flies on a rotor with the minicopter of Rust's forces (scaled to its `Mass`): forward and back raise and lower the throttle (crouch: down), left and right turn it, the mouse tips its nose and rolls it (free look, Alt, turns the camera instead); it starts 5 s after the pilot's first throttle up, rises to 175 m above the ground, and keeps running 1 s after the pilot gets out, then falls. Its wheels only hold it on the ground. Without a `Category` its family is `"Helicopter"` |
+| `Enter` | Where its "Enter" circle sits, a point of the model like `Driver` (empty: the base's, else the middle of the vehicle) |
+| `Movement` | How it moves: empty, on its wheels like the Catamount; `"Bike"`, two wheels in line, kept upright and leaned into turns (the more it steers and the faster, up to 72° in theory); `"Rotor"`, flies on a rotor with the minicopter of Rust's forces (scaled to its `Mass`): forward and back raise and lower the throttle (crouch: down), left and right turn it, the mouse tips its nose and rolls it (free look, Alt, turns the camera instead); it starts 5 s after the pilot's first throttle up, rises to 175 m above the ground, and keeps running 1 s after the pilot gets out, then falls. On the ground, engine running, crouch held: forward and back roll it on its wheels and left and right steer the front one (Rust's taxi mode, up to 8 m/s). Without a `Category` its family is `"Helicopter"` |
 | `Wheels`, `WheelRadius`, `SuspensionRange`, `SpringFront`, `SpringRear`, `SuspensionDamper` | Its wheels, up to 8: `new VehicleWheel { Position = ..., Steer = true, Drive = true, Front = true }` (the point is the wheel's centre), their radius and suspension travel in metres, the springs (N/m, per wheel) and damper. Empty: the base's, springs and damper scaled to the `Mass` |
-| `Parts` | Bones of its model that move, up to 16: `new VehiclePart { Bone = "Wheel_Front", Kind = "wheel" }` rolls with the speed, `Kind = "steer"` turns with the steering, `Kind = "rotor"` spins with the engine (10 turns a second at full speed); `Axis` the axis it turns about through the bone, in the model's frame like the points (default (0, 1, 0) for a wheel, (0, 0, 1) for a steer or a rotor; tilt it along the fork for a raked handlebar). A steer takes the bones under it along (fork, front wheel). With any, the model's wheels are shown and the Catamount's are not |
+| `Parts` | Bones of its model that move, up to 16: `new VehiclePart { Bone = "Wheel_Front", Kind = "wheel" }` rolls with the speed, `Kind = "steer"` turns with the steering, `Kind = "rotor"` spins with the engine (10 turns a second at full speed), `Kind = "stick"` tilts up to 15° as the vehicle pitches and rolls (a flight stick); `Axis` the axis it turns about through the bone, in the model's frame like the points (default (0, 1, 0) for a wheel, (0, 0, 1) for a steer or a rotor; tilt it along the fork for a raked handlebar). A steer takes the bones under it along (fork, front wheel). With any, the model's wheels are shown and the Catamount's are not |
 | `DriverPose` | `"sit"` (a car seat, default) or `"ride"` (astride, hands forward, for a bike) |
-| `Headlights` | Its headlights, up to 8 points, lit while someone drives (F switches them); empty: the base's (the Catamount's two) |
-| `CameraBack`, `CameraUp` | The chase camera, metres behind and above its centre (Catamount 6 and 2.5), 1 to 20 and 0 to 10 |
+| `Limbs` | Where the driver puts their hands and feet: `new VehicleLimbs { LeftHand = ..., RightHand = ..., LeftHandBone = "SteeringColumn", RightHandBone = "SteeringColumn", Grip = new VehiclePoint( 0f, -1f, 0f ), LeftFoot = ..., RightFoot = ..., LeftFootBone = ..., RightFootBone = ..., Lean = 25f, WheelTurn = 45f }`, points of the model like `Driver`: for a hand, the middle of what it holds (the fist closes round it), for a foot the ankle. A point with a bone follows that bone as it moves (a handlebar that steers, a `"stick"`, a pedal made a `"steer"` part). `Grip`: the way the left hand's grip runs toward its thumb, the right hand's mirrored: `(0, -1, 0)` across like handlebar grips, empty upright (a stick, a steering wheel's rim at 9 and 3). `Lean`: the torso forward in degrees (-30 to 60, 0: the pose's). `WheelTurn`: the hands turn by that many degrees around their midpoint at full lock, like on a steering wheel (a car seat's driver: 45 by default). An empty point keeps the pose's hand or foot; a seated passenger with no hands of their own rests their fists on their thighs. A passenger place takes its own: `new VehicleSeat { ..., Limbs = ... }` (an armed place: its feet only) |
+| `Headlights` | Its headlights, up to 8 points, lit while someone drives (F switches them); not given: the base's (the Catamount's two); an empty list (`new List<VehiclePoint>()`): none |
+| `Exhausts` | Its exhaust pipes, up to 4 points, where the boost's flames come out; empty: the base's (the Catamount's four, the tips of its twin pipes under the rear bumper), moved with a cloud body. The Motorbike has one, at its muffler |
+| `Engine` | Where it smokes once below half health and sparks when nearly destroyed, like the Catamount's bonnet; empty: the base's, else 28 in behind and 14 in above its headlights, none without headlights (give it to a vehicle without lamps). A cloud body also wears to the Catamount's dusty, burnt grey as it loses health, and so does its wreck: its opaque materials are drawn with the game's Legacy shader |
+| `CameraBack`, `CameraUp` | The chase camera, metres behind and above its centre (Catamount 6 and 2.5), 1 to 20 and 0.01 to 10 (0 keeps the base's) |
 | `DriverExposed` | The driver takes their own bullets, blows, arrows and blasts, like an `Exposed` place (a car's driver hands them to the car) |
 | `Protection` | The hull's protection, 6 values in this order: generic, bullet, melee, explosion, radiation, cold, each 0 to 200: the damage is multiplied by 1 − value / 200 (190: a twentieth, 200: none). Arrows count as melee. Crashes ignore it. Empty: the base's (Catamount 40, 50, 25, 0, 200, 200) |
 
 | `PluginWorldVehicle` | |
 | --- | --- |
 | `Vehicle` | The vehicle's name (yours, another plugin's, or `"Catamount"`) |
-| `Count` | How many to keep, 0 to 50 |
+| `Count` | How many to keep, 0 to 50, when the host has not set a count |
 | `Place` | `"road"` (beside the road, like the road cars) or `"open"` (anywhere on flat open terrain, away from players, buildings and other vehicles) |
 | `RespawnMinutes` | A lost one (blown up, drowned, removed) comes back after this many minutes, 1 to 240 (default 30) |
 | `MinHealth`, `MaxHealth` | Share of its health it starts with, drawn between the two (default 0.2 to 0.6) |
@@ -1026,8 +1054,19 @@ PlaySound( "mount://hl2/sound/ambient/alarms/klaxon1.wav.vsnd", position );
 A plugin that needs its own models and sounds can come in an s&box Workshop addon: one item holds the plugin and its
 files, and every player downloads it before joining, as for a map.
 
+You only need the s&box editor (it comes with s&box). Rust Legacy's source code is not needed: the addon's plugin
+is compiled by the server when the addon loads, like a plugin of the folder. Write and test the code as a plain plugin
+first (a `.cs` file in the `plugins` folder reloads while you play), then move it into the addon.
+
 1. **Create an addon project** in the s&box editor. Its `.sbproj` must say it is made for Rust Legacy:
    `"ParentPackage": "redfive.rustlegacy"` in its `Metadata`. s&box only loads addons made for the game being hosted.
+   Put your files in its `Assets` folder: the editor turns models (`.fbx`, `.obj`) into `.vmdl` files, images into
+   textures for your `.vmat` materials, and sounds (`.wav`, `.mp3`) into `.sound` files. Check them in its asset browser.
+   The editor publishes only the files that a scene or another asset uses. Files that only your plugin loads by their
+   path (a model, a sound, a material, an icon) must be listed in **Project Settings > Resources**, by folder or
+   extension (`sounds/my_addon/*.sound`). Otherwise they work in your editor but are missing for everyone else.
+   [Rust Minicopter for Legacy](https://steamcommunity.com/sharedfiles/filedetails/?id=3851464106) is an example:
+   it ships its own textures, materials, sounds and admin menu icon.
 2. **Write the plugin in a `.server.csx` file** in the addon's `Assets` folder, anywhere but a `plugins/` folder
    (`Assets/scripts/Racing.server.csx`).
    The plugin is named after its class: `public class Racing : RustPlugin`. Like a plugin of the folder, a `.server.csx`
@@ -1036,7 +1075,8 @@ files, and every player downloads it before joining, as for a map.
    server (`plugins/config/Racing.json`, from `LoadConfig`). The addon's files are mounted on every PC, so its models go
    wherever a model path of the game does (`models/akm/v_akm.vmdl`), and its sounds as a `.sound` file
    (`sounds/akm/fire.sound`): a bare `.vsnd` path of an addon does not play.
-3. **Publish it** to the Workshop from the editor.
+3. **Publish it** to the Workshop from the editor. To try it before anyone sees it, publish it as **Unlisted**, subscribe
+   to it, host a lobby, then make it **Public** (on its Workshop page, or the next time you publish).
 4. **Turn it on.** Lobby: subscribe to the addon on the Workshop. When you host, s&box loads the subscribed addons made
    for Rust Legacy (except the ones you turned off in s&box), and their plugins show at the end of the **Plugins** tab of
    the game settings: tick them like the others. A subscribed addon loads into every lobby you host even with its plugin

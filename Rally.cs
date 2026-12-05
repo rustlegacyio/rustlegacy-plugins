@@ -1,4 +1,4 @@
-// Rally: a custom car. The Rally is an orange Catamount with a stronger engine (top speed 90 instead of 71.5).
+// Rally: a custom car. The Rally is an orange Catamount with a stronger engine (top speed 35 instead of 28).
 // It is made from the game's car: same body, wheels and handling, its own name, color and speed. Cars stay in the world
 // and in the save; if this file is removed, the Rallies already out keep their color and speed, /rally stops.
 // Admins: /rally puts one in front of you.
@@ -10,7 +10,7 @@ public class Rally : RustPlugin
 {
 	public override void OnLoaded()
 	{
-		DefineVehicle( new PluginVehicle { Name = "Rally", Base = "Catamount", TopSpeed = 90f, Tint = "#8a1408" } );
+		DefineVehicle( new PluginVehicle { Name = "Rally", Base = "Catamount", TopSpeed = 35f, Tint = "#8a1408" } );
 		AddCommand( "rally", OnCommand, "A Rally car in front of you", true );
 	}
 
