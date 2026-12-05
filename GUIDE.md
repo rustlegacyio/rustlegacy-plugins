@@ -263,6 +263,16 @@ hits one of them, then walk back to their post; killed, they drop their bag and 
 NPCs (`DefineBot` with the Soldier and Pilot bodies, `OnBotUse`) and a prop from the s&box cloud (`facepunch.lantern`)
 lit with `SetLight`.
 
+### AK47
+
+[AK47.cs](https://rustlegacy.io/plugins/AK47.cs): Rust's AK-47, with the view model, world model, animations and sounds
+of Facepunch's Rust packages on the s&box cloud. It fires the M4's ammo, hits 20 % harder and kicks harder, and is
+crafted with the M4's recipe, known by everyone. Admins give one with `/ak47` (everyone with `AdminOnly: false` in
+`plugins/config/AK47.json`). The same file is also the Workshop addon
+**Rust AK-47 for Legacy** (see [Plugins in a Workshop addon](#plugins-in-a-workshop-addon)): the two ways to ship a
+plugin, side by side. It used to be part of Legendary and keeps its item id, so the AK-47s already saved come back with
+it; without it they are M4s.
+
 Kits, ReservedSlots and Home each give their permission to the `vip` group the first time they run; after that the
 server owner decides (`rl_perm revoke vip home.use` sticks).
 
@@ -637,7 +647,7 @@ it can show any model in hand, with its own animations, arms and sounds:
 | `Sounds` | By role, `fire`, `reload`, `deploy`, `dryfire` → a sound package (a `.sound` or a bare sound file), a `.sound` path or a sound of the game |
 
 ```csharp
-// Rust's AK-47 from Facepunch's models on sbox.game, the M4's ammo, harder damage and recoil (Legendary.cs has it all)
+// Rust's AK-47 from Facepunch's models on sbox.game, the M4's ammo, harder damage and recoil (plugins/AK47.cs has it all)
 var m4 = ItemDatabase.Find( "M4" );
 var ak = new PluginItem { Id = "myplugin_ak47", Base = "M4", Title = "AK-47",
 	Icon = "https://cdn.sbox.game/org/rust/w_ak47/thumb/5778661eda70940b277d1b98e50415b9dce6f8a78d3aa911abf51c802e160717-rgba.png",
@@ -825,17 +835,19 @@ var car = SpawnVehicle( "Rally", position, yaw );
 | `RepairItem`, `RepairAmount` | The item that repairs it (players hold E next to it), by its title (Catamount `"Metal Fragments"`), and how many of it repair it from 0 to full (Catamount 50), 1 to 10000. A game item only: a plugin's custom item (`DefineItem`) is not found. A title that is no item: it cannot be repaired |
 | `Category` | Its family in the admin menu, where tiles are grouped by family (`"Bike"`, `"Helicopter"`, `"Boat"`...); empty: `"Car"` |
 | `Driver`, `Exit`, `Eyes`, `CenterOfMass` | Points of the model, `new VehiclePoint( forward, left, up )` in inches: where the driver's pelvis sits, where they get out, their eyes, the centre of mass. Empty: the base's, moved with a cloud body |
-| `Seats` | Passenger places, up to 8: `new VehicleSeat { Position = ..., Exit = ... }`. "Enter" seats a player in the first free place (the wheel first), the number keys switch places (1 is the wheel). Getting in needs the car under 5 km/h and a sound leg; getting out above 15 km/h hurts like a fall (bleeding above 25, injured leg above 35, death at 80 km/h). The Catamount has 3, so a car made from it has them unless it gives its own, or `NoSeats = true` for none |
+| `Seats` | Passenger places, up to 8: `new VehicleSeat { Position = ..., Exit = ... }`. "Enter" seats a player in the first free place (the wheel first), the number keys switch places (1 is the wheel). Getting in needs the car under 5 km/h and a sound leg; getting out above 15 km/h hurts like a fall (bleeding above 25, injured leg above 35, death at 80 km/h). The Catamount has 3, so a car made from it has them unless it gives its own, or `NoSeats = true` for none. A place can be `Armed = true`: its rider holds and fires their own items (number keys draw them, so they get out to change places), seen in first person from `Eyes` (default 25.7 in above `Position`), looking up to 110° left and right of the vehicle's front, 80° up and 60° down. `Exposed = true`: bullets, blows, arrows and blasts hit the rider, as on an open seat, instead of the vehicle (any other place hands them to the vehicle) |
 | `Colliders` | Its collision, for a model that has none (most `rust.*` cloud vehicles): up to 16 `new VehicleCollider { Shape = "box", Center = ..., Size = ... }` or `{ Shape = "capsule", A = ..., B = ..., Radius = ... }`. A vehicle with colliders is not fitted to its model's box: give its points too. It has none of the Catamount's windows, and blows up into its own body, collided by these shapes, without loose wheels |
 | `Storages` | Boxes opened from outside, up to 4: `new VehicleStorage { Name = "Trunk", Slots = 6, Open = ..., Accepts = ... }` (1 to 36 slots, `Accepts`: item titles it takes, empty for anything). A circle sits at `Open` (put it on the body's surface, slightly out): aimed at, E gives "Open Trunk", with a sound heard around; hidden while the vehicle moves (over 5 km/h), like "Enter". Saved with the world, dropped in a bag when it blows up. The Catamount has a 12-slot "Trunk" (`NoStorages = true`: no box at all) |
 | `FuelSlots`, `FuelItem`, `FuelIdle`, `FuelFull` | Fuel: its tank's slots (0: no fuel), the item it burns (empty: `"Low Grade Fuel"`), items per second with the engine on at idle and at full throttle. Its tank opens with "Open Fuel" at its circle, `FuelOpen` (the cap; empty: `Exit`); empty, the engine does not pull. The HUD shows a FUEL gauge. The Catamount has a 1-slot Low Grade Fuel tank (1/60 per second idling, 1/6 at full throttle), so a car made from it burns fuel too. The server's `rl_vehicle_fuel 0` turns fuel off for every vehicle. `FuelSlots = -1`: no tank, even on the Catamount |
 | `FuelOpen` | Where its fuel cap is, like `Open` of a box (empty: the base's, else `Exit`) |
-| `Movement` | How it moves: empty, on its wheels like the Catamount; `"Bike"`, two wheels in line, kept upright and leaned into turns (the more it steers and the faster, up to 72° in theory) |
+| `Movement` | How it moves: empty, on its wheels like the Catamount; `"Bike"`, two wheels in line, kept upright and leaned into turns (the more it steers and the faster, up to 72° in theory); `"Rotor"`, flies on a rotor with the minicopter of Rust's forces (scaled to its `Mass`): forward and back raise and lower the throttle (crouch: down), left and right turn it, the mouse tips its nose and rolls it (free look, Alt, turns the camera instead); it starts 5 s after the pilot's first throttle up, rises to 175 m above the ground, and keeps running 1 s after the pilot gets out, then falls. Its wheels only hold it on the ground. Without a `Category` its family is `"Helicopter"` |
 | `Wheels`, `WheelRadius`, `SuspensionRange`, `SpringFront`, `SpringRear`, `SuspensionDamper` | Its wheels, up to 8: `new VehicleWheel { Position = ..., Steer = true, Drive = true, Front = true }` (the point is the wheel's centre), their radius and suspension travel in metres, the springs (N/m, per wheel) and damper. Empty: the base's, springs and damper scaled to the `Mass` |
-| `Parts` | Bones of its model that move, up to 16: `new VehiclePart { Bone = "Wheel_Front", Kind = "wheel" }` rolls with the speed, `Kind = "steer"` turns with the steering; `Axis` the axis it turns about through the bone, in the model's frame like the points (default (0, 1, 0) for a wheel, (0, 0, 1) for a steer; tilt it along the fork for a raked handlebar). A steer takes the bones under it along (fork, front wheel). With any, the model's wheels are shown and the Catamount's are not |
+| `Parts` | Bones of its model that move, up to 16: `new VehiclePart { Bone = "Wheel_Front", Kind = "wheel" }` rolls with the speed, `Kind = "steer"` turns with the steering, `Kind = "rotor"` spins with the engine (10 turns a second at full speed); `Axis` the axis it turns about through the bone, in the model's frame like the points (default (0, 1, 0) for a wheel, (0, 0, 1) for a steer or a rotor; tilt it along the fork for a raked handlebar). A steer takes the bones under it along (fork, front wheel). With any, the model's wheels are shown and the Catamount's are not |
 | `DriverPose` | `"sit"` (a car seat, default) or `"ride"` (astride, hands forward, for a bike) |
 | `Headlights` | Its headlights, up to 8 points, lit while someone drives (F switches them); empty: the base's (the Catamount's two) |
 | `CameraBack`, `CameraUp` | The chase camera, metres behind and above its centre (Catamount 6 and 2.5), 1 to 20 and 0 to 10 |
+| `DriverExposed` | The driver takes their own bullets, blows, arrows and blasts, like an `Exposed` place (a car's driver hands them to the car) |
+| `Protection` | The hull's protection, 6 values in this order: generic, bullet, melee, explosion, radiation, cold, each 0 to 200: the damage is multiplied by 1 − value / 200 (190: a twentieth, 200: none). Arrows count as melee. Crashes ignore it. Empty: the base's (Catamount 40, 50, 25, 0, 200, 200) |
 
 | `PluginWorldVehicle` | |
 | --- | --- |
@@ -1040,7 +1052,10 @@ files, and every player downloads it before joining, as for a map.
 - `rl_plugins` shows where each addon plugin comes from: `Racing: running (Workshop addon, scripts/racing.server.csx)`.
 - Addon plugins stop and start again with the others (`rl_plugins_reload`, a changed file).
 - Example addon: [**Woodland M4**](https://steamcommunity.com/sharedfiles/filedetails/?id=3850168555) (Workshop item
-  3850168555), Legacy's M4 repainted in woodland camouflage; its plugin gives it with `/woodland`.
+  3850168555), Legacy's M4 repainted in woodland camouflage; its plugin gives it with `/woodland` (admins).
+- Example of a plugin shipped both ways: [**Rust AK-47 for Legacy**](https://steamcommunity.com/sharedfiles/filedetails/?id=3851217847)
+  (Workshop item 3851217847, `addons/rust-ak47/`) is the same file as
+  [AK47](#ak47), which comes with the game. It needs no file of its own: its models and sounds are cloud packages.
 - **Tried so far:** that addon published, downloaded and mounted by the engine's Workshop path on a host, its plugin
   loading and its weapon firing, `enabled.txt`, a restart without duplicates, and a test client showing the addon's model
   and playing its sound. **Not tried yet:** another player's s&box (another Steam account) downloading the addon, the host
