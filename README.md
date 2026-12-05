@@ -80,7 +80,7 @@ HUD. Each player picks what they see.<br>
 
 ### ✨ [Legendary](Legendary.cs)
 Custom items with their own colors: a Golden M4 (+25 % damage, gold in hand), a Hunter's Bow, a Survivor's Medkit, a
-Golden Vest, Binoculars and an AK-47 with its own model from the s&box cloud, crafted like the M4. They survive a plugin removal.<br>
+Golden Vest and Binoculars. They survive a plugin removal.<br>
 <code>/legendary</code> (admins)
 </td>
 <td valign="top">
@@ -225,6 +225,18 @@ lights it at night. Shows human NPCs (a soldier and a pilot), the use action of 
 ### ✍️ Your plugin here
 Wrote a plugin? Open a pull request or share it on [Discord](https://discord.gg/4ASt3cURrD).
 The [guide](GUIDE.md#4-write-a-plugin) shows everything a plugin can do.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="AK47.cs"><img src=".github/assets/screenshots/AK47.jpg" alt="AK47"></a>
+
+### 🔫 [AK47](AK47.cs)
+Rust's AK-47 with its own model, animations and sounds from the s&box cloud: harder hits and kick than the M4, crafted
+like it. The same plugin is also a Workshop addon, Rust AK-47 for Legacy.<br>
+<code>/ak47</code> (admins)
+</td>
+<td valign="top">
 </td>
 </tr>
 </table>
