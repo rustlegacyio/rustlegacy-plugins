@@ -816,7 +816,7 @@ NPCs of the same plugin back each other up: when a player hurts one, every guard
 a roamer without a gun runs from the players it would fight.
 
 Survivors, wolves and bears leave NPCs alone, and NPCs never start a fight with them; either side fights back when hit.
-NPCs do not talk: no taunts, whispers, begging or answer to "friendly?".
+NPCs do not talk: no taunts or whispers.
 
 Killed, it drops its bag and body like a player. NPCs are not saved and are removed when the plugins restart: spawn
 them again in `OnLoaded`. `rl_bot_clear` and the admin's removal of all hostile bots remove them too; they come back
