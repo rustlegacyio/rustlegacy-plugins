@@ -39,6 +39,11 @@ s&box editor reads the same file.
 Create the folder if it does not exist. The server reads it every 2 seconds: a new or changed file starts within
 2 seconds, a deleted file stops, and so does a name added to or removed from `enabled.txt`. No restart needed.
 
+In game, an admin can do the same from **Admin > SERVER > Plugins**: each plugin of the folder, of the game and of the
+addons, with an On/Off switch. On a lobby it changes the save's list, on a dedicated server it writes `enabled.txt`
+(created with the plugins that run if there was none: a new file in the folder then waits to be turned on). Every plugin
+restarts at each switch, as for a file change.
+
 - A plugin's settings are in `plugins/config/<Name>.json`, written the first time it runs. Edit the file, then save the plugin file again (or run `rl_plugins_reload`) to apply them.
 - Its saved data (scores, positions...) is in `plugins/data/<Name>.json`.
 - `rl_plugins` in the server console lists the plugins and whether they run. Errors in a plugin show in the server console with the file, line and column; the game keeps running.
