@@ -283,10 +283,12 @@ on your own computer. The [📖 plugin guide](GUIDE.md) covers it all:
 - 🖱️ [Buttons, keys and menus](GUIDE.md#buttons-keys-and-menus), [rich text](GUIDE.md#rich-text), [images](GUIDE.md#images)
 - 🗡️ [Custom items](GUIDE.md#custom-items), 🐺 [custom mobs](GUIDE.md#custom-mobs) and 🏎️ [vehicles](GUIDE.md#vehicles)
 - ☁️ [Models and sounds from the s&box cloud](GUIDE.md#models-and-sounds-from-the-sbox-cloud)
+- 📦 [Models from installed games](GUIDE.md#models-from-installed-games-mount) (`mount://`): Counter-Strike: Source, Half-Life 2, Garry's Mod...
 - ⚠️ [Script engine rules](GUIDE.md#script-engine-rules): what the sandbox allows
 
 [Arena.cs](Arena.cs) is the complete example (commands, menu, button, config, saved data, inventories, damage rules,
-respawns); [Creative.cs](Creative.cs) and [Give.cs](Give.cs) are short ones.
+respawns); [Creative.cs](Creative.cs) and [Give.cs](Give.cs) are short ones. [MountCamp](examples/MountCamp.cs) shows
+models of another installed game; the files of [examples](examples) do not come with the game.
 
 > [!NOTE]
 > Plugins run on the server only, inside s&box's script sandbox: they cannot read files outside the game's data folder,

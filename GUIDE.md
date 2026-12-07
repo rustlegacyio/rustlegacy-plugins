@@ -1023,36 +1023,78 @@ on your server every session. Never show their `SteamId` to other players, and d
 These names, the hooks and the helpers are the plugin API. The rest of the game is reachable too (every public
 class), but it can change from one update to the next without notice: plugins that stay on the API keep working.
 
-#### Models from installed games (mount://)
+### Models from installed games (mount://)
 
-s&box reads the files of some games installed on the PC (its mounts): Half-Life 2, Counter-Strike: Source, Team Fortress 2,
-Garry's Mod, Portal, Left 4 Dead, Quake, Doom... A plugin can use their models and sounds with a `mount://` path wherever
-it takes a model or a sound: `SpawnProp`, the `Model`, `ViewModel` and `WorldModel` of a custom item, the `Model` of a
-vehicle, and sounds (`PlaySound`, an item's `Sounds`, a vehicle's `EngineSound`).
+s&box can read the files of other games installed on a PC: Half-Life 2, Counter-Strike: Source, Garry's Mod, Left 4 Dead,
+Quake, Doom... It calls them **mounts**. A plugin can show their models in Rust Legacy with a `mount://` path, with nothing
+to publish and nothing to download.
+
+![A crate, a barrel and a pallet of Counter-Strike: Source in Rust Legacy](https://raw.githubusercontent.com/rustlegacyio/rustlegacy-plugins/main/.github/assets/mounts.jpg)
 
 ```csharp
-SpawnProp( "mount://hl2/models/props_c17/oildrum001.mdl.vmdl", position, solid: false );
-PlaySound( "mount://hl2/sound/ambient/alarms/klaxon1.wav.vsnd", position );
+SpawnProp( "mount://css/models/props_c17/woodbarrel001.mdl.vmdl", position, solid: false );
 ```
 
-- **Each player needs the game installed** on his own PC: nothing is downloaded, and owning it on Steam is not enough. A
-  game the player turned off in his s&box mount settings counts as missing. A player without it sees no prop in its
-  place, a placed custom item with its base item's model and a vehicle with the Catamount's body, and his console says it
-  once (`[Plugins] mount 'hl2' missing: mount://hl2/... not shown`). The server needs no game and mounts none: a
-  dedicated server prints that line too.
-- **A `mount://` prop never has a collision**, even with `solid = true`: players without the game would walk through what
-  the others bump into. A placed custom item with a `mount://` model keeps its base item's collision.
-- **The path keeps the file's own extension, then s&box's**: `models/x.mdl.vmdl`, `sound/x.wav.vsnd` (never
-  `sound/x.wav`). Copy it from the editor's Asset Browser once the game is mounted there. A file the game does not have
-  counts as missing too (no prop, the base item's model, the Catamount's body), with one line in the console. Sounds are
-  `.wav.vsnd` files: a `.sound` event from a mount does not play.
-- **A vehicle body from a mount is only a look**: the car keeps the Catamount's size, wheels and seat, on every PC.
-- **The mount's name** is the part after `mount://`. With s&box 26.12: `hl2`, `ep1`, `ep2`, `lostcoast`, `hls`, `hl2dm`,
-  `hldms`, `css`, `dods`, `tf2`, `gmod`, `portal`, `portal2`, `l4d`, `l4d2`, `csgo`, `dota`, `alienswarm`, `bms`, `r2`,
-  `jbep3`, `bgt` (Source), `hl1`, `opfor`, `bshift`, `cstrike`, `czero`, `ricochet`, `tfc`, `dmc`, `dod`, `svencoop`,
-  `cof`, `csnz` (GoldSrc), `quake`, `quake3`, `rtcw`, `wolfet`, `doom`, `ns2`, `overgrowth`, `ss_hd_tfe`, `ss_hd_tse`.
-- **Not tried for real yet:** no model from a mount has been seen in game and no mount sound heard, as the test PC had
-  no supported game installed.
+[MountCamp.cs](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/examples/MountCamp.cs) is a complete example: a
+small camp and a storage crate made of Counter-Strike: Source models.
+
+#### How it works
+
+The server only sends the path. Each player's s&box then looks for the file in the games installed on that PC.
+
+| Who | Needs |
+| --- | --- |
+| A player who should see the model | The game **installed** on their PC. Owning it on Steam is not enough. s&box mounts it by itself when it starts, unless the player turned it off in the s&box mount settings |
+| A player without the game | Nothing: they can still join and play, they see the fallback below |
+| The server | Nothing: no game to install, no setting to change. Its console says `mount 'css' missing`, which is normal |
+| You, to find the paths | The game installed, and the s&box editor |
+
+The files themselves can't be copied into a plugin, an addon or the game: they belong to their game, and s&box does not
+allow publishing mounted files. Keep mounts for decoration, and never hide something players need behind one.
+
+#### What players without the game see
+
+| Used for | Without the game |
+| --- | --- |
+| `SpawnProp` | No prop |
+| `Model` of a custom item, once placed | The base item's model |
+| `Model` of a vehicle | The Catamount's body |
+| `ViewModel`, `WorldModel` of a weapon | Nothing in hand: avoid it on a public server |
+
+Their console says it once: `[Plugins] mount 'css' missing: mount://css/... not shown`.
+
+#### Find a path
+
+1. Install the game on Steam, then start the s&box editor.
+2. In the **Asset Browser**, turn the game on in the list of mounts and look for the model.
+3. Copy its path. It is made of the mount's name, the file's path in its game, then s&box's own extension:
+   `mount://css/models/props_c17/woodbarrel001.mdl.vmdl`. Never stop at `.mdl`.
+
+A wrong path shows nothing, with one line in the console: `... is not in mount 'css': not shown`.
+
+#### What works
+
+Tried in game with Counter-Strike: Source and s&box 26.12.01:
+
+| | |
+| --- | --- |
+| Props, placed custom items | Work, with their textures and shadows |
+| Collision | A `mount://` prop never has one, even with `solid = true`: players without the game would bump into nothing. A placed custom item keeps its base item's collision |
+| Vehicle bodies | Only a look: the car keeps the Catamount's size, wheels and seat. Source cars lie along another axis, so the wheels stick out of their sides |
+| Weapons in hand | Show, without animations: leave `Sequences` out. The `v_` models of Counter-Strike: Source are left-handed, as that game mirrors them on screen |
+| Sounds (`PlaySound`, an item's `Sounds`, `EngineSound`) | **Silent for now**: s&box fails to load them (`Exception when loading 'mount://css/sound/...'`), a bug of its Source mount. Use a sound of the game or a package. Once fixed, the path is `mount://css/sound/x.wav.vsnd`; a `.sound` event from a mount does not play |
+
+#### Mount names
+
+The name is the part after `mount://`. With s&box 26.12:
+
+- **Source**: `hl2`, `ep1`, `ep2`, `lostcoast`, `hls`, `hl2dm`, `hldms`, `css`, `dods`, `tf2`, `gmod`, `portal`, `portal2`,
+  `l4d`, `l4d2`, `csgo`, `dota`, `alienswarm`, `bms`, `r2`, `jbep3`, `bgt`
+- **GoldSrc**: `hl1`, `opfor`, `bshift`, `cstrike`, `czero`, `ricochet`, `tfc`, `dmc`, `dod`, `svencoop`, `cof`, `csnz`
+- **Others**: `quake`, `quake3`, `rtcw`, `wolfet`, `doom`, `ns2`, `overgrowth`, `ss_hd_tfe`, `ss_hd_tse`
+
+Rust is not one of them. Facepunch keeps the list, and how complete each game is, in
+[sbox-mounts](https://github.com/Facepunch/sbox-mounts).
 
 ### Plugins in a Workshop addon
 
