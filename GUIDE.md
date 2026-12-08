@@ -1477,6 +1477,7 @@ void OnShop( ChatCommand cmd )
 | `Stats` | Figures in a row at the top: `new PluginMenuStat { Label = "Kills", Value = "128", Icon = "my_location", Color = "#9be15d" }` |
 | `Fields` | 🆕 A form, see **Forms** |
 | `Tabs` | `PluginMenuButton`s in a row of tabs under the title, the `Selected` one lit. A tab runs its command like a button: answer it with the window of that tab |
+| `SubTabs` | 🆕 A second row of tabs, above the page. In a `Wide` window `Tabs` are the left column and `SubTabs` the row along the top: sections on the left, the parts of the open one on top. Same buttons as `Tabs`: send both lists each time, with the `Selected` one lit in each |
 | `Buttons` | `PluginMenuButton`s, small buttons side by side (see below) |
 | `Grid` | The buttons become tiles, a big icon above the label and the note: a shop |
 | `Search` | A search box that filters the buttons by label or group (long lists) |
