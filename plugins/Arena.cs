@@ -1,0 +1,1145 @@
+// Arena: PvP training, after the Legacy ArenaMiniGames plugin. /arena opens the Games window: join a game, watch one, or create
+// yours. Players respawn in the arena when they die, lose nothing, and get their own inventory and position back when they leave.
+// Several games run at once, even in the same place: each has its own room (PluginRoom), that the island and the other games never
+// see, hear or touch. Four modes:
+//   ffa       everyone gets the same kit; the first to KillsToWin kills wins the round
+//   randomkit the kit changes at each death (next kit of RandomKits); the first to KillsToWin kills wins
+//   gungame   each kill moves you to the next weapon of GunGameLevels, a kill with the Pick Axe also takes one from the victim; the first
+//             past the last one wins
+//   teams     Red against Blue, each in their color, no friendly fire; the first team to TeamKillsToWin kills wins
+// Endless ammo, guns that do not wear out. A kill gives a medkit, 5 and 7 in a row a sight and a laser, lost with your life (not in gungame).
+// Killed, you come back as a ghost, unarmed, until the countdown ends.
+// /arena mode, /arena place and /arena bots (admins) set what the next games start with: the Factory rad town without its radiation,
+// behind a wall, by default.
+// Install: copy this file into the server's data folder, plugins/Arena.cs. Settings: plugins/config/Arena.json.
+// Script engine rules met here: write RustLegacy.DamageInfo (s&box has its own DamageInfo), test objects with != null
+// (x.IsValid() on a null x fails), no static fields that change, callbacks with one parameter at most.
+using RustLegacy;
+
+public class ArenaItem
+{
+	public string Item { get; set; } = "";
+	public int Amount { get; set; } = 1;
+}
+
+public class ArenaKit
+{
+	public string Name { get; set; } = "";
+	public List<ArenaItem> Items { get; set; } = new List<ArenaItem>();
+}
+
+/// <summary>An attachment on their guns for that many kills without dying.</summary>
+public class ArenaStreak
+{
+	public int Kills { get; set; }
+	public string Mod { get; set; } = "";
+}
+
+public class ArenaConfig
+{
+	/// <summary>Games at the same time.</summary>
+	public int MaxMatches { get; set; } = 8;
+	/// <summary>Players in one game.</summary>
+	public int MaxPlayers { get; set; } = 16;
+	/// <summary>Bots in all the games together.</summary>
+	public int MaxBots { get; set; } = 24;
+	/// <summary>Players choose the mode, the place and the bots of a game they create; false: only admins.</summary>
+	public bool PlayersCreate { get; set; } = true;
+	/// <summary>What a game starts with: ffa, randomkit, gungame or teams.</summary>
+	public string Mode { get; set; } = "ffa";
+	/// <summary>Where the fights are: factory, big, small, tanks or hangar (places of the map), here (where an admin typed
+	/// /arena place here), or off: no wall, the points placed with /arena addspawn. Empty: those points if there are any,
+	/// otherwise the Factory.</summary>
+	public string Place { get; set; } = "";
+	/// <summary>Meters from the centre of the place to its wall.</summary>
+	public float Radius { get; set; } = 55f;
+	public string WallColor { get; set; } = "#ff4030";
+	/// <summary>Bots join until there are this many fighters, and leave as players come in. 0: no bots.</summary>
+	public int Bots { get; set; } = 0;
+	/// <summary>How well they aim, 0 to 1.</summary>
+	public float BotAccuracy { get; set; } = 0.5f;
+	public List<string> BotNames { get; set; } = new List<string> { "Bones", "Rusty", "Viper", "Gravel", "Moose", "Ghost", "Dagger", "Tank", "Pixel", "Scrap", "Wolf", "Nails" };
+	/// <summary>teams: kills of a team that win the round; 0 = no limit.</summary>
+	public int TeamKillsToWin { get; set; } = 30;
+	/// <summary>A round ends after this long and the best score wins; 0 = no limit.</summary>
+	public float RoundMinutes { get; set; } = 10f;
+	/// <summary>Seconds between two rounds; nobody can be hurt.</summary>
+	public float BreakSeconds { get; set; } = 8f;
+	/// <summary>Kills that win a round in ffa and randomkit; 0 = no rounds.</summary>
+	public int KillsToWin { get; set; } = 15;
+	/// <summary>Seconds everyone waits for the start of a round, frozen.</summary>
+	public float ReadySeconds { get; set; } = 3f;
+	/// <summary>Seconds between a death in the arena and being armed again; a player spends most of it as a ghost there.</summary>
+	public float RespawnDelay { get; set; } = 3f;
+	/// <summary>Seconds a fighter cannot be hurt once armed again; a player's first shot ends it.</summary>
+	public float SpawnProtection { get; set; } = 3f;
+	/// <summary>Given for each kill; empty: nothing. gungame gives full health and the next kit instead.</summary>
+	public string KillItem { get; set; } = "Large Medkit";
+	/// <summary>Mods: Holo sight, Laser Sight, Silencer, Flashlight Mod. Not in gungame.</summary>
+	public List<ArenaStreak> Streaks { get; set; } = new List<ArenaStreak> { new ArenaStreak { Kills = 5, Mod = "Holo sight" }, new ArenaStreak { Kills = 7, Mod = "Laser Sight" } };
+	/// <summary>gungame: everyone also has this; a kill with it takes a level from the victim. Empty: none.</summary>
+	public string GunGameKnife { get; set; } = "Pick Axe";
+	/// <summary>Given with every kit (all modes). Item names as in the admin menu.</summary>
+	public List<ArenaItem> Armor { get; set; } = new List<ArenaItem>
+	{
+		new ArenaItem { Item = "Kevlar Helmet" }, new ArenaItem { Item = "Kevlar Vest" },
+		new ArenaItem { Item = "Kevlar Pants" }, new ArenaItem { Item = "Kevlar Boots" },
+		new ArenaItem { Item = "Large Medkit", Amount = 3 },
+	};
+	/// <summary>The ffa and teams kit.</summary>
+	public ArenaKit Kit { get; set; } = Kit2( "M4 + P250", "M4", "556 Ammo", 250, "P250", "9mm Ammo", 100 );
+	/// <summary>randomkit: one after the other, the next at each death.</summary>
+	public List<ArenaKit> RandomKits { get; set; } = new List<ArenaKit>
+	{
+		Kit2( "M4", "M4", "556 Ammo", 250, "", "", 0 ),
+		Kit2( "MP5A4", "MP5A4", "9mm Ammo", 250, "", "", 0 ),
+		Kit2( "Shotgun", "Shotgun", "Shotgun Shells", 64, "", "", 0 ),
+		Kit2( "Bolt Action Rifle", "Bolt Action Rifle", "556 Ammo", 100, "", "", 0 ),
+		Kit2( "Revolver", "Revolver", "9mm Ammo", 100, "", "", 0 ),
+	};
+	/// <summary>gungame: a level per kill, in this order.</summary>
+	public List<ArenaKit> GunGameLevels { get; set; } = new List<ArenaKit>
+	{
+		Kit2( "M4", "M4", "556 Ammo", 250, "", "", 0 ),
+		Kit2( "MP5A4", "MP5A4", "9mm Ammo", 250, "", "", 0 ),
+		Kit2( "Bolt Action Rifle", "Bolt Action Rifle", "556 Ammo", 100, "", "", 0 ),
+		Kit2( "Shotgun", "Shotgun", "Shotgun Shells", 64, "", "", 0 ),
+		Kit2( "P250", "P250", "9mm Ammo", 100, "", "", 0 ),
+		Kit2( "Revolver", "Revolver", "9mm Ammo", 100, "", "", 0 ),
+		Kit2( "9mm Pistol", "9mm Pistol", "9mm Ammo", 100, "", "", 0 ),
+		Kit2( "Pipe Shotgun", "Pipe Shotgun", "Handmade Shell", 64, "", "", 0 ),
+		Kit2( "Hunting Bow", "Hunting Bow", "Arrow", 64, "", "", 0 ),
+		Kit2( "Pick Axe", "Pick Axe", "", 0, "", "", 0 ),
+	};
+
+	static ArenaKit Kit2( string name, string gun, string ammo, int rounds, string gun2, string ammo2, int rounds2 )
+	{
+		var kit = new ArenaKit { Name = name };
+		if ( gun != "" ) kit.Items.Add( new ArenaItem { Item = gun } );
+		if ( ammo != "" ) kit.Items.Add( new ArenaItem { Item = ammo, Amount = rounds } );
+		if ( gun2 != "" ) kit.Items.Add( new ArenaItem { Item = gun2 } );
+		if ( ammo2 != "" ) kit.Items.Add( new ArenaItem { Item = ammo2, Amount = rounds2 } );
+		return kit;
+	}
+}
+
+/// <summary>A player or a bot in the arena: where they are in the round.</summary>
+public class ArenaFighter
+{
+	public int Kills { get; set; }
+	public int Deaths { get; set; }
+	/// <summary>randomkit: kit index; gungame: level.</summary>
+	public int Step { get; set; }
+	/// <summary>Kills since the last death.</summary>
+	public int Streak { get; set; }
+	/// <summary>teams: Red or Blue.</summary>
+	public string Team { get; set; } = "";
+	/// <summary>RealTime a killed player is armed again.</summary>
+	public float ArmedAt { get; set; }
+}
+
+/// <summary>What a fighter had, kept here before the game did it (PluginRoom.Add, aside).</summary>
+public class ArenaOld
+{
+	public List<WorldSave.SlotData> Inventory { get; set; } = new List<WorldSave.SlotData>();
+	public long Wipe { get; set; }
+}
+
+public class ArenaData
+{
+	public List<Vector3> Spawns { get; set; } = new List<Vector3>();
+	/// <summary>Centre of /arena place here.</summary>
+	public Vector3 Here { get; set; }
+	/// <summary>SteamID → what an older version of this plugin still owes them.</summary>
+	public Dictionary<string, ArenaOld> Fighters { get; set; } = new Dictionary<string, ArenaOld>();
+	/// <summary>SteamID → kills, all time.</summary>
+	public Dictionary<string, int> Kills { get; set; } = new Dictionary<string, int>();
+	/// <summary>SteamID → rounds won, all time.</summary>
+	public Dictionary<string, int> Wins { get; set; } = new Dictionary<string, int>();
+	public Dictionary<string, string> Names { get; set; } = new Dictionary<string, string>();
+}
+
+/// <summary>One game of arena: its room, its settings and its round. Its players are the room's; their scores are in Arena._fighters.</summary>
+public class ArenaMatch
+{
+	/// <summary>The time of day picked for it (SkyFields), null: the day.</summary>
+	public Dictionary<string, string> Sky { get; set; }
+	public string Id { get; set; } = "";
+	public PluginRoom Room { get; set; }
+	public string Mode { get; set; } = "ffa";
+	public string Place { get; set; } = "factory";
+	/// <summary>Bots join until there are this many fighters.</summary>
+	public int Fill { get; set; }
+	/// <summary>On invitation: nothing counts for the best players.</summary>
+	public bool Private { get; set; }
+	public Vector3 Center { get; set; }
+	/// <summary>Its walls, null: none (spawn points).</summary>
+	public PluginZone Zone { get; set; }
+	public PluginTeam Red { get; set; }
+	public PluginTeam Blue { get; set; }
+	/// <summary>The bots' scores and bodies, by name. Everything else treats a bot's name like a player's SteamID.</summary>
+	public Dictionary<string, ArenaFighter> Bots { get; set; } = new Dictionary<string, ArenaFighter>();
+	public Dictionary<string, HostileBot> Bodies { get; set; } = new Dictionary<string, HostileBot>();
+	/// <summary>Bot name → RealTime it comes back.</summary>
+	public Dictionary<string, float> BackAt { get; set; } = new Dictionary<string, float>();
+	/// <summary>Id → RealTime of the last arrival at a spawn point (spawn protection).</summary>
+	public Dictionary<string, float> SpawnedAt { get; set; } = new Dictionary<string, float>();
+	public float RoundEnds { get; set; }
+	/// <summary>Between two rounds.</summary>
+	public bool Break { get; set; }
+	/// <summary>The countdown of a round: nobody moves nor is hurt.</summary>
+	public bool Ready { get; set; }
+	/// <summary>Round counter: a break that ends after the match closed starts nothing.</summary>
+	public int Round { get; set; }
+	public bool Teams => Mode == "teams";
+}
+
+public class Arena : RustPlugin
+{
+	ArenaConfig _config;
+	ArenaData _data;
+	readonly List<ArenaMatch> _matches = new List<ArenaMatch>();
+	/// <summary>SteamID → fighter.</summary>
+	readonly Dictionary<string, ArenaFighter> _fighters = new Dictionary<string, ArenaFighter>();
+	int _lastId;
+	/// <summary>SteamID → the scoreboard that player sees.</summary>
+	readonly Dictionary<string, string> _shown = new Dictionary<string, string>();
+	/// <summary>RealTime of the last call for players.</summary>
+	float _saidAt = -1000f;
+
+	static readonly string[] Modes = new string[] { "ffa", "randomkit", "gungame", "teams" };
+	static readonly string[] Places = new string[] { "random", "factory", "big", "small", "tanks", "hangar", "here", "off" };
+
+	public override string TileNote( RustPlayer player )
+	{
+		var fighting = 0;
+		foreach ( var m in _matches ) fighting += m.Room.Players.Count;
+		return fighting > 0 ? $"{fighting} fighting" : "";
+	}
+
+	public override void OnLoaded()
+	{
+		_config = LoadConfig<ArenaConfig>();
+		_data = LoadData<ArenaData>();
+		foreach ( var item in _config.Armor )
+			foreach ( var team in new string[] { "Red", "Blue" } )
+				if ( Worn( item.Item, team ) != item.Item ) DefineItem( new PluginItem { Id = Worn( item.Item, team ), Base = item.Item, Title = $"{team} {item.Item}", Dye = team == "Red" ? "#6e1812" : "#163a70" } );
+		AddCommand( "arena", OnArena, "The PvP training arena", false, "join | leave | top" );
+		AddTile( new PluginTile { Label = "Arena", Command = "/arena", Icon = "my_location", Category = "Play", Description = "PvP training, you lose nothing" } );
+		List();
+		foreach ( var p in Players )
+		{
+			SetButton( p, "menu", "Arena", "/arena", 3 );
+			GiveOld( p );
+		}
+		Every( 1f, Tick );
+	}
+
+	/// <summary>The match this player fights in, null: none.</summary>
+	ArenaMatch MatchOf( RustPlayer p )
+	{
+		if ( p == null || !_fighters.ContainsKey( p.SteamId ) ) return null;
+		foreach ( var m in _matches ) if ( m.Room.Has( p ) ) return m;
+		return null;
+	}
+
+	ArenaMatch MatchOf( HostileBot bot )
+	{
+		foreach ( var m in _matches ) if ( bot.PluginName != null && m.Bodies.ContainsKey( bot.PluginName ) && m.Bodies[bot.PluginName] == bot ) return m;
+		return null;
+	}
+
+	/// <summary>Who sees this match: its fighters, and those who came to watch.</summary>
+	List<RustPlayer> Audience( ArenaMatch m )
+	{
+		var all = m.Room.Players;
+		foreach ( var p in m.Room.Watchers ) if ( !all.Contains( p ) ) all.Add( p );
+		return all;
+	}
+
+	string ModeTitle( string mode ) => mode == "gungame" ? "Gun game" : mode == "randomkit" ? "Random kit" : mode == "teams" ? "Teams" : "Free for all";
+	int Count( Dictionary<string, int> table, string id ) => table.ContainsKey( id ) ? table[id] : 0;
+	string TeamColor( string team ) => team == "Red" ? "#ff5040" : "#40a0ff";
+
+	/// <summary>The fighter behind an attack: a player's SteamID, a bot's name, or "" for anything else.</summary>
+	string IdOf( ArenaMatch m, GameObject attacker )
+	{
+		if ( attacker == null || !attacker.IsValid() ) return "";
+		var player = attacker.Components.GetInAncestorsOrSelf<RustPlayer>();
+		if ( player != null ) return MatchOf( player ) == m ? player.SteamId : "";
+		var bot = attacker.Components.GetInAncestorsOrSelf<HostileBot>();
+		return bot != null && MatchOf( bot ) == m ? bot.PluginName : "";
+	}
+	bool HasBody( ArenaMatch m, string name ) => m.Bodies.ContainsKey( name ) && m.Bodies[name].IsValid();
+	ArenaFighter FighterOf( ArenaMatch m, string id ) => _fighters.ContainsKey( id ) ? _fighters[id] : m.Bots[id];
+	string NameOf( string id ) => _fighters.ContainsKey( id ) && _data.Names.ContainsKey( id ) ? _data.Names[id] : id;
+	bool SameTeam( ArenaMatch m, string a, string b ) => m.Teams && FighterOf( m, a ).Team == FighterOf( m, b ).Team;
+	bool Protected( ArenaMatch m, string id ) => m.Break || m.Ready || (m.SpawnedAt.ContainsKey( id ) && RealTime.Now - m.SpawnedAt[id] < _config.SpawnProtection);
+
+	/// <summary>Everyone fighting in a match, players and bots.</summary>
+	List<string> AllIds( ArenaMatch m )
+	{
+		var ids = new List<string>( m.Bots.Keys );
+		foreach ( var p in m.Room.Players ) ids.Add( p.SteamId );
+		return ids;
+	}
+
+	// ------------------------------------------------------------------ the Games window
+
+	/// <summary>The arena in the Games window, with the server's settings as first choices.</summary>
+	void List()
+	{
+		var mode = new PluginMenuField { Id = "mode", Label = "Mode", Type = "choice", Value = ModeTitle( _config.Mode ) };
+		foreach ( var m in Modes ) mode.Options.Add( ModeTitle( m ) );
+		var place = new PluginMenuField { Id = "place", Label = "Place", Type = "choice", Value = PlaceTitle( DefaultPlace() ) };
+		foreach ( var x in Places ) if ( CenterOf( x ) != null ) place.Options.Add( PlaceTitle( x ) );
+		ListGame( new PluginGameInfo
+		{
+			Title = "Arena", Command = "arena", Icon = "my_location", Color = "#ff5040", Description = "PvP training. You lose nothing, and come back where you were.",
+			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches,
+			Fields = new List<PluginMenuField> { mode, place, new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many fighters", Type = "slider", Min = 0, Max = 12, Value = _config.Bots.ToString() } }.Concat( SkyFields() ).ToList(),
+			Pages = new List<PluginTile>
+			{
+				new PluginTile { Label = "Best players", Icon = "emoji_events", Command = "/arena top" },
+				new PluginTile { Label = "Settings", Icon = "settings", Command = "/arena settings", AdminOnly = true },
+			},
+		} );
+	}
+
+	public override List<PluginMatch> Matches( RustPlayer player )
+	{
+		var list = new List<PluginMatch>();
+		foreach ( var m in _matches )
+			list.Add( new PluginMatch { Id = m.Id, Mode = ModeTitle( m.Mode ), Place = PlaceTitle( m.Place ), State = m.Bots.Count > 0 ? (m.Bots.Count == 1 ? "1 bot" : $"{m.Bots.Count} bots") : "",
+				Players = m.Room.Players.Count, MaxPlayers = _config.MaxPlayers, Private = m.Private, Inside = MatchOf( player ) == m, Room = m.Room } );
+		return list;
+	}
+
+	public override void OnMatchJoin( RustPlayer player, PluginMatch match )
+	{
+		foreach ( var m in _matches ) if ( m.Id == match.Id ) { Join( player, m ); return; }
+	}
+
+	public override void OnMatchLeave( RustPlayer player )
+	{
+		var m = MatchOf( player );
+		if ( m != null ) Leave( player, m, true );
+		else Reply( player, "You are not in the arena." );
+	}
+
+	public override void OnMatchCreate( RustPlayer player, Dictionary<string, string> options, bool isPrivate )
+	{
+		var why = CannotPlay( player );
+		if ( why != "" ) { Reply( player, why ); return; }
+		var match = new ArenaMatch { Mode = _config.Mode, Place = DefaultPlace(), Private = isPrivate, Sky = options };
+		foreach ( var mode in Modes ) if ( ModeTitle( mode ) == options["mode"] ) match.Mode = mode;
+		foreach ( var place in Places ) if ( PlaceTitle( place ) == options["place"] && CenterOf( place ) != null ) match.Place = place;
+		string fill = options["bots"];   // a typed word: the script engine wants it for an out argument
+		int bots;
+		if ( int.TryParse( fill, out bots ) ) match.Fill = bots;
+		if ( !Open( match ) ) { Reply( player, "The arena has no place: an admin must pick one with /arena place." ); return; }
+		Join( player, match );
+		if ( match.Room.Players.Count == 0 ) Close( match );
+	}
+
+	// ------------------------------------------------------------------ commands
+
+	void OnArena( ChatCommand cmd )
+	{
+		var p = cmd.Player;
+		var action = cmd.Arg( 0 );
+		if ( action == "join" ) PlayGame( p );
+		else if ( action == "leave" ) OnMatchLeave( p );
+		else if ( action == "top" ) Top( p );
+		else if ( action == "" || action == "menu" ) ShowGames( p );
+		else if ( !IsAdmin( p ) ) Reply( p, "/arena join, /arena leave, /arena top" );
+		else if ( action == "settings" ) Settings( p, false );
+		else if ( action == "mode" || action == "place" || action == "bots" || action == "addspawn" || action == "clearspawns" )
+		{
+			if ( action == "mode" ) SetMode( p, cmd.Arg( 1 ) );
+			else if ( action == "place" ) SetPlace( p, cmd.Arg( 1 ) );
+			else if ( action == "bots" ) SetBots( p, cmd.Arg( 1 ) );
+			else if ( action == "addspawn" )
+			{
+				var other = _config.Place != "" && _config.Place != "off";
+				_data.Spawns.Add( p.WorldPosition );
+				Reply( p, $"Spawn point {_data.Spawns.Count} added here.{(other ? " Type /arena place off to use your spawn points." : "")}" );
+			}
+			else
+			{
+				_data.Spawns.Clear();
+				Reply( p, "Spawn points removed." );
+			}
+			SaveData( _data );
+			List();
+			Settings( p, true );
+		}
+		else Reply( p, "Admins: /arena mode ffa|randomkit|gungame|teams, /arena place random|factory|big|small|tanks|hangar|here|off, /arena bots 0-12, /arena addspawn, /arena clearspawns. They count for the next games." );
+	}
+
+	/// <summary>What the next games start with.</summary>
+	void Settings( RustPlayer p, bool refresh )
+	{
+		var menu = new PluginMenu { Title = "Arena settings", Icon = "settings", Color = "#ff5040", Wide = true, Refresh = refresh, KeepOpen = true, Text = "For the next games: those running do not change." };
+		foreach ( var mode in Modes ) AddChoice( menu, "Mode", ModeTitle( mode ), $"/arena mode {mode}", _config.Mode == mode );
+		foreach ( var n in new int[] { 0, 4, 6, 8, 12 } )
+			AddChoice( menu, "Bots", n == 0 ? "No bots" : $"Up to {n} fighters", $"/arena bots {n}", _config.Bots == n );
+		foreach ( var place in Places )
+			AddChoice( menu, "Place", place == "here" ? "Where I stand now" : PlaceTitle( place ), $"/arena place {place}", DefaultPlace() == place );
+		AddChoice( menu, "Spawn points", $"Add one here ({_data.Spawns.Count})", "/arena addspawn", false );
+		AddChoice( menu, "Spawn points", "Remove all", "/arena clearspawns", false );
+		ShowMenu( p, menu );
+	}
+
+	void AddChoice( PluginMenu menu, string group, string label, string command, bool selected )
+	{
+		menu.Buttons.Add( new PluginMenuButton { Group = group, Label = label, Command = command, Selected = selected } );
+	}
+
+	void SetMode( RustPlayer p, string mode )
+	{
+		if ( !Modes.Contains( mode ) ) { Reply( p, "/arena mode ffa | randomkit | gungame | teams" ); return; }
+		_config.Mode = mode;
+		SaveConfig( _config );
+		Reply( p, $"The next games: {ModeTitle( mode )}." );
+	}
+
+	void SetBots( RustPlayer p, string number )
+	{
+		int count;
+		if ( !int.TryParse( number, out count ) || count < 0 || count > 12 ) { Reply( p, "/arena bots 0 to 12: bots join until there are that many fighters. 0: none." ); return; }
+		_config.Bots = count;
+		SaveConfig( _config );
+		Reply( p, count == 0 ? "No bots in the next games." : $"Bots fill the next games up to {count} fighters." );
+	}
+
+	// ------------------------------------------------------------------ the place
+
+	string DefaultPlace() => _config.Place != "" ? _config.Place : _data.Spawns.Count > 0 ? "off" : "factory";
+
+	string PlaceTitle( string place )
+	{
+		if ( place == "random" ) return "Random";
+		if ( place == "factory" ) return "Factory Radtown";
+		if ( place == "big" ) return "Big Rad Town";
+		if ( place == "small" ) return "Small Rad Town";
+		if ( place == "tanks" ) return "Tanks";
+		if ( place == "hangar" ) return "Hangar";
+		return place == "here" ? "Server arena" : "Spawn points";
+	}
+
+	void SetPlace( RustPlayer p, string place )
+	{
+		if ( place == "here" )
+		{
+			if ( RoomOf( p ) != null ) { Reply( p, "Leave the game first, then type it where the arena should be." ); return; }
+			_data.Here = p.WorldPosition;
+		}
+		else if ( place == "off" ) { if ( _data.Spawns.Count == 0 ) { Reply( p, "Place the spawn points first, where you stand: /arena addspawn" ); return; } }
+		else if ( !Places.Contains( place ) || CenterOf( place ) == null ) { Reply( p, "/arena place random | factory | big | small | tanks | hangar | here (where you stand) | off (your own spawn points)" ); return; }
+		_config.Place = place;
+		SaveConfig( _config );
+		Reply( p, $"The next games: {(place == "here" ? "here" : PlaceTitle( place ))}." );
+	}
+
+	/// <summary>The middle of a place, null when there is none.</summary>
+	Vector3? CenterOf( string place )
+	{
+		if ( place == "off" )
+		{
+			if ( _data.Spawns.Count == 0 ) return null;
+			var middle = Vector3.Zero;
+			foreach ( var spawn in _data.Spawns ) middle += spawn / _data.Spawns.Count;
+			return middle;
+		}
+		if ( place == "here" ) return _data.Here == Vector3.Zero ? null : _data.Here;
+		return FindPlace( place == "random" ? "factory" : place );   // Open draws the real one
+	}
+
+	/// <summary>The room, its wall and no radiation behind it, until the last fighter leaves.</summary>
+	bool Open( ArenaMatch m )
+	{
+		if ( m.Place == "random" ) m.Place = Places[Game.Random.Int( 1, 5 )];
+		var center = CenterOf( m.Place );
+		if ( center == null ) return false;
+		_lastId++;
+		m.Id = _lastId.ToString();
+		m.Center = center.Value;
+		m.Room = CreateRoom( $"Arena {m.Id}: {ModeTitle( m.Mode )}" );
+		if ( m.Room == null ) return false;
+		m.Room.SetSky( m.Sky );
+		m.Room.SetGrass( false );
+		m.Room.NoWear = true;
+		m.Room.EndlessAmmo = true;
+		if ( m.Teams )
+		{
+			m.Red = m.Room.AddTeam( "Red", TeamColor( "Red" ) );
+			m.Blue = m.Room.AddTeam( "Blue", TeamColor( "Blue" ) );
+		}
+		if ( m.Place != "off" )
+		{
+			var zone = m.Room.AddZone( "arena", m.Center, _config.Radius, 60f );
+			zone.Wall = _config.WallColor;
+			zone.WallStyle = "grid";
+			zone.WallDistance = 30f;
+			zone.Solid = "both";
+			zone.NoRadiation = true;
+			m.Room.WatchFly = zone;
+			m.Zone = zone;
+		}
+		_matches.Add( m );
+		return true;
+	}
+
+	/// <summary>The wall and the bots go with the room; who was watching goes back where they were.</summary>
+	void Close( ArenaMatch m )
+	{
+		m.Round++;
+		_matches.Remove( m );
+		m.Room.Close();
+	}
+
+	/// <summary>Of a few free spots, the one furthest from the enemies.</summary>
+	Vector3 SpawnFor( ArenaMatch m, string id )
+	{
+		var best = m.Center + Vector3.Up * 10f;
+		var bestRoom = -1f;
+		for ( var i = 0; i < 6; i++ )
+		{
+			Vector3? spot = null;
+			if ( m.Place != "off" ) spot = m.Room.FreeSpot( m.Center, _config.Radius * 0.85f );
+			else if ( _data.Spawns.Count > 0 ) spot = _data.Spawns[Game.Random.Int( 0, _data.Spawns.Count - 1 )];
+			if ( spot == null ) continue;
+			var room = 100000f;
+			foreach ( var p in m.Room.Players )
+				if ( !p.IsDead && p.SteamId != id && !SameTeam( m, id, p.SteamId ) ) room = Math.Min( room, p.WorldPosition.Distance( spot.Value ) );
+			foreach ( var name in m.Bodies.Keys )
+				if ( name != id && HasBody( m, name ) && !SameTeam( m, id, name ) ) room = Math.Min( room, m.Bodies[name].WorldPosition.Distance( spot.Value ) );
+			if ( room <= bestRoom ) continue;
+			bestRoom = room;
+			best = spot.Value + Vector3.Up * 10f;
+		}
+		return best;
+	}
+
+	// ------------------------------------------------------------------ players
+
+	void Join( RustPlayer p, ArenaMatch m )
+	{
+		var why = CannotPlay( p );
+		if ( why != "" ) { Reply( p, why ); return; }
+		if ( !m.Room.Add( p, aside: true ) ) { Reply( p, "You cannot play now." ); return; }   // the game keeps their things and gives them back
+		CloseMenu( p );
+		_fighters[p.SteamId] = new ArenaFighter { Team = SmallerTeam( m, p ) };
+		_data.Names[p.SteamId] = p.DisplayName;
+		SaveData( _data );
+		if ( m.Room.Players.Count == 1 ) NewRound( m );
+		else
+		{
+			TakeSide( m, p );
+			Equip( m, p );
+			SendToSpawn( m, p );
+			SetFrozen( p, m.Ready );
+			FillBots( m );
+		}
+		// once a minute at most: joining and leaving in a loop must not fill the chat
+		if ( m.Private || RealTime.Now - _saidAt < 60f ) return;
+		_saidAt = RealTime.Now;
+		var text = $"<b>{p.DisplayName}</b> entered the arena ({ModeTitle( m.Mode )}, {m.Room.Players.Count} fighting).";
+		Broadcast( $"{text} <b>/arena join</b> to fight." );
+		foreach ( var other in Players )
+			if ( !other.IsDead && Playing( other ) == "" && RoomOf( other ) == null ) Notify( other, new PluginNotice { Id = "invite", Title = "Arena", Text = text, Icon = "my_location", Color = "#ff5040", Seconds = 12f, Accept = $"/games join arena {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+	}
+
+	long LastWipe()
+	{
+		foreach ( var save in Scene.GetAllComponents<WorldSave>() ) return save.LastWipe;
+		return 0;
+	}
+
+	void Heal( RustPlayer p )
+	{
+		p.Health = p.MaxHealth;
+		p.Bleeding = 0f;
+		p.LegInjury = 0f;
+		p.Radiation = 0f;
+	}
+
+	static string Score( ArenaFighter f ) => $"{(f.Kills == 1 ? "1 kill" : $"{f.Kills} kills")}, {(f.Deaths == 1 ? "1 death" : $"{f.Deaths} deaths")}";
+
+	/// <summary>Out of the room, which puts them back where they were, with their things.</summary>
+	void Leave( RustPlayer p, ArenaMatch m, bool tell )
+	{
+		var fighter = _fighters[p.SteamId];
+		m.Room.Remove( p );
+		Forget( p );
+		if ( tell )
+		{
+			Reply( p, $"Back with your things. This round: {Score( fighter )}." );
+			Left( m );
+		}
+	}
+
+	void Forget( RustPlayer p )
+	{
+		_fighters.Remove( p.SteamId );
+		RemoveHud( p, "score" );
+		RemoveHud( p, "ghost" );
+		SetFrozen( p, false );
+		SetGhost( p, false );
+		_shown.Remove( p.SteamId );
+	}
+
+	/// <summary>A fighter is gone: the last one closes the match.</summary>
+	void Left( ArenaMatch m )
+	{
+		if ( m.Room.Players.Count == 0 ) Close( m );
+		else FillBots( m );
+	}
+
+	/// <summary>They left the server from the arena of an older version, which kept their things.</summary>
+	void GiveOld( RustPlayer p )
+	{
+		if ( !_data.Fighters.ContainsKey( p.SteamId ) ) return;
+		var old = _data.Fighters[p.SteamId];
+		_data.Fighters.Remove( p.SteamId );
+		SaveData( _data );
+		if ( old.Wipe != 0 && old.Wipe != LastWipe() ) return;
+		if ( p.IsDead ) Respawn( p );
+		RestoreInventory( p, old.Inventory );
+		Reply( p, "The arena gave your things back." );
+	}
+
+	/// <summary>The fighter's kit for the mode (the ffa kit, their random kit or their gun game level), then the armor:
+	/// the weapon takes the first belt slot, in their hands. No longer a ghost: nothing hurts one.</summary>
+	void Equip( ArenaMatch m, RustPlayer p )
+	{
+		SetGhost( p, false );
+		RemoveHud( p, "ghost" );
+		p.Inventory.Clear();
+		var f = _fighters[p.SteamId];
+		var kit = CurrentKit( m, f );
+		var knife = m.Mode == "gungame" ? _config.GunGameKnife : "";
+		if ( kit != null ) foreach ( var item in kit.Items )
+		{
+			// a gun comes loaded
+			var gun = ItemDatabase.Find( item.Item );
+			if ( gun != null && gun.IsFirearm && !gun.IsBow && gun.ClipSize > 0 ) p.Inventory.Give( gun, 1, gun.ClipSize );
+			else Give( p, item.Item, item.Amount );
+			if ( item.Item == knife ) knife = "";
+		}
+		if ( knife != "" ) Give( p, knife );
+		foreach ( var item in _config.Armor ) Give( p, m.Teams ? Worn( item.Item, f.Team ) : item.Item, item.Amount );
+		HoldSlot( p, 1 );
+	}
+
+	/// <summary>The same armor dyed in the team's color; not armor: itself.</summary>
+	static string Worn( string item, string team )
+	{
+		var def = ItemDatabase.Find( item );
+		return def == null || def.ArmorSlot == ArmorSlot.None ? item : $"arena_{team}_{item}".ToLower().Replace( " ", "_" );
+	}
+
+	ArenaKit CurrentKit( ArenaMatch m, ArenaFighter f )
+	{
+		if ( m.Mode == "gungame" ) return _config.GunGameLevels.Count == 0 ? null : _config.GunGameLevels[Math.Min( f.Step, _config.GunGameLevels.Count - 1 )];
+		if ( m.Mode == "randomkit" ) return _config.RandomKits.Count == 0 ? null : _config.RandomKits[f.Step % _config.RandomKits.Count];
+		return _config.Kit;
+	}
+
+	void SendToSpawn( ArenaMatch m, RustPlayer p )
+	{
+		p.Teleport( SpawnFor( m, p.SteamId ) );
+		LookAt( p, m.Center + Vector3.Up * 60f );
+		m.SpawnedAt[p.SteamId] = RealTime.Now;
+	}
+
+	// ------------------------------------------------------------------ teams
+
+	/// <summary>The team with the fewest players, without <paramref name="comer"/>: the bots then even out the numbers.</summary>
+	string SmallerTeam( ArenaMatch m, RustPlayer comer )
+	{
+		var red = 0;
+		var blue = 0;
+		foreach ( var p in m.Room.Players )
+		{
+			if ( p == comer || !_fighters.ContainsKey( p.SteamId ) ) continue;
+			if ( _fighters[p.SteamId].Team == "Red" ) red++;
+			else blue++;
+		}
+		return red <= blue ? "Red" : "Blue";
+	}
+
+	/// <summary>teams: the game's own team, for the names, the arrows and the map. The bots join it in SpawnBody.</summary>
+	void TakeSide( ArenaMatch m, RustPlayer p )
+	{
+		if ( !m.Teams ) return;
+		if ( _fighters[p.SteamId].Team == "Red" ) m.Red.Add( p );
+		else m.Blue.Add( p );
+	}
+
+	int Members( ArenaMatch m, string team )
+	{
+		var count = 0;
+		foreach ( var id in AllIds( m ) ) if ( FighterOf( m, id ).Team == team ) count++;
+		return count;
+	}
+
+	// ------------------------------------------------------------------ bots
+
+	/// <summary>Bots join or leave until there are enough fighters (MaxBots in all the matches); dead ones come back.</summary>
+	void FillBots( ArenaMatch m )
+	{
+		var left = _config.MaxBots;
+		foreach ( var other in _matches ) if ( other != m ) left -= other.Bots.Count;
+		var wanted = Math.Max( 0, Math.Min( left, Math.Min( m.Fill - m.Room.Players.Count, _config.BotNames.Count ) ) );
+		while ( m.Bots.Count > wanted )
+		{
+			var leaver = "";
+			foreach ( var name in m.Bots.Keys ) if ( leaver == "" || Members( m, m.Bots[name].Team ) > Members( m, m.Bots[leaver].Team ) ) leaver = name;
+			RemoveBody( m, leaver );
+			m.Bots.Remove( leaver );
+		}
+		foreach ( var name in _config.BotNames )
+		{
+			if ( m.Bots.Count >= wanted ) break;
+			if ( !m.Bots.ContainsKey( name ) ) m.Bots[name] = new ArenaFighter { Team = Members( m, "Red" ) <= Members( m, "Blue" ) ? "Red" : "Blue" };
+		}
+		if ( m.Break ) return;
+		foreach ( var name in new List<string>( m.Bots.Keys ) )
+			if ( !HasBody( m, name ) && (!m.BackAt.ContainsKey( name ) || RealTime.Now >= m.BackAt[name]) ) SpawnBody( m, name );
+	}
+
+	void SpawnBody( ArenaMatch m, string name )
+	{
+		var spot = SpawnFor( m, name );
+		// someone stands there (few spawn points): two bodies in one spot could not move, Tick tries again
+		foreach ( var other in m.Bodies.Keys ) if ( HasBody( m, other ) && m.Bodies[other].WorldPosition.Distance( spot ) < 60f ) return;
+		foreach ( var p in m.Room.Players ) if ( p.WorldPosition.Distance( spot ) < 60f ) return;
+		DefineBot( new PluginBot { Name = name, Behavior = "fighter", Kit = BotKit( m, m.Bots[name] ), Range = _config.Radius * 0.95f, Accuracy = _config.BotAccuracy, Team = m.Teams ? m.Bots[name].Team : "" } );
+		var bot = m.Room.SpawnBot( name, spot, Game.Random.Float( 0f, 360f ) );
+		if ( bot == null ) return;
+		bot.Home = m.Center;
+		bot.Field = m.Zone;
+		bot.HoldFire = m.Ready;
+		if ( m.Teams ) (m.Bots[name].Team == "Red" ? m.Red : m.Blue).Add( bot );
+		m.Bodies[name] = bot;
+		m.SpawnedAt[name] = RealTime.Now;
+	}
+
+	void RemoveBody( ArenaMatch m, string name )
+	{
+		if ( !m.Bodies.ContainsKey( name ) ) return;
+		RemoveBot( m.Bodies[name] );
+		m.Bodies.Remove( name );
+	}
+
+	/// <summary>The armor and the first weapon of the kit (with two it would always hold the pistol).</summary>
+	Dictionary<string, int> BotKit( ArenaMatch m, ArenaFighter f )
+	{
+		var kit = CurrentKit( m, f );
+		var items = new Dictionary<string, int>();
+		foreach ( var item in _config.Armor ) items[m.Teams ? Worn( item.Item, f.Team ) : item.Item] = item.Amount;
+		if ( kit == null ) return items;
+		var armed = false;
+		foreach ( var item in kit.Items )
+		{
+			if ( armed && IsGun( item ) ) continue;
+			armed = armed || IsGun( item );
+			items[item.Item] = item.Amount;
+		}
+		return items;
+	}
+
+	bool IsGun( ArenaItem item )
+	{
+		var def = ItemDatabase.Find( item.Item );
+		return def != null && def.IsFirearm;
+	}
+
+	// ------------------------------------------------------------------ rounds
+
+	/// <summary>Every second: the clock, the score and the bots of each match.</summary>
+	void Tick()
+	{
+		foreach ( var m in _matches.ToList() )
+		{
+			if ( m.Room.Players.Count == 0 ) { Close( m ); continue; }
+			if ( !m.Break )
+			{
+				FillBots( m );
+				if ( _config.RoundMinutes > 0f && RealTime.Now >= m.RoundEnds ) EndRound( m, Leader( m ) );
+			}
+			foreach ( var p in Audience( m ) ) ShowScore( m, p );
+		}
+		foreach ( var p in Players.ToList() )
+		{
+			if ( _fighters.ContainsKey( p.SteamId ) && MatchOf( p ) == null ) Forget( p );   // taken out of the room by something else
+			// who stopped watching
+			if ( !_shown.ContainsKey( p.SteamId ) || RoomOf( p ) != null ) continue;
+			RemoveHud( p, "score" );
+			_shown.Remove( p.SteamId );
+		}
+	}
+
+	/// <summary>The best score of the round (a SteamID, a bot's name or a team); "" when nobody scored or two are level.</summary>
+	string Leader( ArenaMatch m )
+	{
+		if ( m.Teams ) return m.Red.Score == m.Blue.Score ? "" : m.Red.Score > m.Blue.Score ? "Red" : "Blue";
+		var best = "";
+		var kills = 0;
+		foreach ( var id in AllIds( m ) )
+		{
+			var k = FighterOf( m, id ).Kills;
+			if ( k == kills ) best = "";
+			if ( k <= kills ) continue;
+			best = id;
+			kills = k;
+		}
+		return best;
+	}
+
+	/// <summary>The scoreboard on the right, sent only when it changed: the player's own game counts the time down.</summary>
+	void ShowScore( ArenaMatch m, RustPlayer p )
+	{
+		ArenaFighter f = null;   // null: they watch
+		if ( MatchOf( p ) == m ) f = _fighters[p.SteamId];
+		var text = $"<b>{ModeTitle( m.Mode )}</b>";
+		if ( m.Teams )
+		{
+			var goal = _config.TeamKillsToWin > 0 ? $"  / {_config.TeamKillsToWin}" : "";
+			text += $"\n<color={TeamColor( "Red" )}>Red {m.Red.Score}</color>   <color={TeamColor( "Blue" )}>Blue {m.Blue.Score}</color>{goal}";
+		}
+		else if ( m.Mode == "gungame" ) text += f == null || _config.GunGameLevels.Count == 0 ? "" : $"\n{CurrentKit( m, f ).Name}  {Math.Min( f.Step + 1, _config.GunGameLevels.Count )} / {_config.GunGameLevels.Count}";
+		else if ( _config.KillsToWin > 0 ) text += $"\nFirst to {_config.KillsToWin}";
+		var rows = new List<string> { m.Mode == "gungame" ? "Fighter|Gun|D" : "Fighter|K|D" };
+		var left = AllIds( m );
+		for ( var rank = 0; rank < 8 && left.Count > 0; rank++ )
+		{
+			var best = left[0];
+			foreach ( var id in left )
+				if ( m.Mode == "gungame" ? FighterOf( m, id ).Step > FighterOf( m, best ).Step : FighterOf( m, id ).Kills > FighterOf( m, best ).Kills ) best = id;
+			left.Remove( best );
+			var b = FighterOf( m, best );
+			var name = NameOf( best ).Replace( "|", "" );
+			if ( name.Length > 18 ) name = name.Substring( 0, 18 );
+			if ( best == p.SteamId ) name = $"<b>{name}</b>";
+			rows.Add( $"<color={(m.Teams ? TeamColor( b.Team ) : best == p.SteamId ? "#ccff00" : "#ffffff")}>{name}</color>|{(m.Mode == "gungame" ? Math.Min( b.Step + 1, _config.GunGameLevels.Count ) : b.Kills)}|{b.Deaths}" );
+		}
+		var key = $"{m.Id} {m.Round} {m.Break} {text} {string.Join( ";", rows )}";
+		if ( _shown.ContainsKey( p.SteamId ) && _shown[p.SteamId] == key ) return;
+		_shown[p.SteamId] = key;
+		var timed = _config.RoundMinutes > 0f && !m.Break;
+		SetHud( p, "score", new PluginHudBlock
+		{
+			X = 100, Y = 50, Look = "card", Color = m.Teams && f != null ? TeamColor( f.Team ) : "#ccff00", Header = true, Rows = rows,
+			Text = timed ? text.Replace( "</b>", "</b>  {time}" ) : text, Countdown = timed ? Math.Max( 1f, m.RoundEnds - RealTime.Now ) : 0f,
+		} );
+	}
+
+	/// <summary>Players move over when one team has two more than the other: the teams of those who left would stay empty.</summary>
+	void EvenTeams( ArenaMatch m )
+	{
+		var red = 0;
+		var blue = 0;
+		foreach ( var p in m.Room.Players ) if ( _fighters[p.SteamId].Team == "Red" ) red++; else blue++;
+		foreach ( var p in m.Room.Players )
+		{
+			var f = _fighters[p.SteamId];
+			if ( f.Team == "Red" && red > blue + 1 ) { f.Team = "Blue"; red--; blue++; }
+			else if ( f.Team != "Red" && blue > red + 1 ) { f.Team = "Red"; blue--; red++; }
+			TakeSide( m, p );
+		}
+	}
+
+	/// <summary>Scores back to zero; everyone fighting gets a fresh kit at a spawn point, and waits for the countdown.</summary>
+	void NewRound( ArenaMatch m )
+	{
+		m.Round++;
+		m.Break = false;
+		m.Ready = true;
+		m.RoundEnds = RealTime.Now + _config.ReadySeconds + _config.RoundMinutes * 60f;
+		foreach ( var team in m.Room.Teams ) team.Score = 0;
+		EvenTeams( m );
+		foreach ( var name in new List<string>( m.Bodies.Keys ) ) RemoveBody( m, name );
+		m.BackAt.Clear();
+		m.Bots.Clear();   // FillBots evens out the teams again
+		foreach ( var id in AllIds( m ) )
+		{
+			var f = FighterOf( m, id );
+			f.Kills = 0;
+			f.Deaths = 0;
+			f.Step = 0;
+			f.Streak = 0;
+		}
+		SaveData( _data );
+		foreach ( var p in m.Room.Players )
+		{
+			Notify( p, new PluginNotice { Id = "round", Style = "big", Place = "top", Title = m.Teams ? $"{_fighters[p.SteamId].Team} team" : ModeTitle( m.Mode ), Text = Goal( m ) + "{time}", Color = m.Teams ? TeamColor( _fighters[p.SteamId].Team ) : "#ffd200",
+				Seconds = Math.Max( 0.5f, _config.ReadySeconds ), Animation = "pop", TextCss = "font-size: 22px" } );
+			if ( p.IsDead ) continue;   // on their way back
+			Equip( m, p );
+			Heal( p );
+			SendToSpawn( m, p );
+			SetFrozen( p, true );
+		}
+		FillBots( m );
+		var round = m.Round;
+		After( _config.ReadySeconds, () => { if ( round == m.Round && _matches.Contains( m ) ) Go( m ); } );
+	}
+
+	string Goal( ArenaMatch m )
+	{
+		if ( m.Mode == "gungame" ) return $"A kill, a new weapon: {_config.GunGameLevels.Count} to go through.  ";
+		var kills = m.Teams ? _config.TeamKillsToWin : _config.KillsToWin;
+		return kills > 0 ? $"First {(m.Teams ? "team " : "")}to {kills} kills.  " : "";
+	}
+
+	void Go( ArenaMatch m )
+	{
+		m.Ready = false;
+		foreach ( var p in m.Room.Players )
+		{
+			SetFrozen( p, false );
+			Notify( p, new PluginNotice { Id = "round", Style = "big", Place = "top", Title = "Fight", Color = "#ff5040", Seconds = 1.5f, Animation = "pop", Sound = "plugin_bell" } );
+		}
+		// a bot aims at once: people get the first second and a half
+		After( 1.5f, () => { foreach ( var name in m.Bodies.Keys ) if ( HasBody( m, name ) ) m.Bodies[name].HoldFire = m.Ready; } );
+	}
+
+	/// <summary><paramref name="winner"/>: a SteamID, a bot's name, a team, or "" for a draw.</summary>
+	void EndRound( ArenaMatch m, string winner )
+	{
+		m.Break = true;
+		var title = winner == "" ? "Draw" : m.Teams ? $"{winner} team wins" : $"{NameOf( winner )} wins";
+		var fighting = m.Room.Players;
+		// a round won alone against bots is practice, a private one is between friends
+		if ( fighting.Count > 1 && !m.Private )
+		{
+			foreach ( var p in fighting )
+				if ( p.SteamId == winner || (m.Teams && _fighters[p.SteamId].Team == winner) ) _data.Wins[p.SteamId] = Count( _data.Wins, p.SteamId ) + 1;
+			SaveData( _data );
+			Broadcast( $"Arena ({ModeTitle( m.Mode )}): <color=#ffd200><b>{title}</b></color>." );
+		}
+		foreach ( var name in new List<string>( m.Bodies.Keys ) ) RemoveBody( m, name );
+		foreach ( var p in Audience( m ) )
+		{
+			ClearArrows( p );
+			var score = "";
+			var won = p.SteamId == winner;
+			if ( MatchOf( p ) == m )
+			{
+				var f = _fighters[p.SteamId];
+				score = $"{Score( f )}. ";
+				won = won || (m.Teams && f.Team == winner);
+			}
+			Notify( p, new PluginNotice { Id = "round", Style = "big", Place = "center", Title = title, Text = score + "Next round in {time}",
+				Color = m.Teams && winner != "" ? TeamColor( winner ) : "#ffd200", Seconds = _config.BreakSeconds, Animation = "pop", Sound = won ? "plugin_win" : "plugin_lose" } );
+		}
+		var round = m.Round;
+		After( _config.BreakSeconds, () => { if ( round == m.Round && _matches.Contains( m ) ) NewRound( m ); } );
+	}
+
+	/// <summary>A fighter fell; <paramref name="killer"/> is "" when no other fighter did it.</summary>
+	void Fell( ArenaMatch m, string victim, string killer, string weapon )
+	{
+		var v = FighterOf( m, victim );
+		v.Deaths++;
+		v.Streak = 0;
+		if ( m.Mode == "randomkit" ) v.Step++;
+		if ( killer == "" || killer == victim || m.Break ) return;
+		var f = FighterOf( m, killer );
+		f.Kills++;
+		f.Streak++;
+		var won = _config.KillsToWin > 0 && f.Kills >= _config.KillsToWin;
+		if ( m.Teams )
+		{
+			var side = f.Team == "Red" ? m.Red : m.Blue;
+			side.Score++;
+			won = _config.TeamKillsToWin > 0 && side.Score >= _config.TeamKillsToWin;
+		}
+		if ( m.Mode == "gungame" )
+		{
+			f.Step++;
+			won = f.Step >= _config.GunGameLevels.Count;
+			if ( !won && HasBody( m, killer ) )
+			{
+				EquipBot( m.Bodies[killer], BotKit( m, f ) );
+				Sparkle( m.Bodies[killer].GameObject );
+			}
+			if ( weapon == _config.GunGameKnife && v.Step > 0 ) v.Step--;
+		}
+		if ( !won ) Reward( m, killer, f );
+		var image = ItemImage( weapon, true );
+		foreach ( var p in Audience( m ) )
+		{
+			Notify( p, new PluginNotice { Style = "kill", Title = NameOf( killer ), Text = NameOf( victim ), Icon = image == "" ? "close" : image, Seconds = 4f,
+				Color = m.Teams ? TeamColor( f.Team ) : p.SteamId == killer ? "#ccff00" : "#c0c0c0", TextCss = m.Teams ? $"color: {TeamColor( v.Team )};" : p.SteamId == victim ? "color: #ff5040;" : "" } );
+			if ( f.Streak == 3 || f.Streak == 5 || f.Streak == 10 )
+				Notify( p, new PluginNotice { Id = "streak", Style = "big", Place = "top", Title = $"{f.Streak} in a row", Text = NameOf( killer ), Color = "#ff9030", Seconds = 3f, Animation = "pop", Sound = f.Streak == 3 ? "plugin_streak_1" : f.Streak == 5 ? "plugin_streak_2" : "plugin_streak_3",
+					TitleCss = "font-size: 40px", TextCss = "font-size: 24px" } );
+		}
+		if ( won ) EndRound( m, m.Teams ? f.Team : killer );
+	}
+
+	/// <summary>A kill: a medkit and the attachment of their streak, or full health and the next weapon of the gun game. Nothing for the dead and the ghosts.</summary>
+	void Reward( ArenaMatch m, string id, ArenaFighter f )
+	{
+		var last = m.Mode == "gungame" && f.Step == _config.GunGameLevels.Count - 1;
+		if ( last ) foreach ( var other in Audience( m ) )
+			Notify( other, new PluginNotice { Id = "last", Style = "banner", Place = "top", Title = $"{NameOf( id )} is on the last weapon", Text = CurrentKit( m, f ).Name, Icon = "warning", Color = "#ff9030", Seconds = 4f, Sound = "plugin_alarm" } );
+		foreach ( var p in m.Room.Players )
+		{
+			if ( p.SteamId != id || p.IsDead || p.Ghost ) continue;
+			if ( m.Mode == "gungame" )
+			{
+				Heal( p );
+				Equip( m, p );
+				Sparkle( p.GameObject );
+				var image = ItemImage( CurrentKit( m, f ).Name, true );
+				if ( !last ) Notify( p, new PluginNotice { Id = "level", Title = CurrentKit( m, f ).Name, Text = $"Weapon {f.Step + 1} / {_config.GunGameLevels.Count}", Icon = image == "" ? "my_location" : image, Color = "#ccff00", Seconds = 3f, Sound = "plugin_level" } );
+				return;
+			}
+			if ( _config.KillItem != "" ) Give( p, _config.KillItem );
+			foreach ( var streak in _config.Streaks )
+				if ( streak.Kills == f.Streak && FitMod( p, streak.Mod ) )
+					Notify( p, new PluginNotice { Id = "mod", Title = $"{f.Streak} kills in a row", Text = $"{streak.Mod}, until you die", Icon = "center_focus_strong", Color = m.Teams ? TeamColor( f.Team ) : "#ccff00", Seconds = 5f } );
+		}
+	}
+
+	/// <summary>The ten best players of all time, with their rounds won.</summary>
+	void Top( RustPlayer p )
+	{
+		var menu = new PluginMenu { Title = "Arena: best players", Icon = "emoji_events", Color = "#ff5040", Wide = true };
+		menu.Stats.Add( new PluginMenuStat { Label = "Your kills", Value = Count( _data.Kills, p.SteamId ).ToString(), Icon = "my_location" } );
+		menu.Stats.Add( new PluginMenuStat { Label = "Your rounds won", Value = Count( _data.Wins, p.SteamId ).ToString(), Icon = "emoji_events" } );
+		if ( _data.Kills.Count == 0 ) menu.Text = "No arena kill yet.";
+		// plain loops: the script engine does not infer LINQ lambdas over KeyValuePair
+		var left = new List<string>( _data.Kills.Keys );
+		var first = 1;
+		for ( var rank = 1; rank <= 10 && left.Count > 0; rank++ )
+		{
+			var best = left[0];
+			foreach ( var id in left ) if ( _data.Kills[id] > _data.Kills[best] ) best = id;
+			left.Remove( best );
+			if ( rank == 1 ) first = Math.Max( 1, _data.Kills[best] );
+			menu.Buttons.Add( new PluginMenuButton
+			{
+				Label = $"{rank}.  {(_data.Names.ContainsKey( best ) ? _data.Names[best] : best)}", Description = Count( _data.Wins, best ) == 1 ? "1 round won" : $"{Count( _data.Wins, best )} rounds won", Note = _data.Kills[best] == 1 ? "1 kill" : $"{_data.Kills[best]} kills",
+				Icon = rank == 1 ? "emoji_events" : "person", Color = rank == 1 ? "#ffd700" : rank == 2 ? "#c0c0c0" : rank == 3 ? "#cd7f32" : "",
+				Bar = (float)_data.Kills[best] / first, Selected = best == p.SteamId,
+			} );
+		}
+		ShowMenu( p, menu );
+	}
+
+	// ------------------------------------------------------------------ hooks
+
+	public override void OnPlayerConnected( RustPlayer player )
+	{
+		SetButton( player, "menu", "Arena", "/arena", 3 );
+		GiveOld( player );
+	}
+
+	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
+		MatchOf( player ) != null && command != "arena" && !IsAdmin( player ) ? "Leave the arena first: /arena leave" : null;
+
+	public override void OnPlayerDisconnected( RustPlayer player )
+	{
+		var m = MatchOf( player );
+		if ( m == null ) return;
+		Forget( player );
+		m.Room.Remove( player );
+		Left( m );
+	}
+
+	/// <summary>Nobody is hurt in the first seconds at a spawn point nor between two rounds, nor by a teammate. Fighting works even with
+	/// rl_pvp 0. The island and the other matches cannot touch this one: it has its own room.</summary>
+	public override bool? CanTakeDamage( RustPlayer victim, RustLegacy.DamageInfo info )
+	{
+		var m = MatchOf( victim );
+		if ( m == null ) return null;
+		if ( Protected( m, victim.SteamId ) ) return false;
+		var attacker = IdOf( m, info.Attacker );
+		return attacker == "" || attacker == victim.SteamId ? null : !SameTeam( m, attacker, victim.SteamId );
+	}
+
+	public override bool? CanDamageBot( HostileBot bot, RustLegacy.DamageInfo info )
+	{
+		var m = MatchOf( bot );
+		if ( m == null ) return null;
+		var attacker = IdOf( m, info.Attacker );
+		return attacker != "" && !Protected( m, bot.PluginName ) && !SameTeam( m, attacker, bot.PluginName );
+	}
+
+	public override bool? CanBotTarget( HostileBot bot, RustPlayer player )
+	{
+		var m = MatchOf( bot );
+		if ( m == null ) return null;
+		return MatchOf( player ) == m && !Protected( m, player.SteamId ) && !SameTeam( m, bot.PluginName, player.SteamId );
+	}
+
+	// the kit stays in the arena
+	public override bool? CanDropDeathBag( RustPlayer player ) => MatchOf( player ) != null ? false : null;
+	public override bool? CanDropItem( RustPlayer player, ItemDefinition item ) => MatchOf( player ) != null ? false : null;
+	public override bool? CanCraft( RustPlayer player, ItemDefinition item, int amount ) => MatchOf( player ) != null ? false : null;
+
+	public override void OnPlayerDeath( RustPlayer player, RustLegacy.DamageInfo info )
+	{
+		var m = MatchOf( player );
+		if ( m == null ) return;
+		var killer = IdOf( m, info.Attacker );
+		// all time: players only
+		if ( !m.Private && killer != player.SteamId && _fighters.ContainsKey( killer ) ) _data.Kills[killer] = Count( _data.Kills, killer ) + 1;
+		Fell( m, player.SteamId, killer, info.Weapon );
+		SaveData( _data );
+		_fighters[player.SteamId].ArmedAt = RealTime.Now + _config.RespawnDelay;
+		After( Math.Min( 1.2f, _config.RespawnDelay ), () => { if ( MatchOf( player ) == m && player.IsDead ) Respawn( player ); } );
+	}
+
+	public override void OnBotKilled( HostileBot bot, RustPlayer killer, RustLegacy.DamageInfo info )
+	{
+		var m = MatchOf( bot );
+		if ( m == null ) return;
+		bot.Inventory.Clear();   // no bag
+		m.BackAt[bot.PluginName] = RealTime.Now + _config.RespawnDelay;
+		m.Bodies.Remove( bot.PluginName );
+		Fell( m, bot.PluginName, IdOf( m, info.Attacker ), info.Weapon );
+	}
+
+	public override Vector3? OnPlayerRespawn( RustPlayer player )
+	{
+		var m = MatchOf( player );
+		if ( m == null ) return null;
+		return SpawnFor( m, player.SteamId );
+	}
+
+	public override void OnPlayerRespawned( RustPlayer player )
+	{
+		var m = MatchOf( player );
+		if ( m == null ) return;
+		LookAt( player, m.Center + Vector3.Up * 60f );
+		var f = _fighters[player.SteamId];
+		var wait = f.ArmedAt - RealTime.Now;
+		SetGhost( player, true );
+		if ( wait < 0.2f ) { Arm( m, player ); return; }
+		player.Inventory.Clear();
+		SetHud( player, "ghost", new PluginHudBlock { X = 50, Y = 30, Look = "pill", Row = true, Icon = "hourglass_top", IconSize = 20, Color = m.Teams ? TeamColor( f.Team ) : "#ccff00", Text = "Back in the fight in <b>{time}</b>", Countdown = wait } );
+		After( wait, () => Arm( m, player ) );
+	}
+
+	/// <summary>The end of their time as a ghost; not of an earlier one, when they died again, nor once a new round armed them.</summary>
+	void Arm( ArenaMatch m, RustPlayer p )
+	{
+		if ( MatchOf( p ) != m || p.IsDead || !p.Ghost || RealTime.Now < _fighters[p.SteamId].ArmedAt - 0.3f ) return;
+		Equip( m, p );
+		m.SpawnedAt[p.SteamId] = RealTime.Now;
+	}
+
+	/// <summary>Who shoots can be shot.</summary>
+	public override void OnAttack( RustPlayer player, ItemDefinition item )
+	{
+		var m = MatchOf( player );
+		if ( m != null ) m.SpawnedAt.Remove( player.SteamId );
+	}
+}

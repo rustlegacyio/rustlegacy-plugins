@@ -19,7 +19,8 @@ megapixels in all at most (16 frames of 512 × 512, or 4 of 1024 × 1024). A GIF
 (ezgif.com's *Split* tool), it does not animate on a weapon by itself. [examples/liquid_metal](examples/liquid_metal)
 holds the frames of the guide's animated example, a pattern that fits any item.
 
-The skin covers the weapon itself: arms, hands and small separate parts (a flare's cap, a pipe shotgun's shell, an M4's magazine) keep
+The skin covers the weapon itself, an M4's magazine included (the two tall panels at the bottom right of `m4.png`: leave
+them as they are to keep it plain). Arms, hands and small separate parts (a flare's cap, a pipe shotgun's shell) keep
 their own texture. Items sharing a line share their models, so one skin fits them all.
 
 > These textures are the original Rust Legacy art by Facepunch Studios, shared here so you can make skins for this game.
@@ -31,6 +32,7 @@ their own texture. Items sharing a line share their models, so one skin fits the
 | 9mm Pistol | [vertec.png](vertec.png) (1024 × 1024) | [vertec.png](vertec.png) (1024 × 1024) |
 | Bandage | [bandage.png](bandage.png) (256 × 256) | [bandage.png](bandage.png) (256 × 256) |
 | Bolt Action Rifle | [boltactionrifle.png](boltactionrifle.png) (4096 × 2048) | [boltactionrifle.png](boltactionrifle.png) (4096 × 2048) |
+| Dollar | [dollar.png](dollar.png) (1024 × 1024) | [dollar.png](dollar.png) (1024 × 1024) |
 | F1 Grenade | [f1.png](f1.png) (512 × 512) | [f1.png](f1.png) (512 × 512) |
 | Flare | [flare.png](flare.png) (256 × 512) | [flare.png](flare.png) (256 × 512) |
 | HandCannon | [handcannon.png](handcannon.png) (1024 × 1024) | [handcannon.png](handcannon.png) (1024 × 1024) |
@@ -74,3 +76,13 @@ pieces keep theirs, and so do the first-person sleeves.
 | Leather Boots | [worn_brown_leather_boots.png](worn_brown_leather_boots.png) (1024 × 1024) |
 | Kevlar Boots | [worn_black_leather_boots.png](worn_black_leather_boots.png) (1024 × 1024) |
 | Rad Suit Boots | [worn_plastic_scrub_feet_wrap.png](worn_plastic_scrub_feet_wrap.png) (1024 × 1024) |
+
+## Loot bags
+
+For `LootSack.Skin`: paint over a template, upload it and give its address. The camos `forest`, `desert` and `woodland` are
+already in the game, by name.
+
+| Bag | `Skin` |
+| --- | --- |
+| Loot sack (players and mutants) | [loot_bag.png](loot_bag.png) (1024 × 512) |
+| Pouch of a dropped item | [loot_pouch.png](loot_pouch.png) (512 × 512) |

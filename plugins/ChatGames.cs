@@ -1,0 +1,360 @@
+// ChatGames: every 15 minutes, from 5 players online, a small game to win in the chat. The question shows on a card at the right
+// for 45 seconds; the first to write the answer wins money (with Economy) or an item. Five games:
+//   math      mental arithmetic
+//   scramble  an item's name with its letters mixed up
+//   number    a number from 1 to 100; the card narrows down as players guess
+//   type      a sentence to write, first come first served
+//   quiz      the game's recipes, as they are on this server (another plugin may have changed them)
+//   /game                 the best players
+//   /game start [kind]    admins: start one now
+// Words, sentences, prizes and delays are in plugins/config/ChatGames.json.
+// Install: copy this file into the server's data folder, plugins/ChatGames.cs.
+// Script engine rules: test objects with != null, no static fields that change, callbacks with one parameter at most.
+using RustLegacy;
+
+public class ChatGamesPrize
+{
+	public string Item { get; set; } = "";
+	public int Amount { get; set; } = 1;
+}
+
+public class ChatGamesConfig
+{
+	/// <summary>0: only with /game start.</summary>
+	public float EveryMinutes { get; set; } = 15f;
+	public int MinPlayers { get; set; } = 5;
+	public int Seconds { get; set; } = 45;
+	/// <summary>The prize with Economy; 0: an item of Prizes, as without it.</summary>
+	public long Money { get; set; } = 100;
+	/// <summary>One of them, at random.</summary>
+	public List<ChatGamesPrize> Prizes { get; set; } = new List<ChatGamesPrize>
+	{
+		P( "9mm Ammo", 40 ), P( "Large Medkit", 2 ), P( "Low Quality Metal", 10 ), P( "Shotgun Shells", 20 ), P( "Gunpowder", 50 ), P( "Cooked Chicken Breast", 10 ),
+	};
+	/// <summary>The games drawn: math, scramble, number, type, quiz.</summary>
+	public List<string> Games { get; set; } = new List<string> { "math", "scramble", "number", "type", "quiz" };
+	/// <summary>Names to unscramble.</summary>
+	public List<string> Words { get; set; } = new List<string>
+	{
+		"Furnace", "Workbench", "Hatchet", "Revolver", "Shotgun", "Gunpowder", "Charcoal", "Leather", "Bandage", "Explosives", "Silencer", "Flashlight Mod",
+		"Hunting Bow", "Kevlar Vest", "Sleeping Bag", "Supply Signal", "Metal Door", "Wood Planks", "Animal Fat", "Repair Bench", "Spike Wall", "Camp Fire",
+	};
+	public List<string> Sentences { get; set; } = new List<string>
+	{
+		"Never open the door at night", "That rock has seen better days", "Who took my sleeping bag", "Friendly until the first shot", "The bear was here first",
+		"One more furnace and I sleep", "Trust nobody with a hatchet", "I only came for the wood",
+	};
+	/// <summary>Items the quiz asks about.</summary>
+	public List<string> QuizItems { get; set; } = new List<string>
+	{
+		"Hunting Bow", "Revolver", "Pipe Shotgun", "Bolt Action Rifle", "Hatchet", "Pick Axe", "Furnace", "Workbench", "Repair Bench", "Bed", "Gunpowder",
+		"Low Grade Fuel", "Explosive Charge", "F1 Grenade", "M4", "MP5A4", "P250", "Sleeping Bag", "Metal Door", "Large Medkit",
+	};
+
+	static ChatGamesPrize P( string item, int amount ) => new ChatGamesPrize { Item = item, Amount = amount };
+}
+
+public class ChatGamesData
+{
+	/// <summary>SteamID → games won.</summary>
+	public Dictionary<string, int> Wins { get; set; } = new Dictionary<string, int>();
+	public Dictionary<string, string> Names { get; set; } = new Dictionary<string, string>();
+	/// <summary>SteamID → items won while dead or in a mini-game, handed over afterwards.</summary>
+	public Dictionary<string, List<ChatGamesPrize>> Owed { get; set; } = new Dictionary<string, List<ChatGamesPrize>>();
+}
+
+public class ChatGames : RustPlugin
+{
+	const string Accent = "#ccff00";
+
+	public override string Description => "Small games to win in the chat: math, mixed up words, a hidden number, a quiz. /game";
+
+	ChatGamesConfig _config;
+	ChatGamesData _data;
+	/// <summary>The game under way; "" when there is none.</summary>
+	string _game = "";
+	string _title = "";
+	string _question = "";
+	string _answer = "";
+	float _endsAt;
+	/// <summary>number: what is still possible. The card is sent again when it changed, once a second at most.</summary>
+	int _low;
+	int _high;
+	bool _narrowed;
+
+	public override string TileNote( RustPlayer player ) => _game != "" ? "On now" : "";
+
+	public override void OnLoaded()
+	{
+		_config = LoadConfig<ChatGamesConfig>();
+		_config.Seconds = Math.Clamp( _config.Seconds, 10, 300 );
+		_data = LoadData<ChatGamesData>();
+		AddCommand( "game", OnGame, "Chat games: the best players" );
+		AddTile( new PluginTile { Label = "Chat games", Command = "/game", Icon = "forum", Category = "Play", Description = "The best players" } );
+		Every( 1f, Tick );
+		Every( 10f, PayOwed );
+		if ( _config.EveryMinutes > 0f ) Every( Math.Max( 1f, _config.EveryMinutes ) * 60f, StartAlone );
+	}
+
+	public override void OnPlayerConnected( RustPlayer player )
+	{
+		if ( _game != "" ) Card( player );
+	}
+
+	void OnGame( ChatCommand cmd )
+	{
+		var p = cmd.Player;
+		if ( cmd.Arg( 0 ) != "start" ) { Board( p ); return; }
+		if ( !IsAdmin( p ) ) { Reply( p, "/game start is for admins." ); return; }
+		if ( _game != "" ) { Reply( p, "A game is already under way." ); return; }
+		var kind = cmd.Arg( 1 );
+		Start( kind == "math" || kind == "scramble" || kind == "number" || kind == "type" || kind == "quiz" ? kind : "" );
+		CloseMenu( p );
+	}
+
+	void StartAlone()
+	{
+		if ( _game == "" && PlayerCount >= _config.MinPlayers ) Start( "" );
+	}
+
+	// ------------------------------------------------------------------ questions
+
+	string Pick( List<string> list ) => list.Count == 0 ? "" : list[Game.Random.Int( 0, list.Count - 1 )];
+
+	/// <summary>Starts a game of this kind ("": drawn). One that cannot be made (an empty list, no recipe) becomes math.</summary>
+	void Start( string kind )
+	{
+		if ( kind == "" ) kind = Pick( _config.Games );
+		_question = "";
+		if ( kind == "scramble" ) Scramble();
+		else if ( kind == "number" ) Number();
+		else if ( kind == "type" ) Sentence();
+		else if ( kind == "quiz" ) Quiz();
+		if ( _question == "" ) { kind = "math"; Sums(); }
+		_game = kind;
+		_endsAt = RealTime.Now + _config.Seconds;
+		// a sentence to type is on the card only: in the chat it could be copied
+		Broadcast( $"<color={Accent}>{_title}</color>  {(kind == "type" ? "It is on your screen." : _question)}" );
+		foreach ( var p in Players ) Card( p );
+	}
+
+	void Sums()
+	{
+		_title = "Quick math";
+		var a = Game.Random.Int( 3, 12 );
+		var b = Game.Random.Int( 3, 12 );
+		var c = Game.Random.Int( 2, 40 );
+		var plus = Game.Random.Int( 0, 1 ) == 0 || c >= a * b;
+		_question = $"{a} x {b} {(plus ? "+" : "-")} {c} = ?";
+		_answer = (plus ? a * b + c : a * b - c).ToString();
+	}
+
+	void Scramble()
+	{
+		_title = "Unscramble this item";
+		_answer = Pick( _config.Words );
+		// each word keeps its place
+		var mixed = "";
+		foreach ( var word in _answer.Split( ' ' ) ) mixed += (mixed == "" ? "" : " ") + Mix( word.ToUpperInvariant() );
+		_question = mixed;
+	}
+
+	string Mix( string word )
+	{
+		for ( var go = 0; go < 10; go++ )
+		{
+			var left = word;
+			var mixed = "";
+			while ( left.Length > 0 )
+			{
+				var i = Game.Random.Int( 0, left.Length - 1 );
+				mixed += left.Substring( i, 1 );
+				left = left.Remove( i, 1 );
+			}
+			if ( mixed != word ) return mixed;
+		}
+		return word;
+	}
+
+	void Number()
+	{
+		_title = "Guess the number";
+		_low = 1;
+		_high = 100;
+		_narrowed = false;
+		_answer = Game.Random.Int( 1, 100 ).ToString();
+		_question = "Between 1 and 100";
+	}
+
+	void Sentence()
+	{
+		_title = "First to write it";
+		_answer = Pick( _config.Sentences );
+		_question = _answer;
+	}
+
+	/// <summary>Asked from the recipe as it is now. Two ingredients or more: what do they make? One: how many does it take?</summary>
+	void Quiz()
+	{
+		var item = Pick( _config.QuizItems );
+		var recipe = item == "" ? null : RecipeOf( item );
+		if ( recipe == null || recipe.Ingredients.Count == 0 ) return;
+		var names = new List<string>( recipe.Ingredients.Keys );
+		if ( names.Count > 1 )
+		{
+			_title = "What do they make?";
+			_answer = item;
+			foreach ( var name in names ) _question += (_question == "" ? "" : " + ") + $"{recipe.Ingredients[name]} {name}";
+			return;
+		}
+		_title = "Recipe quiz";
+		_answer = recipe.Ingredients[names[0]].ToString();
+		_question = $"How many {names[0]} to craft {item}?";
+	}
+
+	// ------------------------------------------------------------------ the game
+
+	/// <summary>The question and the time left, at the right of the screen.</summary>
+	void Card( RustPlayer p )
+	{
+		SetHud( p, "card", new PluginHudBlock
+		{
+			X = 100, Y = 38, Look = "card", Color = Accent, Bar = (_endsAt - RealTime.Now) / _config.Seconds, Countdown = Math.Max( 1f, _endsAt - RealTime.Now ),
+			Text = $"<color={Accent}><size=15>{_title}</size></color>\n<b><size=22>{_question}</size></b>\n<size=14>Answer in the chat   {{time}}</size>",
+			Css = "max-width: 420px", TextCss = "text-align: center", BarCss = "height: 4px; border-width: 0px",
+		} );
+	}
+
+	void Tick()
+	{
+		if ( _game == "" ) return;
+		if ( RealTime.Now >= _endsAt )
+		{
+			Broadcast( _game == "type" ? "Nobody wrote it in time." : $"Time is up. The answer was <b>{_answer}</b>." );
+			Stop();
+		}
+		else if ( _game == "number" && _narrowed )
+		{
+			_narrowed = false;
+			_question = $"Between {_low} and {_high}";
+			foreach ( var p in Players ) Card( p );
+		}
+	}
+
+	void Stop()
+	{
+		_game = "";
+		foreach ( var p in Players ) RemoveHud( p, "card" );
+	}
+
+	/// <summary>Letters and digits only, in lower case: "hand cannon." is HandCannon.</summary>
+	string Plain( string text )
+	{
+		var plain = "";
+		foreach ( var c in text.ToLowerInvariant() ) if ( char.IsLetterOrDigit( c ) ) plain += c.ToString();
+		return plain;
+	}
+
+	public override string OnPlayerChat( RustPlayer player, string message )
+	{
+		if ( _game == "" || RealTime.Now >= _endsAt ) return null;
+		var said = Plain( message );
+		if ( said == Plain( _answer ) )
+		{
+			Stop();
+			After( 0.3f, () => Won( player ) );   // their line shows first
+			return null;
+		}
+		int guess = 0;
+		if ( _game != "number" || !int.TryParse( said, out guess ) || guess < _low || guess > _high ) return null;
+		if ( guess < int.Parse( _answer ) ) _low = guess + 1;
+		else _high = guess - 1;
+		_narrowed = true;
+		return null;
+	}
+
+	void Won( RustPlayer p )
+	{
+		if ( !p.IsValid() ) return;
+		var id = p.SteamId;
+		_data.Wins[id] = Wins( id ) + 1;
+		_data.Names[id] = p.DisplayName;
+		var prize = "";
+		if ( _config.Money > 0 && CallPlugin( "Economy", "give", id, _config.Money.ToString() ) == "ok" ) prize = CallPlugin( "Economy", "format", _config.Money.ToString() );
+		else if ( _config.Prizes.Count > 0 )
+		{
+			var won = _config.Prizes[Game.Random.Int( 0, _config.Prizes.Count - 1 )];
+			prize = $"{won.Amount} x {won.Item}";
+			if ( !_data.Owed.ContainsKey( id ) ) _data.Owed[id] = new List<ChatGamesPrize>();
+			_data.Owed[id].Add( won );
+		}
+		SaveData( _data );
+		foreach ( var other in Players )
+			Notify( other, new PluginNotice { Title = $"{p.DisplayName} wins", Text = $"<b>{_answer}</b>" + (prize == "" ? "" : $"   {prize}"), Icon = "emoji_events", Color = Accent, Seconds = 6, Sound = other == p ? "plugin_win" : "" } );
+		PayOwed();
+	}
+
+	/// <summary>Items won: at once, or once the winner is alive and out of a mini-game (they would be lost there).</summary>
+	void PayOwed()
+	{
+		if ( _data.Owed.Count == 0 ) return;
+		foreach ( var p in Players )
+		{
+			if ( !_data.Owed.ContainsKey( p.SteamId ) || p.IsDead || Playing( p ) != "" ) continue;
+			var owed = _data.Owed[p.SteamId];
+			_data.Owed.Remove( p.SteamId );
+			SaveData( _data );   // written first: a crash never pays twice
+			foreach ( var won in owed )
+			{
+				if ( ItemImage( won.Item ) == "" ) { Puts( $"no item called '{won.Item}': check the prizes in the settings" ); continue; }
+				var left = Give( p, won.Item, won.Amount );
+				if ( left <= 0 ) continue;
+				Give( RoomOf( p ) != null ? RoomOf( p ).SpawnLootBag( p.WorldPosition, "Prize", "woodland", 600f, 20 ) : SpawnLootBag( p.WorldPosition, "Prize", "woodland", 600f, 20 ), won.Item, left );
+				Reply( p, "Your inventory is full: the rest is in the bag at your feet." );
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ window
+
+	int Wins( string id ) => _data.Wins.ContainsKey( id ) ? _data.Wins[id] : 0;
+
+	void Board( RustPlayer p )
+	{
+		var mine = Wins( p.SteamId );
+		var rank = 1;
+		foreach ( var id in _data.Wins.Keys ) if ( _data.Wins[id] > mine ) rank++;
+		var menu = new PluginMenu { Title = "Chat games", Icon = "forum", Color = Accent };
+		menu.Stats.Add( new PluginMenuStat { Label = "Your wins", Value = $"{mine:#,0}", Icon = "emoji_events" } );
+		menu.Stats.Add( new PluginMenuStat { Label = "Your rank", Value = mine == 0 ? "-" : $"#{rank}", Icon = "leaderboard" } );
+		menu.Stats.Add( new PluginMenuStat { Label = "Prize", Value = _config.Money > 0 && HasPlugin( "Economy" ) ? CallPlugin( "Economy", "format", _config.Money.ToString() ) : "Items", Icon = "redeem" } );
+		var top = new List<string>( _data.Wins.Keys );
+		for ( var i = 0; i < top.Count && i < 10; i++ )
+		{
+			var best = i;
+			for ( var j = i + 1; j < top.Count; j++ ) if ( _data.Wins[top[j]] > _data.Wins[top[best]] ) best = j;
+			var id = top[best];
+			top[best] = top[i];
+			top[i] = id;
+			menu.Buttons.Add( new PluginMenuButton
+			{
+				Group = "Best players", Label = $"<b>#{i + 1}</b>  {(_data.Names.ContainsKey( id ) ? _data.Names[id] : "Someone")}", Note = _data.Wins[id] == 1 ? "1 win" : $"{_data.Wins[id]:#,0} wins",
+				Selected = id == p.SteamId, Color = i == 0 ? "#ffd700" : i == 1 ? "#c0c0c0" : i == 2 ? "#cd7f32" : "",
+			} );
+		}
+		if ( top.Count == 0 ) menu.Text = "Nobody has won yet.";
+		if ( IsAdmin( p ) )
+		{
+			StartButton( menu, "Math", "calculate", "math" );
+			StartButton( menu, "Scramble", "shuffle", "scramble" );
+			StartButton( menu, "Number", "tag", "number" );
+			StartButton( menu, "Sentence", "keyboard", "type" );
+			StartButton( menu, "Quiz", "quiz", "quiz" );
+		}
+		if ( _config.EveryMinutes > 0f ) menu.Footer = $"A game every {_config.EveryMinutes:0} min, from {_config.MinPlayers} players online.";
+		ShowMenu( p, menu );
+	}
+
+	void StartButton( PluginMenu menu, string label, string icon, string kind ) =>
+		menu.Buttons.Add( new PluginMenuButton { Group = "Start one now (admins)", Label = label, Icon = icon, Command = $"/game start {kind}", Disabled = _game != "" } );
+}

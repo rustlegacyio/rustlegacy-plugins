@@ -5,7 +5,7 @@
 <br>
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-d0452c)](LICENSE)
-[![Plugins](https://img.shields.io/badge/plugins-21-f2eade?labelColor=1b1b1b)](#-the-plugins)
+[![Plugins](https://img.shields.io/badge/plugins-51-f2eade?labelColor=1b1b1b)](#-the-plugins)
 ![C#](https://img.shields.io/badge/C%23-one_file_each-512BD4?logo=dotnet&logoColor=white)
 [![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/4ASt3cURrD)
 [![Play on s&box](https://img.shields.io/badge/play-s%26box-f2eade?logo=steam&logoColor=white&labelColor=1b1b1b)](https://sbox.game/redfive/rustlegacy)
@@ -31,145 +31,275 @@ it runs within 2 seconds. No build, no SDK, no restart, and players need nothing
 3. Done. Settings appear in `plugins/config/<Name>.json` the first time it runs; `rl_plugins` in the server console
    lists what runs.
 
-Plugin buttons sit at the top left of the inventory screen. Their keys are **Server plugin key 1 to 4** (H, J, K, N by
-default). More in the [guide](GUIDE.md#1-install-a-plugin): admins, admin-only plugins, groups and permissions.
+Nothing to type to use them: **P** opens the plugin menu, **Y** and **U** answer an invitation, **E** held on a player
+shows what you can do with them, and the games in progress can be clicked on the map (**G**). Some plugins also have a
+button at the top left of the inventory screen, with **Server plugin key 1 to 4** (H, J, K, N by default). More in the [guide](GUIDE.md#1-install-a-plugin): admins, admin-only plugins, groups and permissions.
 
 ---
 
 ## 🧩 The plugins
 
+**[🎮 Mini-games](#-mini-games)** · **[💰 Money and rewards](#-money-and-rewards)** · **[⚔️ PvP and raids](#-pvp-and-raids)** · **[🏠 Bases and community](#-bases-and-community)** · **[🌍 World, events and items](#-world-events-and-items)** · **[🛠️ Running the server](#-running-the-server)**
+
+### 🎮 Mini-games
+
+Your own inventory, health and place are put aside and given back. King of the Hill alone is played with your own things.
+
 <table>
 <tr>
 <td width="50%" valign="top">
-<a href="Arena.cs"><img src=".github/assets/screenshots/Arena.jpg" alt="Arena"></a>
+<a href="plugins/Arena.cs"><img src=".github/assets/screenshots/Arena.jpg" alt="Arena"></a>
 
-### ⚔️ [Arena](Arena.cs)
-PvP training area, after Legacy's *ArenaMiniGames*. Free for all, random kits or gun game; nothing lost, your own
+### ⚔️ [Arena](plugins/Arena.cs)
+PvP training area, after Legacy's *ArenaMiniGames*. Free for all, random kits, gun game or teams, in a rad town without its radiation, with bots if you want; nothing lost, your own
 inventory back when you leave.<br>
 <code>/arena join</code> <code>/arena leave</code> <code>/arena top</code>
 </td>
 <td width="50%" valign="top">
-<a href="Kits.cs"><img src=".github/assets/screenshots/Kits.jpg" alt="Kits"></a>
+<a href="plugins/Duel.cs"><img src=".github/assets/screenshots/Duel.jpg" alt="Duel"></a>
 
-### 🎒 [Kits](Kits.cs)
-Starter, VIP and admin kits, each with its own cooldown and permission. Locked kits stay visible, so players see what
-VIP brings.<br>
-<code>/kit</code> · button, key 4
+### ⚔️ [Duel](plugins/Duel.cs) 🆕
+Challenge a player one against one, with the same kit and a stake if you want. You lose nothing else: your inventory and your place come back after the fight.<br>
+<code>/duel</code> <code>/duel &lt;player&gt;</code> <code>/duel top</code>
 </td>
 </tr>
 <tr>
 <td valign="top">
-<a href="Home.cs"><img src=".github/assets/screenshots/Home.jpg" alt="Home"></a>
+<a href="plugins/CaptureTheFlag.cs"><img src=".github/assets/screenshots/CaptureTheFlag.jpg" alt="CaptureTheFlag"></a>
 
-### 🏠 [Home](Home.cs)
-A VIP perk: save a home, teleport back to it after 10 seconds standing still, once every 15 minutes.<br>
+### 🚩 [CaptureTheFlag](plugins/CaptureTheFlag.cs) 🆕
+Red against Blue over a hill, a valley, boulders or an open field, first to 3 flags. Your own things are put aside and given back.<br>
+<code>/ctf</code> <code>/ctf join</code> <code>/ctf leave</code> <code>/ctf top</code>
+</td>
+<td valign="top">
+<a href="plugins/LastStanding.cs"><img src=".github/assets/screenshots/LastStanding.jpg" alt="LastStanding"></a>
+
+### 🔥 [LastStanding](plugins/LastStanding.cs) 🆕
+A small battle royale: jump from the plane, find crates, get out of the green gas that closes in. One life, one winner.<br>
+<code>/br</code> <code>/br join</code> <code>/br leave</code> <code>/br top</code>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/Horde.cs"><img src=".github/assets/screenshots/Horde.jpg" alt="Horde"></a>
+
+### 🧟 [Horde](plugins/Horde.cs) 🆕
+Waves of zombies, a shop between them and a giant bear every five. Rewards by waves cleared.<br>
+<code>/horde</code> <code>/horde join</code> <code>/horde shop</code> <code>/horde top</code>
+</td>
+<td valign="top">
+<a href="plugins/PropHunt.cs"><img src=".github/assets/screenshots/PropHunt.jpg" alt="PropHunt"></a>
+
+### 🛢️ [PropHunt](plugins/PropHunt.cs) 🆕
+Hide as a barrel or a crate in a rad town full of them while the hunters search, then swap roles. Every missed shot hurts the hunter.<br>
+<code>/prophunt</code> <code>/prophunt join</code> <code>/prophunt change</code>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/Race.cs"><img src=".github/assets/screenshots/Race.jpg" alt="Race"></a>
+
+### 🏁 [Race](plugins/Race.cs) 🆕
+Car races on circuits made by the admins, with laps, gaps and records. Works alone against the clock.<br>
+<code>/race</code> <code>/race join</code> <code>/race reset</code> <code>/race leave</code>
+</td>
+<td valign="top">
+<a href="plugins/KingOfTheHill.cs"><img src=".github/assets/screenshots/KingOfTheHill.jpg" alt="KingOfTheHill"></a>
+
+### 👑 [KingOfTheHill](plugins/KingOfTheHill.cs) 🆕
+A hill to hold, alone or with your team, behind a red wall you see up close. The first to 60 seconds wins the prize; with an
+enemy on the hill, nobody scores.<br>
+<code>/koth</code> · <code>/koth here</code> <code>/koth start</code> <code>/koth stop</code> (admins)
+</td>
+</tr>
+</table>
+
+### 💰 Money and rewards
+
+They all pay with Economy when it runs.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="plugins/Economy.cs"><img src=".github/assets/screenshots/Economy.jpg" alt="Economy"></a>
+
+### 💰 [Economy](plugins/Economy.cs)
+Money earned by playing, gathering and kills. One window for the shop, selling back, payments between players and the
+richest list. Take it out as Dollar bills to trade, stash or steal. The other plugins pay with it.<br>
+<code>/eco</code> <code>/shop</code> <code>/sell</code> <code>/pay</code> <code>/withdraw</code> <code>/deposit</code> · Shop button
+</td>
+<td width="50%" valign="top">
+<a href="plugins/Casino.cs"><img src=".github/assets/screenshots/Casino.jpg" alt="Casino"></a>
+
+### 🎰 [Casino](plugins/Casino.cs) 🆕
+Slots, a wheel, blackjack and coin flips between players, with the odds on screen. Game money only, or Dollar bills without Economy.<br>
+<code>/casino</code>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/Cases.cs"><img src=".github/assets/screenshots/Cases.jpg" alt="Cases"></a>
+
+### 🎁 [Cases](plugins/Cases.cs) 🆕
+Open cases and see the exact odds of everything inside. One is free every 12 hours, the others cost game money or items.<br>
+<code>/case</code> <code>/case give</code>
+</td>
+<td valign="top">
+<a href="plugins/Quests.cs"><img src=".github/assets/screenshots/Quests.jpg" alt="Quests"></a>
+
+### 📜 [Quests](plugins/Quests.cs) 🆕
+Hunts, resource orders and crates to finish for items and money. A daily reward grows over 7 days in a row.<br>
+<code>/quests</code> <code>/quests daily</code>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/Levels.cs"><img src=".github/assets/screenshots/Levels.jpg" alt="Levels"></a>
+
+### 📈 [Levels](plugins/Levels.cs) 🆕
+Gather, hunt and fight to level up. Spend your points on seven skills, from Lumberjack to Scavenger.<br>
+<code>/skills</code>
+</td>
+<td valign="top">
+<a href="plugins/Bounty.cs"><img src=".github/assets/screenshots/Bounty.jpg" alt="Bounty"></a>
+
+### 💰 [Bounty](plugins/Bounty.cs) 🆕
+Put a price on a player's head, in money or in items, under your name or anonymously. Whoever kills them collects it, and you get it back if nobody does.<br>
+<code>/bounty</code> <code>/bounty new</code> <code>/bounty &lt;player&gt;</code>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/ChatGames.cs"><img src=".github/assets/screenshots/ChatGames.jpg" alt="ChatGames"></a>
+
+### 🎲 [ChatGames](plugins/ChatGames.cs) 🆕
+A quick question in the chat every 15 minutes. The first right answer wins money or an item.<br>
+<code>/game</code>
+</td>
+<td valign="top">
+<a href="plugins/Kits.cs"><img src=".github/assets/screenshots/Kits.jpg" alt="Kits"></a>
+
+### 🎒 [Kits](plugins/Kits.cs)
+Starter, VIP and admin kits, each with its own cooldown, permission and price. Admins make new ones in game, from what
+they carry.<br>
+<code>/kit</code> <code>/kit new</code> · button, key 4
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/Recycler.cs"><img src=".github/assets/screenshots/Recycler.jpg" alt="Recycler"></a>
+
+### ♻️ [Recycler](plugins/Recycler.cs) 🆕
+A machine that takes your items apart and gives back half of what they cost to craft. Admins place it, players press E.<br>
+<code>/recycle</code> <code>/recycler add</code> <code>/recycler remove</code>
+</td>
+<td valign="top">
+<a href="plugins/Outpost.cs"><img src=".github/assets/screenshots/Outpost.jpg" alt="Outpost"></a>
+
+### 🏕️ [Outpost](plugins/Outpost.cs)
+A barter counter: a trader in a pilot's suit swaps resources for ammo and medicine, two soldiers guard him and a lantern
+lights it at night. Shows human NPCs (a soldier and a pilot), the use action of an NPC and a lit prop from the s&box cloud.<br>
+<code>/outpost set</code> <code>/outpost remove</code> (admins) · E on the trader
+</td>
+</tr>
+</table>
+
+### ⚔️ PvP and raids
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="plugins/KillFeed.cs"><img src=".github/assets/screenshots/KillFeed.jpg" alt="KillFeed"></a>
+
+### 🎯 [KillFeed](plugins/KillFeed.cs) 🆕
+Every PvP kill on screen, with the weapon, the distance and the headshots. First blood, kill streaks, revenge and a top of the longest shots.<br>
+<code>/killfeed</code> <code>/killfeed on|off|sound</code>
+</td>
+<td width="50%" valign="top">
+<a href="plugins/Karma.cs"><img src=".github/assets/screenshots/Karma.jpg" alt="Karma"></a>
+
+### ⚖️ [Karma](plugins/Karma.cs) 🆕
+Hunt bandits to become a hero, or kill unarmed players and end up a Warlord. Your rank shows before your name in the chat.<br>
+<code>/karma</code> <code>/karma heroes</code> <code>/karma bandits</code>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/RaidBlock.cs"><img src=".github/assets/screenshots/RaidBlock.jpg" alt="RaidBlock"></a>
+
+### 🚨 [RaidBlock](plugins/RaidBlock.cs) 🆕
+Nobody teleports, shops or takes a kit near a raid for 5 minutes, and the owner gets an alert. Optional raid hours and raids per day.<br>
+<code>/raid</code>
+</td>
+<td valign="top">
+<a href="plugins/WipeBlock.cs"><img src=".github/assets/screenshots/WipeBlock.jpg" alt="WipeBlock"></a>
+
+### 🔒 [WipeBlock](plugins/WipeBlock.cs) 🆕
+The MP5, M4, grenades and C4 unlock hours after the wipe, with a countdown for each. The list is yours.<br>
+<code>/wipeblock</code>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/SafeZones.cs"><img src=".github/assets/screenshots/SafeZones.jpg" alt="SafeZones"></a>
+
+### 🕊️ [SafeZones](plugins/SafeZones.cs) 🆕
+Places where nobody fights, builds or meets animals. Whoever attacks a player is hostile for a minute and safe nowhere.<br>
+<code>/safezone</code> <code>/safezone add 30 Market</code>
+</td>
+<td valign="top">
+
+</td>
+</tr>
+</table>
+
+### 🏠 Bases and community
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="plugins/Clans.cs"><img src=".github/assets/screenshots/Clans.jpg" alt="Clans"></a>
+
+### 🛡️ [Clans](plugins/Clans.cs) 🆕
+Create a clan with its own tag and color, shared doors and no friendly fire. Invite players, name officers, choose allies.<br>
+<code>/clan</code> <code>/c</code>
+</td>
+<td width="50%" valign="top">
+<a href="plugins/Home.cs"><img src=".github/assets/screenshots/Home.jpg" alt="Home"></a>
+
+### 🏠 [Home](plugins/Home.cs)
+A VIP perk: save up to 3 homes, go back to one after 10 seconds standing still, once every 15 minutes.<br>
 <code>/sethome</code> <code>/home</code>
 </td>
+</tr>
+<tr>
 <td valign="top">
-<a href="Airdrop.cs"><img src=".github/assets/screenshots/Airdrop.jpg" alt="Airdrop"></a>
+<a href="plugins/Backpack.cs"><img src=".github/assets/screenshots/Backpack.jpg" alt="Backpack"></a>
 
-### 📦 [Airdrop](Airdrop.cs)
-Where the supply drops land: distance and map square in chat, a marker on screen and on the map, the nearest one on the
-HUD. Each player picks what they see.<br>
-<code>/airdrop</code> <code>/airdrop settings</code>
+### 🎒 [Backpack](plugins/Backpack.cs) 🆕
+12 more slots for everyone, 24 or 36 with a permission. It falls with your bag when you die.<br>
+<code>/backpack</code>
+</td>
+<td valign="top">
+<a href="plugins/AutoDoors.cs"><img src=".github/assets/screenshots/AutoDoors.jpg" alt="AutoDoors"></a>
+
+### 🚪 [AutoDoors](plugins/AutoDoors.cs) 🆕
+Your doors close by themselves behind you. Each player sets their own delay.<br>
+<code>/autodoor</code>
 </td>
 </tr>
 <tr>
 <td valign="top">
-<a href="Legendary.cs"><img src=".github/assets/screenshots/Legendary.jpg" alt="Legendary"></a>
+<a href="plugins/BaseLights.cs"><img src=".github/assets/screenshots/BaseLights.jpg" alt="BaseLights"></a>
 
-### ✨ [Legendary](Legendary.cs)
-Custom items with their own colors: a Golden M4 (+25 % damage, gold in hand), a Hunter's Bow, a Survivor's Medkit, a
-Golden Vest and Binoculars. They survive a plugin removal.<br>
-<code>/legendary</code> (admins)
+### 💡 [BaseLights](plugins/BaseLights.cs) 🆕
+Colored lights on the walls and objects of your base. Pick the color, the reach, and only at night if you like.<br>
+<code>/light</code>
 </td>
 <td valign="top">
-<a href="AlphaWolf.cs"><img src=".github/assets/screenshots/AlphaWolf.jpg" alt="AlphaWolf"></a>
+<a href="plugins/Teleporter.cs"><img src=".github/assets/screenshots/Teleporter.jpg" alt="Teleporter"></a>
 
-### 🐺 [AlphaWolf](AlphaWolf.cs)
-A custom mob: every 20 minutes a big dark wolf with 500 health appears, and everyone is told the map square.<br>
-<code>/alpha</code> <code>/alpha clear</code> (admins)
-</td>
-</tr>
-<tr>
-<td valign="top">
-<a href="Presents.cs"><img src=".github/assets/screenshots/Presents.jpg" alt="Presents"></a>
-
-### 🎁 [Presents](Presents.cs)
-Christmas presents scattered on the island: walk onto one to open it. Model and sound come from the s&box cloud.<br>
-<code>/presents spawn</code> <code>/presents clear</code> (admins)
-</td>
-<td valign="top">
-<a href="ServerInfo.cs"><img src=".github/assets/screenshots/ServerInfo.jpg" alt="ServerInfo"></a>
-
-### 📋 [ServerInfo](ServerInfo.cs)
-Your welcome window: your logo as a banner, your rules, buttons to the other plugins. New players see it once.<br>
-<code>/info</code> · Info button
-</td>
-</tr>
-<tr>
-<td valign="top">
-<a href="Give.cs"><img src=".github/assets/screenshots/Give.jpg" alt="Give"></a>
-
-### 🧰 [Give](Give.cs)
-An item menu: categories, search, one click for a full stack. Admins only by default, open it to all on a creative
-server.<br>
-<code>/give</code> <code>/give Wood 500</code> · key 2
-</td>
-<td valign="top">
-<a href="Creative.cs"><img src=".github/assets/screenshots/Creative.jpg" alt="Creative"></a>
-
-### 🕊️ [Creative](Creative.cs)
-Everyone can fly, and stays in the air after a respawn. Can be kept to admins.<br>
-<code>/fly</code> · Fly button, key 1
-</td>
-</tr>
-<tr>
-<td valign="top">
-<a href="Groups.cs"><img src=".github/assets/screenshots/Groups.jpg" alt="Groups"></a>
-
-### 👥 [Groups](Groups.cs)
-Manage groups and permissions in game: a menu with every player online under each group, one click to move them.<br>
-<code>/group</code> <code>/group grant vip kits.vip</code> (admins)
-</td>
-<td valign="top">
-<a href="ReservedSlots.cs"><img src=".github/assets/screenshots/ReservedSlots.jpg" alt="ReservedSlots"></a>
-
-### 🎟️ [ReservedSlots](ReservedSlots.cs)
-The last slots of the server are kept for VIPs and admins: everyone else is refused with a message when only those are
-left.<br>
-<code>reservedslots.use</code> permission
-</td>
-</tr>
-<tr>
-<td valign="top">
-<a href="NoMobs.cs"><img src=".github/assets/screenshots/NoMobs.jpg" alt="NoMobs"></a>
-
-### 🚫 [NoMobs](NoMobs.cs)
-No zombies and no mutants, and optionally no wildlife or only some species. Remove the file and they come back.<br>
-<code>/mobs</code> <code>/mobs zombie off</code> (admins)
-</td>
-<td valign="top">
-<a href="Chat.cs"><img src=".github/assets/screenshots/Chat.jpg" alt="Chat"></a>
-
-### 💬 [Chat](Chat.cs)
-Tags before the names of admins and VIPs, a word filter and a mute, after Legacy's *EasyChat* and *BlockedSystem*.<br>
-<code>/mute</code> <code>/unmute</code> (admins)
-</td>
-</tr>
-<tr>
-<td valign="top">
-<a href="Remover.cs"><img src=".github/assets/screenshots/Remover.jpg" alt="Remover"></a>
-
-### 🪚 [Remover](Remover.cs)
-Take down a piece of your building or an object you placed and get it back, after Legacy's *RemoverTool*. Not while
-your base is being raided.<br>
-<code>/remove</code> · button, key 3 · <code>/owner</code> (admins)
-</td>
-<td valign="top">
-<a href="Teleporter.cs"><img src=".github/assets/screenshots/Teleporter.jpg" alt="Teleporter"></a>
-
-### 🌀 [Teleporter](Teleporter.cs)
+### 🌀 [Teleporter](plugins/Teleporter.cs)
 A new object: place two Teleport Pads, use one to reach the other. Shows how a plugin makes its own object, with a
 model from the s&box cloud.<br>
 <code>/teleporter</code> (admins give the pads)
@@ -177,69 +307,210 @@ model from the s&box cloud.<br>
 </tr>
 <tr>
 <td valign="top">
-<a href="Rally.cs"><img src=".github/assets/screenshots/Rally.jpg" alt="Rally"></a>
+<a href="plugins/Remover.cs"><img src=".github/assets/screenshots/Remover.jpg" alt="Remover"></a>
 
-### 🏎️ [Rally](Rally.cs)
+### 🪚 [Remover](plugins/Remover.cs)
+Take down a piece of your building or an object you placed and get it back, after Legacy's *RemoverTool*. Not while
+your base is being raided.<br>
+<code>/remove</code> · button, key 3 · <code>/owner</code> (admins)
+</td>
+<td valign="top">
+<a href="plugins/Votes.cs"><img src=".github/assets/screenshots/Votes.jpg" alt="Votes"></a>
+
+### 🗳️ [Votes](plugins/Votes.cs) 🆕
+Vote to skip the night, stop the rain or kick a player, with live counts on screen. Admins ask their own questions.<br>
+<code>/vote</code>
+</td>
+</tr>
+</table>
+
+### 🌍 World, events and items
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="plugins/Airdrop.cs"><img src=".github/assets/screenshots/Airdrop.jpg" alt="Airdrop"></a>
+
+### 📦 [Airdrop](plugins/Airdrop.cs)
+Where the supply drops land: distance and map square in chat, a marker on screen and on the map, the nearest one on the
+HUD. Each player picks what they see.<br>
+<code>/airdrop</code> <code>/airdrop settings</code>
+</td>
+<td width="50%" valign="top">
+<a href="plugins/Meteor.cs"><img src=".github/assets/screenshots/Meteor.jpg" alt="Meteor"></a>
+
+### ☄️ [Meteor](plugins/Meteor.cs) 🆕
+Every hour or so a meteor crosses the sky on fire and breaks up. Stay clear of the impact, then mine it and its pieces for sulfur, metal ore and low quality metal before the others.<br>
+<code>/meteor</code>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/AlphaWolf.cs"><img src=".github/assets/screenshots/AlphaWolf.jpg" alt="AlphaWolf"></a>
+
+### 🐺 [AlphaWolf](plugins/AlphaWolf.cs)
+A custom mob: every 20 minutes a big dark wolf with 500 health appears, and everyone is told the map square. One death
+out of four calls a supply drop.<br>
+<code>/alpha</code> <code>/alpha clear</code> (admins)
+</td>
+<td valign="top">
+<a href="plugins/Presents.cs"><img src=".github/assets/screenshots/Presents.jpg" alt="Presents"></a>
+
+### 🎁 [Presents](plugins/Presents.cs)
+Christmas presents scattered on the island: walk onto one to open it. Model and sound come from the s&box cloud.<br>
+<code>/presents spawn</code> <code>/presents clear</code> (admins)
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/Survival.cs"><img src=".github/assets/screenshots/Survival.jpg" alt="Survival"></a>
+
+### 🥶 [Survival](plugins/Survival.cs)
+A harder island: the cold hurts at night, hunger comes faster, gathering gives half, and you wake up with half your
+health. Every hour alive is a level that adds 10 to your maximum health, up to 200. A Rad Tonic to craft, guns in crates
+that turn into it, a pistol that costs twice its metal.<br>
+<code>/level</code>
+</td>
+<td valign="top">
+<a href="plugins/Legendary.cs"><img src=".github/assets/screenshots/Legendary.jpg" alt="Legendary"></a>
+
+### ✨ [Legendary](plugins/Legendary.cs)
+Custom items with their own colors: a Golden M4 (+25 % damage, gold in hand), a Hunter's Bow, a Survivor's Medkit, a
+Golden Vest, Binoculars and a Molten Pick Axe that smelts what it mines.<br>
+<code>/legendary</code> (admins)
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/AK47.cs"><img src=".github/assets/screenshots/AK47.jpg" alt="AK47"></a>
+
+### 🔫 [AK47](plugins/AK47.cs)
+Rust's AK-47 with its own model, animations and sounds from the s&box cloud: harder hits and kick than the M4, crafted
+like it. The same plugin is also a Workshop addon, Rust AK-47 for Legacy.<br>
+<code>/ak47</code> (admins)
+</td>
+<td valign="top">
+<a href="plugins/Rally.cs"><img src=".github/assets/screenshots/Rally.jpg" alt="Rally"></a>
+
+### 🏎️ [Rally](plugins/Rally.cs)
 A custom car: an orange Catamount with a stronger engine. The cars stay in the world and the save, even if the plugin
 is removed.<br>
 <code>/rally</code> (admins)
 </td>
+</tr>
+<tr>
 <td valign="top">
-<a href="ClearSky.cs"><img src=".github/assets/screenshots/ClearSky.jpg" alt="ClearSky"></a>
+<a href="plugins/NoMobs.cs"><img src=".github/assets/screenshots/NoMobs.jpg" alt="NoMobs"></a>
 
-### ☀️ [ClearSky](ClearSky.cs)
+### 🚫 [NoMobs](plugins/NoMobs.cs)
+No zombies and no mutants, and optionally no wildlife or only some species. Remove the file and they come back.<br>
+<code>/mobs</code> <code>/mobs zombie off</code> (admins)
+</td>
+<td valign="top">
+<a href="plugins/ClearSky.cs"><img src=".github/assets/screenshots/ClearSky.jpg" alt="ClearSky"></a>
+
+### ☀️ [ClearSky](plugins/ClearSky.cs)
 No rain and no storm: a clear sky all the time, for an arena or a build server. Remove the file and the showers come
 back.
 </td>
 </tr>
 <tr>
 <td valign="top">
-<a href="Economy.cs"><img src=".github/assets/screenshots/Economy.jpg" alt="Economy"></a>
+<a href="plugins/NoGrass.cs"><img src=".github/assets/screenshots/NoGrass.jpg" alt="NoGrass"></a>
 
-### 💰 [Economy](Economy.cs)
-Money earned by playing, gathering and kills, a shop in tiles, selling back, payments between players and the richest
-list. Its windows show everything a plugin menu can do: tabs, tiles, prices, a text field.<br>
-<code>/eco</code> <code>/shop</code> <code>/sell</code> <code>/pay</code> · Shop button
-</td>
-<td valign="top">
-<a href="Survival.cs"><img src=".github/assets/screenshots/Survival.jpg" alt="Survival"></a>
-
-### 🥶 [Survival](Survival.cs)
-A harder island: the cold hurts at night, hunger comes faster, gathering gives half, and you wake up with half your
-health. Every hour alive is a level that adds 10 to your maximum health, up to 200. A Rad Tonic to craft, guns in crates
-that turn into it, a pistol that costs twice its metal.<br>
-<code>/level</code>
-</td>
-</tr>
-<tr>
-<td valign="top">
-<a href="Outpost.cs"><img src=".github/assets/screenshots/Outpost.jpg" alt="Outpost"></a>
-
-### 🏕️ [Outpost](Outpost.cs)
-A barter counter: a trader in a pilot's suit swaps resources for ammo and medicine, two soldiers guard him and a lantern
-lights it at night. Shows human NPCs (a soldier and a pilot), the use action of an NPC and a lit prop from the s&box cloud.<br>
-<code>/outpost set</code> <code>/outpost remove</code> (admins) · E on the trader
+### 🌱 [NoGrass](plugins/NoGrass.cs) 🆕
+No grass for anyone while it runs: nobody hides in it, nobody gains by turning it off.
 </td>
 <td valign="top">
 
-### ✍️ Your plugin here
-Wrote a plugin? Open a pull request or share it on [Discord](https://discord.gg/4ASt3cURrD).
-The [guide](GUIDE.md#4-write-a-plugin) shows everything a plugin can do.
-</td>
-</tr>
-<tr>
-<td valign="top">
-<a href="AK47.cs"><img src=".github/assets/screenshots/AK47.jpg" alt="AK47"></a>
-
-### 🔫 [AK47](AK47.cs)
-Rust's AK-47 with its own model, animations and sounds from the s&box cloud: harder hits and kick than the M4, crafted
-like it. The same plugin is also a Workshop addon, Rust AK-47 for Legacy.<br>
-<code>/ak47</code> (admins)
-</td>
-<td valign="top">
 </td>
 </tr>
 </table>
+
+### 🛠️ Running the server
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="plugins/ServerInfo.cs"><img src=".github/assets/screenshots/ServerInfo.jpg" alt="ServerInfo"></a>
+
+### 📋 [ServerInfo](plugins/ServerInfo.cs)
+Your welcome window: your logo as a banner, your rules, buttons to the other plugins. New players see it once.<br>
+<code>/info</code> · Info button
+</td>
+<td width="50%" valign="top">
+<a href="plugins/Groups.cs"><img src=".github/assets/screenshots/Groups.jpg" alt="Groups"></a>
+
+### 👥 [Groups](plugins/Groups.cs)
+Manage groups and permissions in game: a menu with every player online under each group, one click to move them.<br>
+<code>/group</code> <code>/group grant vip kits.vip</code> (admins)
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/Chat.cs"><img src=".github/assets/screenshots/Chat.jpg" alt="Chat"></a>
+
+### 💬 [Chat](plugins/Chat.cs)
+Tags before the names of admins and VIPs, a word filter and a mute, after Legacy's *EasyChat* and *BlockedSystem*.<br>
+<code>/mute</code> <code>/unmute</code> (admins)
+</td>
+<td valign="top">
+<a href="plugins/Jail.cs"><img src=".github/assets/screenshots/Jail.jpg" alt="Jail"></a>
+
+### ⛓️ [Jail](plugins/Jail.cs) 🆕
+Send a player to jail for some minutes, with a reason; they keep their things and go back where they were.<br>
+<code>/jail here</code> <code>/jail</code> (admins)
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/Give.cs"><img src=".github/assets/screenshots/Give.jpg" alt="Give"></a>
+
+### 🧰 [Give](plugins/Give.cs)
+An item menu: categories, search, one click for a full stack. Admins only by default, open it to all on a creative
+server.<br>
+<code>/give</code> <code>/give Wood 500</code> · key 2
+</td>
+<td valign="top">
+<a href="plugins/Creative.cs"><img src=".github/assets/screenshots/Creative.jpg" alt="Creative"></a>
+
+### 🕊️ [Creative](plugins/Creative.cs)
+Everyone can fly, and stays in the air after a respawn. Can be kept to admins.<br>
+<code>/fly</code> · Fly button, key 1
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/ReservedSlots.cs"><img src=".github/assets/screenshots/ReservedSlots.jpg" alt="ReservedSlots"></a>
+
+### 🎟️ [ReservedSlots](plugins/ReservedSlots.cs)
+The last slots of the server are kept for VIPs and admins: everyone else is refused with a message when only those are
+left.<br>
+<code>reservedslots.use</code> permission
+</td>
+<td valign="top">
+<a href="plugins/WipeTimer.cs"><img src=".github/assets/screenshots/WipeTimer.jpg" alt="WipeTimer"></a>
+
+### ⏳ [WipeTimer](plugins/WipeTimer.cs) 🆕
+A countdown to the next wipe under the compass on the last day, and warnings up to the last minute.<br>
+<code>/wipe</code>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/Stations.cs"><img src=".github/assets/screenshots/Stations.jpg" alt="Stations"></a>
+
+### 📍 [Stations](plugins/Stations.cs) 🆕
+A merchant who opens the shop, a crate for the cases, a guard at the arena: admins place them, players press E.<br>
+<code>/station</code>
+</td>
+</tr>
+</table>
+
+### ✍️ Your plugin here
+
+Wrote a plugin? Open a pull request or share it on [Discord](https://discord.gg/4ASt3cURrD).
+The [guide](GUIDE.md#4-write-a-plugin) shows everything a plugin can do.
 
 Kits, ReservedSlots and Home give their permission to the `vip` group the first time they run. After that, the server
 owner decides: `rl_perm add <player> vip`, `rl_perm revoke vip home.use`... (see
@@ -286,9 +557,9 @@ on your own computer. The [📖 plugin guide](GUIDE.md) covers it all:
 - 📦 [Models from installed games](GUIDE.md#models-from-installed-games-mount) (`mount://`): Counter-Strike: Source, Half-Life 2, Garry's Mod...
 - ⚠️ [Script engine rules](GUIDE.md#script-engine-rules): what the sandbox allows
 
-[Arena.cs](Arena.cs) is the complete example (commands, menu, button, config, saved data, inventories, damage rules,
-respawns); [Creative.cs](Creative.cs) and [Give.cs](Give.cs) are short ones. [MountCamp](examples/MountCamp.cs) shows
-models of another installed game; the files of [examples](examples) do not come with the game.
+[Arena.cs](plugins/Arena.cs) is the complete example (commands, menu, button, config, saved data, inventories, damage rules,
+respawns); [Creative.cs](plugins/Creative.cs) and [Give.cs](plugins/Give.cs) are short ones. [MountCamp](examples/MountCamp.cs) shows
+models of another installed game, [SecondIsland](examples/SecondIsland.cs) a second island with another life for each player; the files of [examples](examples) do not come with the game.
 
 > [!NOTE]
 > Plugins run on the server only, inside s&box's script sandbox: they cannot read files outside the game's data folder,
