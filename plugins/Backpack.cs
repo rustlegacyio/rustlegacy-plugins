@@ -133,6 +133,7 @@ public class Backpack : RustPlugin
 		if ( kept.Count > 0 ) _data.Packs[owner] = kept;
 		else _data.Packs.Remove( owner );
 		SaveData( _data );
+		SaveWorldSoon();   // the inventory too, or a crash within the minute keeps the item on both sides
 		if ( !player.IsValid() ) return;
 		if ( refused.Count > 0 )
 		{

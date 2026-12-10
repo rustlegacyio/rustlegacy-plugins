@@ -1181,9 +1181,10 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `CreateGroup( "vip", parent )`, `AddToGroup( steamId, "vip" )`, `RemoveFromGroup( ... )` | Manage groups (saved at once) |
 | `GrantPermission( groupOrSteamId, perm )`, `RevokePermission( ... )` | Manage permissions |
 | `PlayerCount`, `MaxPlayers` | Players connected and slots of the server |
-| `LoadConfig<T>()` | Settings from `plugins/config/<Name>.json`, written with `T`'s defaults the first time |
+| `LoadConfig<T>()` | Settings from `plugins/config/<Name>.json`, written with `T`'s defaults the first time; a file that does not read (a typo) is left as it is and the defaults are used until it is fixed |
 | `SaveConfig( config )` | Write the settings back (an admin changed them in game) |
 | `LoadData<T>()`, `SaveData( data )` | Your data in `plugins/data/<Name>.json`, kept across restarts: scores, positions, each player's settings (Airdrop keeps what every player chose to see). `T` is a class of your file with properties `{ get; set; }`; lists and dictionaries work |
+| `SaveWorldSoon()` | Write the world save in 2 s instead of at the next autosave (up to 60 s; at most one such save every 10 s): call it after moving items between a player's inventory and your data file (a deposit, a backpack), or a crash in between would copy or lose them |
 | `Scene`, `Name` | The server's scene, and the plugin's name |
 
 Building pieces and placed objects (boxes, doors, fires, beds, custom objects) are `GameObject`s; these helpers read and

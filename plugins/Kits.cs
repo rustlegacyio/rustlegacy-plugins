@@ -128,7 +128,12 @@ public class Kits : RustPlugin
 		if ( Playing( p ) != "" ) { Notify( p, "Not during a game" ); return; }
 		var wait = Wait( p, kit );
 		if ( wait > 0 ) { Reply( p, $"<b>{kit.Name}</b> again in {Time( wait )}." ); return; }
-		if ( kit.Price > 0 && CallPlugin( "Economy", "take", p.SteamId, kit.Price.ToString() ) == "poor" ) { Notify( p, $"You need {Price( kit )}" ); return; }
+		if ( kit.Price > 0 )
+		{
+			// null when Economy is not running: never a free paid kit
+			var paid = CallPlugin( "Economy", "take", p.SteamId, kit.Price.ToString() );
+			if ( paid != "ok" ) { Notify( p, paid == null ? "Economy is not running: paid kits are closed" : $"You need {Price( kit )}" ); return; }
+		}
 		_data.LastClaim[$"{p.SteamId} {kit.Name}"] = Now();
 		SaveData( _data );
 		ItemContainer bag = null;

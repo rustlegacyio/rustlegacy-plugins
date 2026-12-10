@@ -489,6 +489,7 @@ public class Economy : RustPlugin
 	{
 		_dirty = false;
 		SaveData( _data );
+		SaveWorldSoon();   // the inventory too, or a crash within the minute keeps the cash on both sides
 		Notify( p, new PluginNotice { Title = title, Text = text, Icon = _config.CashItem, Color = "#ccff00", Sound = "plugin_cash", Seconds = 3f, Id = "shop" } );
 		Cash( p );
 	}
