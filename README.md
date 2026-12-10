@@ -58,7 +58,7 @@ inventory back when you leave.<br>
 <td width="50%" valign="top">
 <a href="plugins/Duel.cs"><img src=".github/assets/screenshots/Duel.jpg" alt="Duel"></a>
 
-### ⚔️ [Duel](plugins/Duel.cs) 🆕
+### ⚔️ [Duel](plugins/Duel.cs)
 Challenge a player one against one, with the same kit and a stake if you want. You lose nothing else: your inventory and your place come back after the fight.<br>
 <code>/duel</code> <code>/duel &lt;player&gt;</code> <code>/duel top</code>
 </td>
@@ -67,14 +67,14 @@ Challenge a player one against one, with the same kit and a stake if you want. Y
 <td valign="top">
 <a href="plugins/CaptureTheFlag.cs"><img src=".github/assets/screenshots/CaptureTheFlag.jpg" alt="CaptureTheFlag"></a>
 
-### 🚩 [CaptureTheFlag](plugins/CaptureTheFlag.cs) 🆕
+### 🚩 [CaptureTheFlag](plugins/CaptureTheFlag.cs)
 Red against Blue over a hill, a valley, boulders or an open field, first to 3 flags. Your own things are put aside and given back.<br>
 <code>/ctf</code> <code>/ctf join</code> <code>/ctf leave</code> <code>/ctf top</code>
 </td>
 <td valign="top">
 <a href="plugins/LastStanding.cs"><img src=".github/assets/screenshots/LastStanding.jpg" alt="LastStanding"></a>
 
-### 🔥 [LastStanding](plugins/LastStanding.cs) 🆕
+### 🔥 [LastStanding](plugins/LastStanding.cs)
 A small battle royale: jump from the plane, find crates, get out of the green gas that closes in. One life, one winner.<br>
 <code>/br</code> <code>/br join</code> <code>/br leave</code> <code>/br top</code>
 </td>
@@ -83,14 +83,14 @@ A small battle royale: jump from the plane, find crates, get out of the green ga
 <td valign="top">
 <a href="plugins/Horde.cs"><img src=".github/assets/screenshots/Horde.jpg" alt="Horde"></a>
 
-### 🧟 [Horde](plugins/Horde.cs) 🆕
+### 🧟 [Horde](plugins/Horde.cs)
 Waves of zombies, a shop between them and a giant bear every five. Rewards by waves cleared.<br>
 <code>/horde</code> <code>/horde join</code> <code>/horde shop</code> <code>/horde top</code>
 </td>
 <td valign="top">
 <a href="plugins/PropHunt.cs"><img src=".github/assets/screenshots/PropHunt.jpg" alt="PropHunt"></a>
 
-### 🛢️ [PropHunt](plugins/PropHunt.cs) 🆕
+### 🛢️ [PropHunt](plugins/PropHunt.cs)
 Hide as a barrel or a crate in a rad town full of them while the hunters search, then swap roles. Every missed shot hurts the hunter.<br>
 <code>/prophunt</code> <code>/prophunt join</code> <code>/prophunt change</code>
 </td>
@@ -99,14 +99,14 @@ Hide as a barrel or a crate in a rad town full of them while the hunters search,
 <td valign="top">
 <a href="plugins/Race.cs"><img src=".github/assets/screenshots/Race.jpg" alt="Race"></a>
 
-### 🏁 [Race](plugins/Race.cs) 🆕
+### 🏁 [Race](plugins/Race.cs)
 Car races on circuits made by the admins, with laps, gaps and records. Works alone against the clock.<br>
 <code>/race</code> <code>/race join</code> <code>/race reset</code> <code>/race leave</code>
 </td>
 <td valign="top">
 <a href="plugins/KingOfTheHill.cs"><img src=".github/assets/screenshots/KingOfTheHill.jpg" alt="KingOfTheHill"></a>
 
-### 👑 [KingOfTheHill](plugins/KingOfTheHill.cs) 🆕
+### 👑 [KingOfTheHill](plugins/KingOfTheHill.cs)
 A hill to hold, alone or with your team, behind a red wall you see up close. The first to 60 seconds wins the prize; with an
 enemy on the hill, nobody scores.<br>
 <code>/koth</code> · <code>/koth here</code> <code>/koth start</code> <code>/koth stop</code> (admins)
@@ -131,7 +131,7 @@ richest list. Take it out as Dollar bills to trade, stash or steal. The other pl
 <td width="50%" valign="top">
 <a href="plugins/Casino.cs"><img src=".github/assets/screenshots/Casino.jpg" alt="Casino"></a>
 
-### 🎰 [Casino](plugins/Casino.cs) 🆕
+### 🎰 [Casino](plugins/Casino.cs)
 Slots, a wheel, blackjack and coin flips between players, with the odds on screen. Game money only, or Dollar bills without Economy.<br>
 <code>/casino</code>
 </td>
@@ -140,14 +140,14 @@ Slots, a wheel, blackjack and coin flips between players, with the odds on scree
 <td valign="top">
 <a href="plugins/Cases.cs"><img src=".github/assets/screenshots/Cases.jpg" alt="Cases"></a>
 
-### 🎁 [Cases](plugins/Cases.cs) 🆕
+### 🎁 [Cases](plugins/Cases.cs)
 Open cases and see the exact odds of everything inside. One is free every 12 hours, the others cost game money or items.<br>
 <code>/case</code> <code>/case give</code>
 </td>
 <td valign="top">
 <a href="plugins/Quests.cs"><img src=".github/assets/screenshots/Quests.jpg" alt="Quests"></a>
 
-### 📜 [Quests](plugins/Quests.cs) 🆕
+### 📜 [Quests](plugins/Quests.cs)
 Hunts, resource orders and crates to finish for items and money. A daily reward grows over 7 days in a row.<br>
 <code>/quests</code> <code>/quests daily</code>
 </td>
@@ -156,14 +156,14 @@ Hunts, resource orders and crates to finish for items and money. A daily reward 
 <td valign="top">
 <a href="plugins/Levels.cs"><img src=".github/assets/screenshots/Levels.jpg" alt="Levels"></a>
 
-### 📈 [Levels](plugins/Levels.cs) 🆕
+### 📈 [Levels](plugins/Levels.cs)
 Gather, hunt and fight to level up. Spend your points on seven skills, from Lumberjack to Scavenger.<br>
 <code>/skills</code>
 </td>
 <td valign="top">
 <a href="plugins/Bounty.cs"><img src=".github/assets/screenshots/Bounty.jpg" alt="Bounty"></a>
 
-### 💰 [Bounty](plugins/Bounty.cs) 🆕
+### 💰 [Bounty](plugins/Bounty.cs)
 Put a price on a player's head, in money or in items, under your name or anonymously. Whoever kills them collects it, and you get it back if nobody does.<br>
 <code>/bounty</code> <code>/bounty new</code> <code>/bounty &lt;player&gt;</code>
 </td>
@@ -172,7 +172,7 @@ Put a price on a player's head, in money or in items, under your name or anonymo
 <td valign="top">
 <a href="plugins/ChatGames.cs"><img src=".github/assets/screenshots/ChatGames.jpg" alt="ChatGames"></a>
 
-### 🎲 [ChatGames](plugins/ChatGames.cs) 🆕
+### 🎲 [ChatGames](plugins/ChatGames.cs)
 A quick question in the chat every 15 minutes. The first right answer wins money or an item.<br>
 <code>/game</code>
 </td>
@@ -189,7 +189,7 @@ they carry.<br>
 <td valign="top">
 <a href="plugins/Recycler.cs"><img src=".github/assets/screenshots/Recycler.jpg" alt="Recycler"></a>
 
-### ♻️ [Recycler](plugins/Recycler.cs) 🆕
+### ♻️ [Recycler](plugins/Recycler.cs)
 A machine that takes your items apart and gives back half of what they cost to craft. Admins place it, players press E.<br>
 <code>/recycle</code> <code>/recycler add</code> <code>/recycler remove</code>
 </td>
@@ -211,14 +211,14 @@ lights it at night. Shows human NPCs (a soldier and a pilot), the use action of 
 <td width="50%" valign="top">
 <a href="plugins/KillFeed.cs"><img src=".github/assets/screenshots/KillFeed.jpg" alt="KillFeed"></a>
 
-### 🎯 [KillFeed](plugins/KillFeed.cs) 🆕
+### 🎯 [KillFeed](plugins/KillFeed.cs)
 Every PvP kill on screen, with the weapon, the distance and the headshots. First blood, kill streaks, revenge and a top of the longest shots.<br>
 <code>/killfeed</code> <code>/killfeed on|off|sound</code>
 </td>
 <td width="50%" valign="top">
 <a href="plugins/Karma.cs"><img src=".github/assets/screenshots/Karma.jpg" alt="Karma"></a>
 
-### ⚖️ [Karma](plugins/Karma.cs) 🆕
+### ⚖️ [Karma](plugins/Karma.cs)
 Hunt bandits to become a hero, or kill unarmed players and end up a Warlord. Your rank shows before your name in the chat.<br>
 <code>/karma</code> <code>/karma heroes</code> <code>/karma bandits</code>
 </td>
@@ -227,14 +227,14 @@ Hunt bandits to become a hero, or kill unarmed players and end up a Warlord. You
 <td valign="top">
 <a href="plugins/RaidBlock.cs"><img src=".github/assets/screenshots/RaidBlock.jpg" alt="RaidBlock"></a>
 
-### 🚨 [RaidBlock](plugins/RaidBlock.cs) 🆕
+### 🚨 [RaidBlock](plugins/RaidBlock.cs)
 Nobody teleports, shops or takes a kit near a raid for 5 minutes, and the owner gets an alert. Optional raid hours and raids per day.<br>
 <code>/raid</code>
 </td>
 <td valign="top">
 <a href="plugins/WipeBlock.cs"><img src=".github/assets/screenshots/WipeBlock.jpg" alt="WipeBlock"></a>
 
-### 🔒 [WipeBlock](plugins/WipeBlock.cs) 🆕
+### 🔒 [WipeBlock](plugins/WipeBlock.cs)
 The MP5, M4, grenades and C4 unlock hours after the wipe, with a countdown for each. The list is yours.<br>
 <code>/wipeblock</code>
 </td>
@@ -243,7 +243,7 @@ The MP5, M4, grenades and C4 unlock hours after the wipe, with a countdown for e
 <td valign="top">
 <a href="plugins/SafeZones.cs"><img src=".github/assets/screenshots/SafeZones.jpg" alt="SafeZones"></a>
 
-### 🕊️ [SafeZones](plugins/SafeZones.cs) 🆕
+### 🕊️ [SafeZones](plugins/SafeZones.cs)
 Places where nobody fights, builds or meets animals. Whoever attacks a player is hostile for a minute and safe nowhere.<br>
 <code>/safezone</code> <code>/safezone add 30 Market</code>
 </td>
@@ -260,7 +260,7 @@ Places where nobody fights, builds or meets animals. Whoever attacks a player is
 <td width="50%" valign="top">
 <a href="plugins/Clans.cs"><img src=".github/assets/screenshots/Clans.jpg" alt="Clans"></a>
 
-### 🛡️ [Clans](plugins/Clans.cs) 🆕
+### 🛡️ [Clans](plugins/Clans.cs)
 Create a clan with its own tag and color, shared doors and no friendly fire. Invite players, name officers, choose allies.<br>
 <code>/clan</code> <code>/c</code>
 </td>
@@ -276,14 +276,14 @@ A VIP perk: save up to 3 homes, go back to one after 10 seconds standing still, 
 <td valign="top">
 <a href="plugins/Backpack.cs"><img src=".github/assets/screenshots/Backpack.jpg" alt="Backpack"></a>
 
-### 🎒 [Backpack](plugins/Backpack.cs) 🆕
+### 🎒 [Backpack](plugins/Backpack.cs)
 12 more slots for everyone, 24 or 36 with a permission. It falls with your bag when you die.<br>
 <code>/backpack</code>
 </td>
 <td valign="top">
 <a href="plugins/AutoDoors.cs"><img src=".github/assets/screenshots/AutoDoors.jpg" alt="AutoDoors"></a>
 
-### 🚪 [AutoDoors](plugins/AutoDoors.cs) 🆕
+### 🚪 [AutoDoors](plugins/AutoDoors.cs)
 Your doors close by themselves behind you. Each player sets their own delay.<br>
 <code>/autodoor</code>
 </td>
@@ -292,7 +292,7 @@ Your doors close by themselves behind you. Each player sets their own delay.<br>
 <td valign="top">
 <a href="plugins/BaseLights.cs"><img src=".github/assets/screenshots/BaseLights.jpg" alt="BaseLights"></a>
 
-### 💡 [BaseLights](plugins/BaseLights.cs) 🆕
+### 💡 [BaseLights](plugins/BaseLights.cs)
 Colored lights on the walls and objects of your base. Pick the color, the reach, and only at night if you like.<br>
 <code>/light</code>
 </td>
@@ -317,7 +317,7 @@ your base is being raided.<br>
 <td valign="top">
 <a href="plugins/Votes.cs"><img src=".github/assets/screenshots/Votes.jpg" alt="Votes"></a>
 
-### 🗳️ [Votes](plugins/Votes.cs) 🆕
+### 🗳️ [Votes](plugins/Votes.cs)
 Vote to skip the night, stop the rain or kick a player, with live counts on screen. Admins ask their own questions.<br>
 <code>/vote</code>
 </td>
@@ -339,7 +339,7 @@ HUD. Each player picks what they see.<br>
 <td width="50%" valign="top">
 <a href="plugins/Meteor.cs"><img src=".github/assets/screenshots/Meteor.jpg" alt="Meteor"></a>
 
-### ☄️ [Meteor](plugins/Meteor.cs) 🆕
+### ☄️ [Meteor](plugins/Meteor.cs)
 Every hour or so a meteor crosses the sky on fire and breaks up. Stay clear of the impact, then mine it and its pieces for sulfur, metal ore and low quality metal before the others.<br>
 <code>/meteor</code>
 </td>
@@ -418,7 +418,7 @@ back.
 <td valign="top">
 <a href="plugins/NoGrass.cs"><img src=".github/assets/screenshots/NoGrass.jpg" alt="NoGrass"></a>
 
-### 🌱 [NoGrass](plugins/NoGrass.cs) 🆕
+### 🌱 [NoGrass](plugins/NoGrass.cs)
 No grass for anyone while it runs: nobody hides in it, nobody gains by turning it off.
 </td>
 <td valign="top">
@@ -457,7 +457,7 @@ Tags before the names of admins and VIPs, a word filter and a mute, after Legacy
 <td valign="top">
 <a href="plugins/Jail.cs"><img src=".github/assets/screenshots/Jail.jpg" alt="Jail"></a>
 
-### ⛓️ [Jail](plugins/Jail.cs) 🆕
+### ⛓️ [Jail](plugins/Jail.cs)
 Send a player to jail for some minutes, with a reason; they keep their things and go back where they were.<br>
 <code>/jail here</code> <code>/jail</code> (admins)
 </td>
@@ -491,7 +491,7 @@ left.<br>
 <td valign="top">
 <a href="plugins/WipeTimer.cs"><img src=".github/assets/screenshots/WipeTimer.jpg" alt="WipeTimer"></a>
 
-### ⏳ [WipeTimer](plugins/WipeTimer.cs) 🆕
+### ⏳ [WipeTimer](plugins/WipeTimer.cs)
 A countdown to the next wipe under the compass on the last day, and warnings up to the last minute.<br>
 <code>/wipe</code>
 </td>
@@ -500,7 +500,7 @@ A countdown to the next wipe under the compass on the last day, and warnings up 
 <td valign="top">
 <a href="plugins/Stations.cs"><img src=".github/assets/screenshots/Stations.jpg" alt="Stations"></a>
 
-### 📍 [Stations](plugins/Stations.cs) 🆕
+### 📍 [Stations](plugins/Stations.cs)
 A merchant who opens the shop, a crate for the cases, a guard at the arena: admins place them, players press E.<br>
 <code>/station</code>
 </td>
