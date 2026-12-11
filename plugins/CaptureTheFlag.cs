@@ -178,6 +178,8 @@ public class CtfMatch
 	public CtfFlag Red { get; set; } = new CtfFlag { Team = "Red" };
 	public CtfFlag Blue { get; set; } = new CtfFlag { Team = "Blue" };
 	public PluginZone Field { get; set; }
+	/// <summary>The places of a MapMaker map, empty: not one of them.</summary>
+	public List<PluginMapThing> Map { get; set; } = new List<PluginMapThing>();
 	/// <summary>Started by an admin alone: not won by lack of enemies.</summary>
 	public bool Practice { get; set; }
 	/// <summary>Most players seen in this match, without the bots.</summary>
@@ -189,7 +191,7 @@ public class CtfMatch
 public class CaptureTheFlag : RustPlugin
 {
 	const string Accent = "#ccff00";
-	const string FlagModel = "models/legacy/lootsack/lootsack.vmdl";
+	const string FlagModel = "models/plugins/flag.vmdl";
 	const string BarricadeModel = "models/legacy/barricade_fence_deployable/barricade_fence_deployable.vmdl";
 	/// <summary>Meters from a flag to the wall behind it: they come back up to 8 m around it.</summary>
 	const float BehindFlag = 12f;
@@ -262,11 +264,26 @@ public class CaptureTheFlag : RustPlugin
 	CtfFlag FlagOf( CtfMatch m, string team ) => team == "Red" ? m.Red : m.Blue;
 	bool HasBases() => _data.RedPlaced && _data.BluePlaced;
 
+	/// <summary>The maps built with MapMaker for this game.</summary>
+	List<string> Built()
+	{
+		var names = CallPlugin( "MapMaker", "maps", "ctf" );
+		return new List<string>( (names ?? "").Split( '\n', StringSplitOptions.RemoveEmptyEntries ) );
+	}
+
+	/// <summary>MapMaker: a map was saved or deleted.</summary>
+	public override string OnPluginCall( string method, string[] args )
+	{
+		if ( method == "mapschanged" ) List();
+		return null;
+	}
+
 	List<string> Places()
 	{
 		var list = new List<string>();
 		if ( HasBases() ) list.Add( ServerBases );
 		foreach ( var field in _fields ) if ( !list.Contains( field.Kind ) ) list.Add( field.Kind );
+		foreach ( var map in Built() ) if ( !list.Contains( map ) && map != Anywhere ) list.Add( map );
 		list.Add( Anywhere );
 		return list;
 	}
@@ -353,7 +370,7 @@ public class CaptureTheFlag : RustPlugin
 		ListGame( new PluginGameInfo
 		{
 			Title = "Capture the Flag", Command = "ctf", Icon = "flag", Color = Accent, Description = "Take the enemy flag, bring it to yours. You lose nothing, and come back where you were.",
-			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields,
+			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = _config.Bots > 1 ? 1 : Math.Max( 2, _config.MinPlayers ), MaxPlayers = _config.MaxPlayers,
 			Pages = new List<PluginTile>
 			{
 				new PluginTile { Label = "Best players", Icon = "emoji_events", Command = "/ctf top", Description = "And the prize" },
@@ -665,7 +682,7 @@ public class CaptureTheFlag : RustPlugin
 			return false;
 		}
 		// a rectangle from base to base, with room to come back around each flag
-		m.Field = m.Room.AddBoxZone( "field", (m.Red.Home + m.Blue.Home) * 0.5f, Meters( m.Red.Home, m.Blue.Home ) + 2f * BehindFlag, Wide(), 200f, Rotation.LookAt( (m.Blue.Home - m.Red.Home).WithZ( 0f ) ).Yaw() );
+		m.Field = m.Room.AddBoxZone( "field", (m.Red.Home + m.Blue.Home) * 0.5f, Meters( m.Red.Home, m.Blue.Home ) + 2f * BehindFlag, WideOf( m ), 200f, Rotation.LookAt( (m.Blue.Home - m.Red.Home).WithZ( 0f ) ).Yaw() );
 		m.Field.Wall = Accent;
 		m.Field.WallStyle = "grid";
 		m.Field.WallDistance = 30f;
@@ -680,12 +697,19 @@ public class CaptureTheFlag : RustPlugin
 			var way = (FlagOf( m, flag.Team == "Red" ? "Blue" : "Red" ).Home - flag.Home).WithZ( 0f ).Normal;
 			m.Room.Cameras.Add( new WatchCamera( flag.Home - way * 300f + Vector3.Up * 350f, 30f, Rotation.LookAt( way ).Yaw() ) );
 		}
-		Barricade( m );
+		if ( m.Map.Count == 0 ) Barricade( m );   // a map has its own cover
 		return true;
 	}
 
 	/// <summary>The width of the field: a base needs 20 m.</summary>
 	float Wide() => Math.Max( 20f, _config.FieldWidth );
+
+	/// <summary>A MapMaker map may be wider: as far as its edge.</summary>
+	float WideOf( CtfMatch m )
+	{
+		foreach ( var t in m.Map ) if ( t.Type == "edge" ) return Math.Max( 20f, t.Size * 2f );
+		return Wide();
+	}
 
 	/// <summary>Cover across the field, each turned its own way: 9 m from a flag, 6 m from each other.</summary>
 	void Barricade( CtfMatch m )
@@ -717,6 +741,12 @@ public class CaptureTheFlag : RustPlugin
 		}
 		var fields = new List<CtfField>();
 		foreach ( var field in _fields ) if ( field.Kind == m.Place ) fields.Add( field );
+		if ( fields.Count == 0 && Built().Contains( m.Place ) )
+		{
+			m.Map = PluginMap.Read( CallPlugin( "MapMaker", "load", m.Place, m.Room.Id.ToString() ) );
+			foreach ( var t in m.Map ) if ( t.Type == "flag" ) FlagOf( m, t.Team ).Home = new Vector3( t.X, t.Y, t.Z );
+			return true;
+		}
 		if ( fields.Count > 0 )
 		{
 			var field = fields[Game.Random.Int( 0, fields.Count - 1 )];
@@ -857,6 +887,9 @@ public class CaptureTheFlag : RustPlugin
 			if ( m.Most >= _config.PrizePlayers ) _data.Owed[f.P.SteamId] = LastWipe();
 		}
 		SaveData( _data );
+		var scores = new Dictionary<string, int>();
+		foreach ( var f in m.In.Values ) scores[f.P.SteamId] = f.Team == winner ? 1 : 0;
+		MatchOver( m.Id, scores );
 		After( 8f, () => { if ( _matches.Contains( m ) ) Finish( m ); } );
 	}
 
@@ -928,16 +961,18 @@ public class CaptureTheFlag : RustPlugin
 		flag.Carrier = carrier;
 		flag.BackAt = 0f;
 		flag.Prop = m.Room.SpawnProp( FlagModel, at, 0f, false );
-		SetPropLook( flag.Prop, ColorOf( flag.Team ), carrier == "" ? 1.3f : 0.8f );
-		SetPropText( flag.Prop, $"{flag.Team} flag", ColorOf( flag.Team ), 30f, 1.4f, 120f );
+		var scale = carrier != "" ? 0.75f : at.Distance( flag.Home ) < 1f ? 1.4f : 1f;   // 2.2 m tall at 1: the base seen from afar
+		SetPropLook( flag.Prop, ColorOf( flag.Team ), scale );
+		SetPropText( flag.Prop, $"{flag.Team} flag", ColorOf( flag.Team ), 30f, 2.2f * scale + 0.3f, 120f );
 		SetLight( flag.Prop, ColorOf( flag.Team ), 10f );
 		if ( carrier != "" ) Carry( flag.Prop, Find( m, carrier ) );
 	}
 
 	void Carry( GameObject prop, CtfPlayer by )
 	{
-		if ( by.P != null ) AttachProp( prop, by.P, "back", new Vector3( -5f, 0f, 0f ) );
-		else AttachProp( prop, by.Body, "back", new Vector3( -5f, 0f, 0f ) );
+		var offset = new Vector3( -5f, 0f, -40f );   // the foot of the pole behind the thighs, the cloth over the head
+		if ( by.P != null ) AttachProp( prop, by.P, "back", offset );
+		else AttachProp( prop, by.Body, "back", offset );
 	}
 
 	void CheckFlag( CtfMatch m, CtfFlag flag )
@@ -1019,7 +1054,7 @@ public class CaptureTheFlag : RustPlugin
 				{
 					RemoveGlow( f.P, flag.Team );
 					RemoveMapIcon( f.P, flag.Team );
-					SetMarker( f.P, flag.Team, flag.At + Vector3.Up * 70f, flag.Team == f.Team ? "Your flag" : "Flag", "flag", ColorOf( flag.Team ), flag.Team != f.Team );   // theirs only in plain sight, it hid the enemies (07/12); the compass has it
+					SetMarker( f.P, flag.Team, flag.At + Vector3.Up * (flag.BackAt > 0f ? 115f : 150f), flag.Team == f.Team ? "Your flag" : "Flag", "flag", ColorOf( flag.Team ), flag.Team != f.Team );   // theirs only in plain sight, it hid the enemies (07/12); the compass has it
 					continue;
 				}
 				RemoveMarker( f.P, flag.Team );
@@ -1238,6 +1273,9 @@ public class CaptureTheFlag : RustPlugin
 
 	Vector3 BaseSpot( CtfMatch m, string team )
 	{
+		var placed = new List<Vector3>();
+		foreach ( var t in m.Map ) if ( t.Type == "spawn" && t.Team == team ) placed.Add( new Vector3( t.X, t.Y, t.Z ) );
+		if ( placed.Count > 0 ) return placed[Game.Random.Int( 0, placed.Count - 1 )] + Vector3.Up * 10f;
 		var home = FlagOf( m, team ).Home;
 		var spot = m.Room.FreeSpot( home, 8f );
 		return (spot == null ? home : spot.Value) + Vector3.Up * 10f;

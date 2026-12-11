@@ -137,6 +137,8 @@ public class BrMatch
 	/// <summary>SteamIDs of who waits for the start.</summary>
 	public List<string> Queue { get; set; } = new List<string>();
 	public Dictionary<string, BrPlayer> In { get; set; } = new Dictionary<string, BrPlayer>();
+	/// <summary>For MatchOver: minus their place as they fall, gone home since or not; 0 for the winner.</summary>
+	public Dictionary<string, int> Scores { get; set; } = new Dictionary<string, int>();
 	/// <summary>Bots join until there are this many fighters.</summary>
 	public int Fill { get; set; }
 	/// <summary>The bots still standing, by name.</summary>
@@ -294,7 +296,7 @@ public class LastStanding : RustPlugin
 		ListGame( new PluginGameInfo
 		{
 			Title = "Last Standing", Command = "br", Icon = "local_fire_department", Color = Accent, Description = "Jump from the plane, find weapons, stay inside the wall, be the last alive. You lose nothing.",
-			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields,
+			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = _config.Bots > 1 ? 1 : 2, MaxPlayers = _config.MaxPlayers,
 			Pages = new List<PluginTile>
 			{
 				new PluginTile { Label = "Best survivors", Icon = "emoji_events", Command = "/br top", Description = "And the prize" },
@@ -1001,6 +1003,8 @@ public class LastStanding : RustPlugin
 			SaveData( _data );
 		}
 		if ( winner != null && m.Real > 1 && !m.Private ) Broadcast( $"<color=#ffd200><b>{winner.P.DisplayName}</b></color> is the last one standing, out of {m.Started} players." );
+		if ( winner != null ) m.Scores[winner.P.SteamId] = 0;
+		if ( winner != null || Standing( m ).Count == 0 ) MatchOver( m.Id, m.Scores );   // not when an admin stops it
 		After( 8f, () => { if ( _matches.Contains( m ) ) Finish( m ); } );
 	}
 
@@ -1163,6 +1167,7 @@ public class LastStanding : RustPlugin
 		var fallen = m.In[player.SteamId];
 		var place = Left( m );
 		fallen.Out = true;
+		m.Scores[player.SteamId] = -place;
 		m.Room.Watch( player );
 		ClearGas( player );
 		Feed( m, player.DisplayName, info, fallen.InGas );

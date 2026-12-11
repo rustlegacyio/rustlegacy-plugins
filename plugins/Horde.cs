@@ -272,7 +272,7 @@ public class Horde : RustPlugin
 		ListGame( new PluginGameInfo
 		{
 			Title = "Horde", Command = "horde", Icon = "waves", Color = Accent, Description = "Hold out together, wave after wave. You lose nothing, and come back where you were.",
-			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches,
+			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, MinPlayers = 1, MaxPlayers = _config.MaxPlayers,
 			Fields = new List<PluginMenuField> { place, new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many fighters. No rewards with them", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } }.Concat( SkyFields() ).ToList(),
 			Pages = new List<PluginTile>
 			{
@@ -822,6 +822,9 @@ public class Horde : RustPlugin
 			Notify( p, new PluginNotice { Id = "wave", Style = "banner", Place = "top", Title = stopped ? "An admin stopped the game" : $"The horde won at wave {m.Wave}", Text = text + "Back home in {time}", Icon = "emoji_events", Color = "#ff5040", Seconds = 7f, Sound = "plugin_lose" } );
 		}
 		if ( m.Wave >= 5 && !stopped && !m.Private && !m.Helped ) Broadcast( $"The <color={Accent}>horde</color> won at wave {m.Wave}." );
+		var scores = new Dictionary<string, int>();
+		foreach ( var f in m.In.Values ) scores[f.P.SteamId] = f.Cleared * 10000 + f.Kills;   // the waves first, then the kills
+		if ( !stopped ) MatchOver( m.Id, scores );
 		After( 7f, () => { if ( _matches.Contains( m ) ) Finish( m ); } );
 	}
 

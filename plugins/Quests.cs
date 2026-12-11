@@ -1,10 +1,11 @@
-// Quests: hunts, resources, crates and fights to finish for items (and money with Economy), two at a time, each one again
+// Quests: hunts, resources, crafts, crates and fights to finish for items (and money with Economy), two at a time, each one again
 // after 3 hours. A daily reward grows over 7 days in a row, up to an Explosive Charge; a missed day starts over.
 //   /quests          the quests: click one to take it, click it again once done to get its reward
 //   /quests daily    the daily reward
 // Quests, rewards and delays are in plugins/config/Quests.json. A quest's Kind is:
 //   kill     Target: species or kinds split by commas ("Wolf,Mutant Wolf", "zombie,mutant", "survivor" for the AI survivors)
 //   gather   Target: the resource ("Wood", "Sulfur Ore")
+//   craft    Target: the items made, split by commas ("9mm Ammo,556 Ammo"); Count is how many of them
 //   loot     crates of the world, each one once
 //   player   other players; teammates, clan mates, fresh spawns and mini-games (Arena, Duel...) do not count
 // Install: copy this file into the server's data folder, plugins/Quests.cs.
@@ -25,7 +26,7 @@ public class QuestsQuest
 	public string Text { get; set; } = "";
 	/// <summary>A Material icon or an item's name.</summary>
 	public string Icon { get; set; } = "assignment";
-	/// <summary>kill, gather, loot or player.</summary>
+	/// <summary>kill, gather, craft, loot or player.</summary>
 	public string Kind { get; set; } = "kill";
 	public string Target { get; set; } = "";
 	public int Count { get; set; } = 1;
@@ -50,6 +51,7 @@ public class QuestsConfig
 		Q( "wood", "Lumber order", "Gather 2,000 wood", "Wood", "gather", "Wood", 2000, 120, "Low Quality Metal", 15, "", 0 ),
 		Q( "metal", "Metal order", "Gather 1,000 metal ore", "Metal Ore", "gather", "Metal Ore", 1000, 150, "Low Quality Metal", 25, "", 0 ),
 		Q( "sulfur", "Sulfur order", "Gather 1,000 sulfur ore", "Sulfur Ore", "gather", "Sulfur Ore", 1000, 200, "Gunpowder", 150, "", 0 ),
+		Q( "ammo", "Ammo order", "Craft 250 rounds of 9mm or 556", "9mm Ammo", "craft", "9mm Ammo,556 Ammo", 250, 150, "Low Quality Metal", 20, "", 0 ),
 		Q( "crates", "Scavenger", "Open 15 crates", "inventory_2", "loot", "", 15, 120, "Research Kit 1", 1, "", 0 ),
 		Q( "players", "Gun for hire", "Kill 3 players", "my_location", "player", "", 3, 300, "556 Ammo", 100, "Kevlar Vest", 1 ),
 	};
@@ -215,6 +217,11 @@ public class Quests : RustPlugin
 		if ( Of( player ).Active.Count == 0 || Playing( player ) != "" ) return null;
 		Advance( player, "gather", item.Title, item.DisplayTitle, amount );
 		return null;
+	}
+
+	public override void OnCrafted( RustPlayer player, ItemDefinition item, int count )
+	{
+		if ( Playing( player ) == "" ) Advance( player, "craft", item.Title, item.DisplayTitle, count );
 	}
 
 	public override bool? CanLoot( RustPlayer player, GameObject container )

@@ -2,6 +2,7 @@
 // it off, with /autodoor (a small window) or /autodoor 15, /autodoor off. A door closed by hand is left alone, one opened
 // again starts over, and a door waits while someone stands in its doorway.
 // Install: copy this file into the server's data folder, plugins/AutoDoors.cs. Settings: plugins/config/AutoDoors.json.
+// Also the example of a translated plugin (docs: "Translate your plugin"): T( player, "text" ) and the lists of OnLoaded.
 // Script engine rules: test objects with != null, no static fields that change, callbacks with one parameter at most.
 using RustLegacy;
 
@@ -47,6 +48,102 @@ public class AutoDoors : RustPlugin
 		_data = LoadData<AutoDoorsData>();
 		AddCommand( "autodoor", OnCommand, "Doors that close by themselves behind you", false, "2-60 | on | off" );
 		AddTile( new PluginTile { Label = "Auto doors", Command = "/autodoor", Icon = "door_front", Category = "Bases and friends", Description = "Doors that close behind you" } );
+		AddTranslations( "fr", new Dictionary<string, string> {
+			["Auto doors"] = "Portes automatiques",
+			["Doors that close behind you"] = "Des portes qui se ferment derrière toi",
+			["Doors that close by themselves behind you"] = "Des portes qui se ferment toutes seules derrière toi",
+			["Your doors close by themselves after {0} s. {1} changes it."] = "Tes portes se ferment toutes seules après {0} s. {1} pour changer.",
+			["{0} to {1}, or {2}"] = "{0} à {1}, ou {2}",
+			["Off: your doors stay open"] = "Désactivé : tes portes restent ouvertes",
+			["Your doors close after {0} s"] = "Tes portes se ferment après {0} s",
+			["Doors you open close by themselves."] = "Les portes que tu ouvres se ferment toutes seules.",
+			["Your doors"] = "Tes portes",
+			["Stay open"] = "Restent ouvertes",
+			["Close after"] = "Fermer après",
+			["Seconds"] = "Secondes",
+			["Save"] = "Enregistrer",
+			["Turn off"] = "Désactiver",
+		} );
+		AddTranslations( "de", new Dictionary<string, string> {
+			["Auto doors"] = "Automatische Türen",
+			["Doors that close behind you"] = "Türen, die sich hinter dir schließen",
+			["Doors that close by themselves behind you"] = "Türen, die sich hinter dir von selbst schließen",
+			["Your doors close by themselves after {0} s. {1} changes it."] = "Deine Türen schließen sich nach {0} s von selbst. Ändern mit {1}.",
+			["{0} to {1}, or {2}"] = "{0} bis {1} oder {2}",
+			["Off: your doors stay open"] = "Aus: Deine Türen bleiben offen",
+			["Your doors close after {0} s"] = "Deine Türen schließen sich nach {0} s",
+			["Doors you open close by themselves."] = "Türen, die du öffnest, schließen sich von selbst.",
+			["Your doors"] = "Deine Türen",
+			["Stay open"] = "Bleiben offen",
+			["Close after"] = "Schließen nach",
+			["Seconds"] = "Sekunden",
+			["Save"] = "Speichern",
+			["Turn off"] = "Ausschalten",
+		} );
+		AddTranslations( "es", new Dictionary<string, string> {
+			["Auto doors"] = "Puertas automáticas",
+			["Doors that close behind you"] = "Puertas que se cierran detrás de ti",
+			["Doors that close by themselves behind you"] = "Puertas que se cierran solas detrás de ti",
+			["Your doors close by themselves after {0} s. {1} changes it."] = "Tus puertas se cierran solas a los {0} s. Cámbialo con {1}.",
+			["{0} to {1}, or {2}"] = "{0} a {1}, o {2}",
+			["Off: your doors stay open"] = "Desactivado: tus puertas se quedan abiertas",
+			["Your doors close after {0} s"] = "Tus puertas se cierran a los {0} s",
+			["Doors you open close by themselves."] = "Las puertas que abres se cierran solas.",
+			["Your doors"] = "Tus puertas",
+			["Stay open"] = "Se quedan abiertas",
+			["Close after"] = "Cerrar tras",
+			["Seconds"] = "Segundos",
+			["Save"] = "Guardar",
+			["Turn off"] = "Desactivar",
+		} );
+		AddTranslations( "it", new Dictionary<string, string> {
+			["Auto doors"] = "Porte automatiche",
+			["Doors that close behind you"] = "Porte che si chiudono alle tue spalle",
+			["Doors that close by themselves behind you"] = "Porte che si chiudono da sole alle tue spalle",
+			["Your doors close by themselves after {0} s. {1} changes it."] = "Le tue porte si chiudono da sole dopo {0} s. Per cambiare usa {1}.",
+			["{0} to {1}, or {2}"] = "da {0} a {1}, oppure {2}",
+			["Off: your doors stay open"] = "Disattivato: le tue porte restano aperte",
+			["Your doors close after {0} s"] = "Le tue porte si chiudono dopo {0} s",
+			["Doors you open close by themselves."] = "Le porte che apri si chiudono da sole.",
+			["Your doors"] = "Le tue porte",
+			["Stay open"] = "Restano aperte",
+			["Close after"] = "Chiudi dopo",
+			["Seconds"] = "Secondi",
+			["Save"] = "Salva",
+			["Turn off"] = "Disattiva",
+		} );
+		AddTranslations( "pt", new Dictionary<string, string> {
+			["Auto doors"] = "Portas automáticas",
+			["Doors that close behind you"] = "Portas que se fecham atrás de você",
+			["Doors that close by themselves behind you"] = "Portas que se fecham sozinhas atrás de você",
+			["Your doors close by themselves after {0} s. {1} changes it."] = "Suas portas se fecham sozinhas após {0} s. Mude com {1}.",
+			["{0} to {1}, or {2}"] = "{0} a {1}, ou {2}",
+			["Off: your doors stay open"] = "Desligado: suas portas ficam abertas",
+			["Your doors close after {0} s"] = "Suas portas se fecham após {0} s",
+			["Doors you open close by themselves."] = "As portas que você abre se fecham sozinhas.",
+			["Your doors"] = "Suas portas",
+			["Stay open"] = "Ficam abertas",
+			["Close after"] = "Fechar após",
+			["Seconds"] = "Segundos",
+			["Save"] = "Salvar",
+			["Turn off"] = "Desligar",
+		} );
+		AddTranslations( "ru", new Dictionary<string, string> {
+			["Auto doors"] = "Автодвери",
+			["Doors that close behind you"] = "Двери закрываются за тобой",
+			["Doors that close by themselves behind you"] = "Двери сами закрываются за тобой",
+			["Your doors close by themselves after {0} s. {1} changes it."] = "Твои двери сами закрываются через {0} с. Изменить: {1}.",
+			["{0} to {1}, or {2}"] = "{0} (до {1}) или {2}",
+			["Off: your doors stay open"] = "Выключено: двери остаются открытыми",
+			["Your doors close after {0} s"] = "Твои двери закрываются через {0} с",
+			["Doors you open close by themselves."] = "Двери, которые ты открываешь, закрываются сами.",
+			["Your doors"] = "Твои двери",
+			["Stay open"] = "Остаются открытыми",
+			["Close after"] = "Закрывать через",
+			["Seconds"] = "Секунды",
+			["Save"] = "Сохранить",
+			["Turn off"] = "Выключить",
+		} );
 		Every( 1f, CloseDue );
 		Every( 30f, Save );
 	}
@@ -78,7 +175,7 @@ public class AutoDoors : RustPlugin
 		if ( !_config.Hint || _data.Told.Contains( player.SteamId ) ) return;
 		_data.Told.Add( player.SteamId );
 		_dirty = true;
-		Reply( player, $"Your doors close by themselves after {seconds} s. <color={Accent}>/autodoor</color> changes it." );
+		Reply( player, T( player, "Your doors close by themselves after {0} s. {1} changes it.", seconds, $"<color={Accent}>/autodoor</color>" ) );
 	}
 
 	void CloseDue()
@@ -117,23 +214,24 @@ public class AutoDoors : RustPlugin
 		if ( what == "on" ) seconds = _config.DefaultSeconds > 0 ? Clamp( _config.DefaultSeconds ) : 8;
 		else if ( what != "off" )
 		{
-			if ( !int.TryParse( what, out seconds ) || seconds < Shortest || seconds > Longest ) { Reply( p, $"/autodoor {Shortest} to {Longest}, or /autodoor off" ); return; }
+			if ( !int.TryParse( what, out seconds ) || seconds < Shortest || seconds > Longest ) { Reply( p, T( p, "{0} to {1}, or {2}", $"/autodoor {Shortest}", Longest, "/autodoor off" ) ); return; }
 		}
 		_data.Seconds[p.SteamId] = seconds;
 		if ( !_data.Told.Contains( p.SteamId ) ) _data.Told.Add( p.SteamId );   // they know the command
 		_dirty = true;
-		Notify( p, new PluginNotice { Id = "set", Title = "Auto doors", Text = seconds == 0 ? "Off: your doors stay open" : $"Your doors close after {seconds} s",
+		Notify( p, new PluginNotice { Id = "set", Title = T( p, "Auto doors" ),
+			Text = seconds == 0 ? T( p, "Off: your doors stay open" ) : T( p, "Your doors close after {0} s", seconds ),
 			Icon = seconds == 0 ? "door_front" : "timer", Color = Accent, Seconds = 4 } );
 	}
 
 	void Menu( RustPlayer p )
 	{
 		var seconds = SecondsOf( p.SteamId );
-		var menu = new PluginMenu { Title = "Auto doors", Icon = "door_front", Color = Accent, Text = "Doors you open close by themselves." };
-		menu.Stats.Add( new PluginMenuStat { Label = "Your doors", Value = seconds == 0 ? "Stay open" : $"{seconds} s", Icon = "timer" } );
-		menu.Fields.Add( new PluginMenuField { Id = "seconds", Label = "Close after", Hint = "Seconds", Type = "slider", Min = Shortest, Max = Longest, Value = (seconds == 0 ? 8 : seconds).ToString() } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Save", Icon = "check", Command = "/autodoor {seconds}" } );
-		if ( seconds > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = "Turn off", Icon = "close", Command = "/autodoor off" } );
+		var menu = new PluginMenu { Title = T( p, "Auto doors" ), Icon = "door_front", Color = Accent, Text = T( p, "Doors you open close by themselves." ) };
+		menu.Stats.Add( new PluginMenuStat { Label = T( p, "Your doors" ), Value = seconds == 0 ? T( p, "Stay open" ) : $"{seconds} s", Icon = "timer" } );
+		menu.Fields.Add( new PluginMenuField { Id = "seconds", Label = T( p, "Close after" ), Hint = T( p, "Seconds" ), Type = "slider", Min = Shortest, Max = Longest, Value = (seconds == 0 ? 8 : seconds).ToString() } );
+		menu.Buttons.Add( new PluginMenuButton { Label = T( p, "Save" ), Icon = "check", Command = "/autodoor {seconds}" } );
+		if ( seconds > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = T( p, "Turn off" ), Icon = "close", Command = "/autodoor off" } );
 		ShowMenu( p, menu );
 	}
 }

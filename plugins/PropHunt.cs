@@ -259,7 +259,7 @@ public class PropHunt : RustPlugin
 		ListGame( new PluginGameInfo
 		{
 			Title = "Prop Hunt", Command = "prophunt", Icon = "inventory_2", Color = Accent, Description = $"Hide as an object, or find the ones that are not. It starts by itself with {_config.MinPlayers} players. You lose nothing.",
-			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields,
+			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = _config.Bots > 1 ? 1 : _config.MinPlayers, MaxPlayers = _config.MaxPlayers,
 			Pages = new List<PluginTile> { new PluginTile { Label = "Settings", Icon = "settings", Command = "/prophunt settings", AdminOnly = true } },
 		} );
 	}
@@ -935,6 +935,9 @@ public class PropHunt : RustPlugin
 			left.Remove( best );
 			menu.Buttons.Add( new PluginMenuButton { Label = $"{rank}. {NameOf( best )}", Description = best.Points == 1 ? "1 point" : $"{best.Points} points", Icon = rank == 1 ? "emoji_events" : "military_tech", Color = rank == 1 ? "#ffd200" : "" } );
 		}
+		var scores = new Dictionary<string, int>();
+		foreach ( var f in m.In.Values ) scores[f.P.SteamId] = f.Points;
+		MatchOver( m.Id, scores );
 		foreach ( var f in new List<PropHuntPlayer>( m.In.Values ) ) { TakeOut( f.P, m ); ShowMenu( f.P, menu ); }
 		Close( m );
 	}

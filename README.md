@@ -5,7 +5,7 @@
 <br>
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-d0452c)](LICENSE)
-[![Plugins](https://img.shields.io/badge/plugins-51-f2eade?labelColor=1b1b1b)](#-the-plugins)
+[![Plugins](https://img.shields.io/badge/plugins-63-f2eade?labelColor=1b1b1b)](#-the-plugins)
 ![C#](https://img.shields.io/badge/C%23-one_file_each-512BD4?logo=dotnet&logoColor=white)
 [![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/4ASt3cURrD)
 [![Play on s&box](https://img.shields.io/badge/play-s%26box-f2eade?logo=steam&logoColor=white&labelColor=1b1b1b)](https://sbox.game/redfive/rustlegacy)
@@ -51,7 +51,7 @@ Your own inventory, health and place are put aside and given back. King of the H
 <a href="plugins/Arena.cs"><img src=".github/assets/screenshots/Arena.jpg" alt="Arena"></a>
 
 ### ⚔️ [Arena](plugins/Arena.cs)
-PvP training area, after Legacy's *ArenaMiniGames*. Free for all, random kits, gun game or teams, in a rad town without its radiation, with bots if you want; nothing lost, your own
+PvP training area, after Legacy's *ArenaMiniGames*. Free for all, random kits, gun game, teams, 2v2 rounds or point hunter, in a rad town without its radiation, with bots if you want; nothing lost, your own
 inventory back when you leave.<br>
 <code>/arena join</code> <code>/arena leave</code> <code>/arena top</code>
 </td>
@@ -100,7 +100,8 @@ Hide as a barrel or a crate in a rad town full of them while the hunters search,
 <a href="plugins/Race.cs"><img src=".github/assets/screenshots/Race.jpg" alt="Race"></a>
 
 ### 🏁 [Race](plugins/Race.cs)
-Car races on circuits made by the admins, with laps, gaps and records. Works alone against the clock.<br>
+Car races with laps, gaps and records, on the two tracks that come with it (one with jumps) or on those the admins make. On the
+motorbike or in the minicopter too, with their addon. Works alone against the clock.<br>
 <code>/race</code> <code>/race join</code> <code>/race reset</code> <code>/race leave</code>
 </td>
 <td valign="top">
@@ -110,6 +111,67 @@ Car races on circuits made by the admins, with laps, gaps and records. Works alo
 A hill to hold, alone or with your team, behind a red wall you see up close. The first to 60 seconds wins the prize; with an
 enemy on the hill, nobody scores.<br>
 <code>/koth</code> · <code>/koth here</code> <code>/koth start</code> <code>/koth stop</code> (admins)
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/RisingTide.cs"><img src=".github/assets/screenshots/RisingTide.jpg" alt="RisingTide"></a>
+
+### 🌊 [RisingTide](plugins/RisingTide.cs)
+The sea rises over the island, step by step, and touching it kills. Climb, find crates on the way, be the last one dry. Bots can
+fill a match.<br>
+<code>/tide</code> <code>/tide join</code> <code>/tide leave</code>
+</td>
+<td valign="top">
+<a href="plugins/Infection.cs"><img src=".github/assets/screenshots/Infection.jpg" alt="Infection"></a>
+
+### 🦠 [Infection](plugins/Infection.cs)
+One of you turns into a fast zombie, and whoever it kills becomes one too. Hold out until the end: everyone sees the last survivor through the walls.<br>
+<code>/infection</code> <code>/infection join</code> <code>/infection leave</code>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/AnimalHunt.cs"><img src=".github/assets/screenshots/AnimalHunt.jpg" alt="AnimalHunt"></a>
+
+### 🐻 [AnimalHunt](plugins/AnimalHunt.cs)
+Half of you are bears and wolves, the others hunt them with a rifle, and the two sides swap every round. One life each.<br>
+<code>/animalhunt</code> <code>/animalhunt join</code> <code>/animalhunt leave</code>
+</td>
+<td valign="top">
+<a href="plugins/RaidTraining.cs"><img src=".github/assets/screenshots/RaidTraining.jpg" alt="RaidTraining"></a>
+
+### 🧨 [RaidTraining](plugins/RaidTraining.cs)
+Learn to raid against the clock: a ready-made metal base, small, medium or large, C4 and grenades given, and the loot to
+reach. Best times and fewest explosives for each base, alone or as a team.<br>
+<code>/raidtraining</code> <code>/raidtraining retry</code> <code>/raidtraining top</code> <code>/raidtraining leave</code>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/Traitor.cs"><img src=".github/assets/screenshots/Traitor.jpg" alt="Traitor"></a>
+
+### 🎭 [Traitor](plugins/Traitor.cs)
+One of you is not what they say. Find a weapon, examine the bodies, and find the traitor before they kill everyone. From 4
+real players.<br>
+<code>/traitor</code> <code>/traitor join</code> <code>/traitor role</code> <code>/traitor leave</code>
+</td>
+<td valign="top">
+<a href="plugins/CatamountBall.cs"><img src=".github/assets/screenshots/CatamountBall.jpg" alt="CatamountBall"></a>
+
+### ⚽ [CatamountBall](plugins/CatamountBall.cs)
+Football in cars, Red against Blue, 1v1 to 4v4: push the ball into the other goal, first to 5. Alone, you practice with the ball.<br>
+<code>/ball</code> <code>/ball join</code> <code>/ball leave</code> <code>/ball top</code>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/Party.cs"><img src=".github/assets/screenshots/Party.jpg" alt="Party"></a>
+
+### 🎉 [Party](plugins/Party.cs)
+An evening of mini-games: the party votes for each round, plays it together and scores a point for each player beaten. The
+final ranking after the last round.<br>
+<code>/party</code> <code>/party join</code> <code>/party start</code> <code>/party leave</code>
 </td>
 </tr>
 </table>
@@ -190,7 +252,7 @@ they carry.<br>
 <a href="plugins/Recycler.cs"><img src=".github/assets/screenshots/Recycler.jpg" alt="Recycler"></a>
 
 ### ♻️ [Recycler](plugins/Recycler.cs)
-A machine that takes your items apart and gives back half of what they cost to craft. Admins place it, players press E.<br>
+A machine that takes your items apart and gives back half of what they cost to craft, or Paper for a weapon. Admins place it, players press E.<br>
 <code>/recycle</code> <code>/recycler add</code> <code>/recycler remove</code>
 </td>
 <td valign="top">
@@ -247,9 +309,6 @@ The MP5, M4, grenades and C4 unlock hours after the wipe, with a countdown for e
 Places where nobody fights, builds or meets animals. Whoever attacks a player is hostile for a minute and safe nowhere.<br>
 <code>/safezone</code> <code>/safezone add 30 Market</code>
 </td>
-<td valign="top">
-
-</td>
 </tr>
 </table>
 
@@ -261,7 +320,7 @@ Places where nobody fights, builds or meets animals. Whoever attacks a player is
 <a href="plugins/Clans.cs"><img src=".github/assets/screenshots/Clans.jpg" alt="Clans"></a>
 
 ### 🛡️ [Clans](plugins/Clans.cs)
-Create a clan with its own tag and color, shared doors and no friendly fire. Invite players, name officers, choose allies.<br>
+Create a clan with its own tag and color, shared doors and no friendly fire. Gather and fight to level it up, choose allies, declare war.<br>
 <code>/clan</code> <code>/c</code>
 </td>
 <td width="50%" valign="top">
@@ -322,6 +381,22 @@ Vote to skip the night, stop the rain or kick a player, with live counts on scre
 <code>/vote</code>
 </td>
 </tr>
+<tr>
+<td valign="top">
+<a href="plugins/AutoSplitter.cs"><img src=".github/assets/screenshots/AutoSplitter.jpg" alt="AutoSplitter"></a>
+
+### 🔀 [AutoSplitter](plugins/AutoSplitter.cs)
+Wood and ore put in a furnace spread over its slots, with room left for what comes out. Each player turns it on or off.<br>
+<code>/autosplitter</code>
+</td>
+<td valign="top">
+<a href="plugins/Spray.cs"><img src=".github/assets/screenshots/Spray.jpg" alt="Spray"></a>
+
+### 🎨 [Spray](plugins/Spray.cs)
+Tags on walls, floors and rocks, among the pictures the server owner lists. Admins see whose a tag is and remove it.<br>
+<code>/spray</code> · button, key 1
+</td>
+</tr>
 </table>
 
 ### 🌍 World, events and items
@@ -375,8 +450,8 @@ that turn into it, a pistol that costs twice its metal.<br>
 <a href="plugins/Legendary.cs"><img src=".github/assets/screenshots/Legendary.jpg" alt="Legendary"></a>
 
 ### ✨ [Legendary](plugins/Legendary.cs)
-Custom items with their own colors: a Golden M4 (+25 % damage, gold in hand), a Hunter's Bow, a Survivor's Medkit, a
-Golden Vest, Binoculars and a Molten Pick Axe that smelts what it mines.<br>
+Custom items with their own colors: a Golden M4 (+25 % damage, solid gold), a Hunter's Bow, a Survivor's Medkit, a
+Golden Vest, Binoculars, a Diamond Hatchet and a Molten Pick Axe that smelts what it mines.<br>
 <code>/legendary</code> (admins)
 </td>
 </tr>
@@ -422,7 +497,22 @@ back.
 No grass for anyone while it runs: nobody hides in it, nobody gains by turning it off.
 </td>
 <td valign="top">
+<a href="plugins/Skinner.cs"><img src=".github/assets/screenshots/Skinner.jpg" alt="Skinner"></a>
 
+### 🎨 [Skinner](plugins/Skinner.cs)
+Another look for the weapon in your hand: gold, diamond or your own pictures. See it in first person, on you or turning,
+then put it on; wear, rounds and accessories stay.<br>
+<code>/skin</code>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<a href="plugins/Dungeon.cs"><img src=".github/assets/screenshots/Dungeon.jpg" alt="Dungeon"></a>
+
+### 🚪 [Dungeon](plugins/Dungeon.cs)
+Every hour or so a portal opens on the island. Go in with your own things and whoever comes along: three waves of mobs, then
+the Warden, and a chest for the survivors. Dying inside costs you the reward, nothing else.<br>
+<code>/dungeon</code> <code>/dungeon leave</code> · <code>/dungeon open</code> <code>/dungeon here</code> <code>/dungeon stop</code> (admins)
 </td>
 </tr>
 </table>
@@ -504,6 +594,13 @@ A countdown to the next wipe under the compass on the last day, and warnings up 
 A merchant who opens the shop, a crate for the cases, a guard at the arena: admins place them, players press E.<br>
 <code>/station</code>
 </td>
+<td valign="top">
+<a href="plugins/MapMaker.cs"><img src=".github/assets/screenshots/MapMaker.jpg" alt="MapMaker"></a>
+
+### 🏗️ [MapMaker](plugins/MapMaker.cs)
+Build an arena, a flag map or a race track in the game, object by object, and save it: one file that you can share with another server.<br>
+<code>/mapmaker</code>
+</td>
 </tr>
 </table>
 
@@ -521,7 +618,8 @@ owner decides: `rl_perm add <player> vip`, `rl_perm revoke vip home.use`... (see
 ## 🎨 Weapon skins
 
 A custom item can wear your own picture on the weapon in hand, still or animated. The **[skins](skins/)** folder has the
-texture of every weapon and tool to paint over, and what to do next.
+texture of every weapon and tool to paint over, and what to do next. With [Skinner](plugins/Skinner.cs), players choose one
+themselves.
 
 ---
 
@@ -559,7 +657,9 @@ on your own computer. The [📖 plugin guide](GUIDE.md) covers it all:
 
 [Arena.cs](plugins/Arena.cs) is the complete example (commands, menu, button, config, saved data, inventories, damage rules,
 respawns); [Creative.cs](plugins/Creative.cs) and [Give.cs](plugins/Give.cs) are short ones. [MountCamp](examples/MountCamp.cs) shows
-models of another installed game, [SecondIsland](examples/SecondIsland.cs) a second island with another life for each player; the files of [examples](examples) do not come with the game.
+models of another installed game, [SecondIsland](examples/SecondIsland.cs) a second island with another life for each player,
+[RoadsideShop](examples/RoadsideShop.cs) a shop you walk up to with a car to buy and [BreakableCrate](examples/BreakableCrate.cs)
+a crate that breaks in stages; the files of [examples](examples) do not come with the game.
 
 > [!NOTE]
 > Plugins run on the server only, inside s&box's script sandbox: they cannot read files outside the game's data folder,

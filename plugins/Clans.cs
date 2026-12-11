@@ -1,8 +1,11 @@
 // Clans: a name, a tag in the chat and up to 10 members, online or not. Members do not hurt each other and open each other's doors,
 // allied clans do not hurt each other; officers can change both, and show members on the map. Mini-games (Arena, Duel...) ignore it.
-//   /clan           your clan: members, invites, diplomacy, top clans. Without one: create it, or answer an invitation
+// Members earn the clan XP by gathering and by killing players: 5 levels, each gives every member 2 % more resources.
+// The owner can declare war on another clan, which cannot refuse: 14 days, the most kills win. Both then have 2 days of peace, like
+// a new clan. Allied clans cannot be at war.
+//   /clan           your clan: members, invites, diplomacy, war, top clans. Without one: create it, or answer an invitation
 //   /c <message>    talk to your clan
-// The owner names officers, who invite, remove members and choose the allies. Clans stay after a wipe.
+// The owner names officers, who invite, remove members and choose the allies. Clans, levels and wars stay after a wipe.
 // Other plugins ask CallPlugin( "Clans", "same", idA, idB ) ("yes" or "no") and CallPlugin( "Clans", "clan", steamId ) (the tag, or "").
 // Install: copy this file into the server's data folder, plugins/Clans.cs. Settings: plugins/config/Clans.json.
 // Script engine rules: test objects with != null, no static fields that change, callbacks with one parameter at most.
@@ -18,6 +21,20 @@ public class ClansConfig
 	public bool MapMarkers { get; set; } = true;
 	/// <summary>true: an invitation opens a window, except in a fight or a mini-game. false: always a notice.</summary>
 	public bool InvitePopup { get; set; } = false;
+	/// <summary>Levels a clan can earn; 0: none.</summary>
+	public int MaxLevel { get; set; } = 5;
+	/// <summary>XP of the first level. The second takes twice as much more, the third three times...</summary>
+	public int XpPerLevel { get; set; } = 500;
+	/// <summary>XP for 100 resources a member gathers (wood, ore, meat...).</summary>
+	public float GatherXpPer100 { get; set; } = 10f;
+	/// <summary>XP for a player a member kills.</summary>
+	public float KillXp { get; set; } = 50f;
+	/// <summary>Percent more resources gathered by the members, for each level.</summary>
+	public float GatherBonus { get; set; } = 2f;
+	/// <summary>How long a war lasts; 0: no wars.</summary>
+	public float WarDays { get; set; } = 14f;
+	/// <summary>Days of peace after a war, for both clans, and for a new clan: no war declared by it nor on it.</summary>
+	public float PeaceDays { get; set; } = 2f;
 	public List<string> BannedTags { get; set; } = new List<string> { "ADMIN", "MOD", "MODO", "STAFF", "OWNER", "DEV", "VIP", "HOST" };
 }
 
@@ -45,12 +62,30 @@ public class ClansClan
 	public bool Doors { get; set; } = true;
 	public bool FriendlyFire { get; set; }
 	public bool Map { get; set; }
+	/// <summary>Earned since the clan exists: its level comes from it.</summary>
+	public double Xp { get; set; }
+	/// <summary>Unix seconds before which the clan is in no new war.</summary>
+	public long PeaceUntil { get; set; }
+	/// <summary>How its last war ended, for the members who were away.</summary>
+	public string LastWar { get; set; } = "";
 }
 
+public class ClansWar
+{
+	/// <summary>Tag → kills, for the clan that declared it and the other.</summary>
+	public Dictionary<string, int> Kills { get; set; } = new Dictionary<string, int>();
+	/// <summary>Unix seconds.</summary>
+	public long Ends { get; set; }
+}
+
+// Servers have this file: add to these classes, never rename nor change the type of what is there (tools/tests/ClansTests).
 public class ClansData
 {
 	/// <summary>Tag → clan.</summary>
 	public Dictionary<string, ClansClan> Clans { get; set; } = new Dictionary<string, ClansClan>();
+	public List<ClansWar> Wars { get; set; } = new List<ClansWar>();
+	/// <summary>"TAG SteamID" → unix seconds that player's death last gave the clan its XP and its war point.</summary>
+	public Dictionary<string, long> Paid { get; set; } = new Dictionary<string, long>();
 }
 
 public class Clans : RustPlugin
@@ -58,7 +93,7 @@ public class Clans : RustPlugin
 	const string Green = "#9be15d";
 	const string Red = "#ff5a4d";
 
-	public override string Description => "Clans with a chat tag, shared doors, no friendly fire, allies and clan chat. /clan";
+	public override string Description => "Clans with a chat tag, shared doors, allies, levels that give more resources, and wars. /clan";
 
 	ClansConfig _config;
 	ClansData _data;
@@ -70,6 +105,8 @@ public class Clans : RustPlugin
 	readonly Dictionary<string, float> _asked = new Dictionary<string, float>();
 	readonly Dictionary<string, float> _said = new Dictionary<string, float>();
 	readonly Dictionary<string, float> _kills = new Dictionary<string, float>();
+	/// <summary>"SteamID item" → part of a unit the gathering bonus still owes.</summary>
+	readonly Dictionary<string, float> _carry = new Dictionary<string, float>();
 	/// <summary>Name of a color, as in the form → the color.</summary>
 	readonly Dictionary<string, string> _colors = new Dictionary<string, string>();
 
@@ -84,6 +121,7 @@ public class Clans : RustPlugin
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<ClansConfig>();
+		_config.XpPerLevel = Math.Max( 1, _config.XpPerLevel );
 		_data = LoadData<ClansData>();
 		_colors["Green"] = "#9be15d";
 		_colors["Blue"] = "#6ec6ff";
@@ -95,13 +133,15 @@ public class Clans : RustPlugin
 		_colors["White"] = "#f1f3f5";
 		foreach ( var tag in _data.Clans.Keys )
 			foreach ( var id in _data.Clans[tag].Members.Keys ) _clanOf[id] = tag;
-		AddCommand( "clan", OnClan, "Your clan: members, invites, allies" );
+		AddCommand( "clan", OnClan, "Your clan: members, invites, allies, war" );
 		AddCommand( "c", OnClanChat, "Talk to your clan", false, "<message>" );
-		AddTile( new PluginTile { Label = "Clan", Command = "/clan", Icon = "group", Category = "Bases and friends", Description = "Members, invites, allies" } );
+		AddTile( new PluginTile { Label = "Clan", Command = "/clan", Icon = "group", Category = "Bases and friends", Description = "Members, invites, allies, war" } );
 		AddPlayerAction( "Invite to clan", "/clan invite {id}", "group_add" );
 		foreach ( var p in Players ) Tag( p );
 		foreach ( var tag in _data.Clans.Keys ) ShowMap( _data.Clans[tag] );
+		EndWars();   // one may have ended while the server was off
 		Every( 30f, SaveIfDirty );
+		Every( 60f, EndWars );
 		Every( 1800f, Forget );
 	}
 
@@ -121,6 +161,7 @@ public class Clans : RustPlugin
 	void Forget()
 	{
 		foreach ( var key in new List<string>( _kills.Keys ) ) if ( RealTime.Now - _kills[key] > 1800f ) _kills.Remove( key );
+		foreach ( var key in new List<string>( _data.Paid.Keys ) ) if ( Now() - _data.Paid[key] > 1800 ) _data.Paid.Remove( key );
 		foreach ( var key in new List<string>( _asked.Keys ) ) if ( RealTime.Now - _asked[key] > 1800f ) _asked.Remove( key );
 	}
 
@@ -211,6 +252,14 @@ public class Clans : RustPlugin
 		if ( mine != null ) mine.Members[killer.SteamId].Kills++;
 		if ( theirs != null ) theirs.Members[player.SteamId].Deaths++;
 		_dirty = true;
+		if ( mine == null ) return;
+		// for the whole clan, or its members would take turns on the same accomplice
+		var paid = $"{mine.Tag} {player.SteamId}";
+		if ( _data.Paid.ContainsKey( paid ) && Now() - _data.Paid[paid] < 1800 ) return;
+		_data.Paid[paid] = Now();
+		Earn( mine, _config.KillXp );
+		var war = WarOf( mine );
+		if ( war != null && theirs != null && war.Kills.ContainsKey( theirs.Tag ) ) war.Kills[mine.Tag] = war.Kills[mine.Tag] + 1;
 	}
 
 	/// <summary>Members online on each other's map. Call HideMap before someone leaves the clan.</summary>
@@ -240,7 +289,139 @@ public class Clans : RustPlugin
 		if ( _said.ContainsKey( p.SteamId ) && RealTime.Now - _said[p.SteamId] < 1f ) return;
 		_said[p.SteamId] = RealTime.Now;
 		if ( text.Length > 128 ) text = text.Substring( 0, 128 );
+		text = FilterChat( p, text );
+		if ( text == "" ) return;   // muted: they were told
 		Tell( clan, $"<b>{p.DisplayName}</b>: {text}" );
+	}
+
+	// ------------------------------------------------------------------ levels
+
+	/// <summary>XP a clan needs in all for this level: 1, 3, 6, 10 and 15 times XpPerLevel.</summary>
+	double XpFor( int level ) => _config.XpPerLevel / 2.0 * level * (level + 1);
+
+	int Level( ClansClan clan )
+	{
+		var level = 0;
+		while ( level < _config.MaxLevel && clan.Xp >= XpFor( level + 1 ) ) level++;
+		return level;
+	}
+
+	string Bonus( int level ) => $"+{level * _config.GatherBonus:0.#} % resources gathered";
+
+	void Earn( ClansClan clan, float xp )
+	{
+		var before = Level( clan );
+		clan.Xp += xp;
+		_dirty = true;
+		var level = Level( clan );
+		if ( level <= before ) return;
+		foreach ( var p in Online( clan ) ) Notify( p, new PluginNotice { Title = $"Clan level {level}", Text = Bonus( level ), Icon = "trending_up", Color = clan.Color, Seconds = 8, Sound = "plugin_level" } );
+	}
+
+	public override int? OnGather( RustPlayer player, ItemDefinition item, int amount )
+	{
+		var clan = ClanOf( player.SteamId );
+		if ( clan == null || amount <= 0 || Playing( player ) != "" ) return null;
+		Earn( clan, amount * _config.GatherXpPer100 / 100f );
+		// a hit gives a few units at a time: the parts of a unit add up
+		var key = $"{player.SteamId} {item.Title}";
+		var bonus = amount * Level( clan ) * _config.GatherBonus / 100f + (_carry.ContainsKey( key ) ? _carry[key] : 0f);
+		var whole = (int)bonus;
+		_carry[key] = bonus - whole;
+		return amount + whole;
+	}
+
+	// ------------------------------------------------------------------ wars
+
+	/// <summary>Unix seconds. TimeSpan is not available in the script engine: 10,000,000 ticks per second since year 1.</summary>
+	long Now() => DateTime.UtcNow.Ticks / 10_000_000 - 62135596800;
+
+	string Span( long seconds )
+	{
+		if ( seconds >= 86400 ) return $"{seconds / 86400} d {seconds % 86400 / 3600} h";
+		if ( seconds >= 3600 ) return $"{seconds / 3600} h {seconds % 3600 / 60:00} min";
+		return $"{Math.Max( 1, seconds / 60 )} min";
+	}
+
+	long NextWar() => Now() + (long)(_config.PeaceDays * 86400f);
+
+	ClansWar WarOf( ClansClan clan )
+	{
+		foreach ( var war in _data.Wars ) if ( war.Kills.ContainsKey( clan.Tag ) ) return war;
+		return null;
+	}
+
+	string NameOf( string tag ) => _data.Clans.ContainsKey( tag ) ? Colored( _data.Clans[tag] ) : $"[{tag}]";
+
+	/// <summary>Why this clan cannot declare war on the other, "" when it can.</summary>
+	string NoWar( ClansClan clan, ClansClan other )
+	{
+		if ( _config.WarDays <= 0f ) return "There are no clan wars on this server.";
+		if ( other == null || other == clan ) return "No such clan.";
+		if ( Allied( clan, other ) ) return $"{other.Name} is your ally: end the alliance first.";
+		if ( WarOf( clan ) != null ) return "You are already at war.";
+		if ( WarOf( other ) != null ) return $"{other.Name} is already at war.";
+		if ( clan.PeaceUntil > Now() ) return $"Your clan is at peace for {Span( clan.PeaceUntil - Now() )}.";
+		if ( other.PeaceUntil > Now() ) return $"{other.Name} is at peace for {Span( other.PeaceUntil - Now() )}.";
+		return "";
+	}
+
+	void Declare( RustPlayer p, ClansClan clan, ClansClan other, bool sure )
+	{
+		var wrong = NoWar( clan, other );
+		if ( wrong != "" ) { Notify( p, wrong ); War( p, clan ); return; }
+		var length = Span( (long)(_config.WarDays * 86400f) );
+		if ( !sure ) { Confirm( p, clan, $"War on {other.Name}?", $"It lasts {length}, and nobody can stop it before. The clan with the most kills wins.", "Declare war", $"war {other.Tag}" ); return; }
+		var war = new ClansWar { Ends = Now() + (long)(_config.WarDays * 86400f) };
+		war.Kills[clan.Tag] = 0;
+		war.Kills[other.Tag] = 0;
+		_data.Wars.Add( war );
+		Save();
+		Announce( war, "War", $"{Colored( clan )} declares war on {Colored( other )}: {length}, the most kills win.", "plugin_horn" );
+		War( p, clan );
+	}
+
+	/// <summary>A line in the chat for everyone, and a notice for the two clans.</summary>
+	void Announce( ClansWar war, string title, string text, string sound )
+	{
+		Broadcast( text );
+		foreach ( var p in Players )
+		{
+			var clan = ClanOf( p.SteamId );
+			if ( clan != null && war.Kills.ContainsKey( clan.Tag ) ) Notify( p, new PluginNotice { Title = title, Text = text, Icon = "military_tech", Color = Red, Seconds = 12, Sound = sound } );
+		}
+	}
+
+	void EndWars()
+	{
+		for ( var i = _data.Wars.Count - 1; i >= 0; i-- )
+		{
+			var over = _data.Wars[i].Ends <= Now();
+			// a clan taken out of the file by hand
+			foreach ( var tag in _data.Wars[i].Kills.Keys ) if ( !_data.Clans.ContainsKey( tag ) ) over = true;
+			if ( over ) Finish( _data.Wars[i] );
+		}
+	}
+
+	/// <summary>The most kills win; a clan that is gone loses.</summary>
+	void Finish( ClansWar war )
+	{
+		_data.Wars.Remove( war );
+		var tags = new List<string>( war.Kills.Keys );
+		var won = tags[0];
+		var lost = tags[1];
+		if ( !_data.Clans.ContainsKey( won ) || (_data.Clans.ContainsKey( lost ) && war.Kills[lost] > war.Kills[won]) ) { won = tags[1]; lost = tags[0]; }
+		var text = $"{NameOf( won )} wins the war against {NameOf( lost )}, {war.Kills[won]} to {war.Kills[lost]}.";
+		if ( !_data.Clans.ContainsKey( lost ) ) text = $"{NameOf( won )} wins the war: {NameOf( lost )} is no more.";
+		else if ( war.Kills[won] == war.Kills[lost] ) text = $"The war between {NameOf( won )} and {NameOf( lost )} ends in a draw, {war.Kills[won]} to {war.Kills[lost]}.";
+		foreach ( var tag in tags )
+		{
+			if ( !_data.Clans.ContainsKey( tag ) ) continue;
+			_data.Clans[tag].LastWar = text;
+			_data.Clans[tag].PeaceUntil = NextWar();
+		}
+		Save();
+		Announce( war, "End of the war", text, "plugin_gong" );
 	}
 
 	// ------------------------------------------------------------------ commands
@@ -255,7 +436,7 @@ public class Clans : RustPlugin
 		if ( what == "top" ) { Top( p ); return; }
 		if ( clan == null )
 		{
-			if ( what == "create" ) Create( p, cmd.Args.Length > 1 ? cmd.Args[1] : "", cmd.Arg( 2 ), cmd.Arg( 3 ) );
+			if ( what == "create" ) Create( p, cmd.Args.Length > 1 ? cmd.Args[1] : "", cmd.Arg( 2 ), cmd.Args.Length > 3 ? cmd.Args[3] : "" );   // Arg is in lower case, the colors are not
 			else if ( what == "accept" ) Accept( p, Find( arg ) );
 			else if ( what == "decline" )
 			{
@@ -277,6 +458,8 @@ public class Clans : RustPlugin
 			if ( clan.Invites.Remove( arg ) ) _dirty = true;
 			Invites( p, clan );
 		}
+		else if ( what == "war" && arg != "" && owner ) Declare( p, clan, Find( arg ), cmd.Arg( 2 ) == "yes" );
+		else if ( what == "war" ) War( p, clan );
 		else if ( what == "ally" && officer ) Ally( p, clan, Find( arg ), cmd.Arg( 2 ) == "yes" );
 		else if ( what == "member" && clan.Members.ContainsKey( arg ) ) Member( p, clan, arg );
 		else if ( what == "kick" && clan.Members.ContainsKey( arg ) && arg != id && officer && RoleOf( clan, arg ) < RoleOf( clan, id ) )
@@ -306,14 +489,14 @@ public class Clans : RustPlugin
 		}
 		else if ( what == "leave" )
 		{
-			if ( arg != "yes" ) { Confirm( p, clan, "Leave the clan?", clan.Members.Count == 1 ? "You are the last member: the clan ends." : owner ? "You own it: the next in rank takes over." : "You will need a new invitation to come back.", "Leave", "leave" ); return; }
+			if ( arg != "yes" ) { Confirm( p, clan, "Leave the clan?", clan.Members.Count == 1 ? "You are the last member: the clan ends, its level is lost." : owner ? "You own it: the next in rank takes over." : "You will need a new invitation to come back.", "Leave", "leave" ); return; }
 			Remove( clan, id );
 			Tell( clan, $"{p.DisplayName} left the clan." );
 			Start( p, "" );
 		}
 		else if ( what == "disband" && owner )
 		{
-			if ( arg != "yes" ) { Confirm( p, clan, "Disband the clan?", "Everyone leaves and the tag is free again. This cannot be undone.", "Disband", "disband" ); return; }
+			if ( arg != "yes" ) { Confirm( p, clan, "Disband the clan?", "Everyone leaves, the level is lost and the tag is free again. A war under way is lost. This cannot be undone.", "Disband", "disband" ); return; }
 			Tell( clan, "The clan was disbanded." );
 			End( clan );
 			Start( p, "" );
@@ -347,7 +530,8 @@ public class Clans : RustPlugin
 		foreach ( var banned in _config.BannedTags ) if ( string.Equals( banned, tag, StringComparison.OrdinalIgnoreCase ) ) wrong = "This tag is not allowed.";
 		foreach ( var other in _data.Clans.Keys ) if ( string.Equals( _data.Clans[other].Name, name, StringComparison.OrdinalIgnoreCase ) ) wrong = "This name is taken.";
 		if ( wrong != "" ) { Start( p, wrong ); return; }
-		var clan = new ClansClan { Tag = tag, Name = name, Color = _colors.ContainsKey( color ) ? _colors[color] : Green };
+		// at peace at first: or a clan made again and again could declare war on everyone
+		var clan = new ClansClan { Tag = tag, Name = name, Color = _colors.ContainsKey( color ) ? _colors[color] : Green, PeaceUntil = NextWar() };
 		_data.Clans[tag] = clan;
 		Join( p, clan, 2 );
 		Notify( p, new PluginNotice { Title = name, Text = "Your clan is ready: invite your friends", Icon = "groups", Color = clan.Color, Seconds = 5, Sound = "plugin_win" } );
@@ -407,6 +591,8 @@ public class Clans : RustPlugin
 		}
 		Save();
 		foreach ( var p in online ) Tag( p );
+		var war = WarOf( clan );
+		if ( war != null ) Finish( war );
 	}
 
 	void Invite( RustPlayer p, ClansClan clan, string id )
@@ -443,6 +629,7 @@ public class Clans : RustPlugin
 			Tell( other, $"The alliance with {Colored( clan )} is over." );
 		}
 		else if ( clan.Offers.Contains( other.Tag ) ) clan.Offers.Remove( other.Tag );
+		else if ( WarOf( clan ) != null && WarOf( clan ) == WarOf( other ) ) Notify( p, "You are at war with them" );
 		else if ( clan.Allies.Count >= _config.MaxAllies ) Notify( p, $"You already have {Plural( clan.Allies.Count, "ally", "allies" )}" );
 		else if ( other.Allies.Count >= _config.MaxAllies ) Notify( p, $"They already have {Plural( other.Allies.Count, "ally", "allies" )}" );
 		else if ( other.Offers.Contains( clan.Tag ) )
@@ -493,9 +680,13 @@ public class Clans : RustPlugin
 			AddTab( menu, "Members", "group", "/clan", tab == "members" );
 			AddTab( menu, "Invites", "person_add", "/clan invites", tab == "invites" );
 			AddTab( menu, "Diplomacy", "handshake", "/clan allies", tab == "allies" );
+			if ( _config.WarDays > 0f ) AddTab( menu, "War", "military_tech", "/clan war", tab == "war" );
 			menu.Stats.Add( new PluginMenuStat { Label = "Online", Value = $"{Online( clan ).Count} / {clan.Members.Count}", Icon = "group" } );
 			menu.Stats.Add( new PluginMenuStat { Label = "Kills", Value = $"{Kills( clan ):#,0}", Icon = "my_location" } );
 			menu.Stats.Add( new PluginMenuStat { Label = "Deaths", Value = $"{Deaths( clan ):#,0}", Icon = "heart_broken" } );
+			if ( _config.MaxLevel > 0 ) menu.Stats.Add( new PluginMenuStat { Label = "Level", Value = $"{Level( clan )} / {_config.MaxLevel}", Icon = "trending_up" } );
+			var war = WarOf( clan );
+			if ( war != null ) menu.Stats.Add( new PluginMenuStat { Label = $"War on {Enemy( war, clan )}", Value = $"{war.Kills[clan.Tag]} - {war.Kills[Enemy( war, clan )]}", Icon = "military_tech", Color = Red } );
 		}
 		AddTab( menu, "Top clans", "leaderboard", "/clan top", tab == "top" );
 		return menu;
@@ -551,6 +742,16 @@ public class Clans : RustPlugin
 					Icon = rank == 2 ? "star" : rank == 1 ? "shield" : "person", Selected = id == p.SteamId, Color = here ? Green : "", Command = role > rank ? $"/clan member {id}" : "",
 				} );
 			}
+		if ( _config.MaxLevel > 0 )
+		{
+			var level = Level( clan );
+			var top = level >= _config.MaxLevel;
+			menu.Buttons.Add( new PluginMenuButton
+			{
+				Group = "Level", Label = $"Level {level}", Icon = "trending_up", Note = Bonus( level ), Bar = top ? 1f : (float)((clan.Xp - XpFor( level )) / (XpFor( level + 1 ) - XpFor( level ))),
+				Description = top ? "The highest level" : $"{clan.Xp - XpFor( level ):#,0} / {XpFor( level + 1 ) - XpFor( level ):#,0} XP, from what members gather and the players they kill",
+			} );
+		}
 		if ( _config.SharedDoors ) Toggle( menu, "Shared doors", "Members open each other's doors", "door_front", "doors", clan.Doors, role );
 		Toggle( menu, "Friendly fire", "Members can hurt each other", "local_fire_department", "fire", clan.FriendlyFire, role );
 		if ( _config.MapMarkers ) Toggle( menu, "Members on the map", "Those online, on the minimap and the map", "map", "map", clan.Map, role );
@@ -624,6 +825,42 @@ public class Clans : RustPlugin
 		ShowMenu( p, menu );
 	}
 
+	/// <summary>The tag on the other side of this clan's war.</summary>
+	string Enemy( ClansWar war, ClansClan clan )
+	{
+		foreach ( var tag in war.Kills.Keys ) if ( tag != clan.Tag ) return tag;
+		return "";
+	}
+
+	void War( RustPlayer p, ClansClan clan )
+	{
+		var menu = Window( clan, "war" );
+		var owner = RoleOf( clan, p.SteamId ) == 2;
+		var war = WarOf( clan );
+		if ( war != null )
+		{
+			var enemy = Enemy( war, clan );
+			menu.Text = $"At war with {NameOf( enemy )}: <b>{war.Kills[clan.Tag]}</b> to <b>{war.Kills[enemy]}</b>, {Span( war.Ends - Now() )} left.";
+			menu.Footer = "Killing one of their members is a point, once every 30 minutes for the same player.";
+		}
+		else
+		{
+			menu.Search = true;
+			menu.PageSize = 10;
+			foreach ( var tag in _data.Clans.Keys )
+			{
+				var other = _data.Clans[tag];
+				if ( other != clan ) menu.Buttons.Add( new PluginMenuButton { Group = "Declare war on", Label = Colored( other ), Description = About( other ), Icon = "groups", Color = other.Color, Note = WarOf( other ) != null ? "At war" : Allied( clan, other ) ? "Ally" : "", Command = $"/clan war {tag}", Disabled = !owner } );
+			}
+			menu.Text = menu.Buttons.Count == 0 ? "No other clan yet." : clan.PeaceUntil > Now() ? $"Your clan is at peace for {Span( clan.PeaceUntil - Now() )}." : $"A war lasts {Span( (long)(_config.WarDays * 86400f) )}, the most kills win. It cannot be refused.";
+			menu.Footer = owner ? "" : "The owner declares war.";
+		}
+		if ( clan.LastWar != "" ) menu.Footer += (menu.Footer == "" ? "" : "  ") + $"Last war: {clan.LastWar}";
+		ShowMenu( p, menu );
+	}
+
+	string About( ClansClan clan ) => $"{People( clan.Members.Count )}, {Killed( Kills( clan ) )}" + (_config.MaxLevel > 0 ? $", level {Level( clan )}" : "");
+
 	void AddClans( PluginMenu menu, ClansClan clan, string group, string note, bool officer )
 	{
 		foreach ( var tag in _data.Clans.Keys )
@@ -632,7 +869,7 @@ public class Clans : RustPlugin
 			if ( other == clan ) continue;
 			var its = clan.Allies.Contains( tag ) ? "End" : clan.Offers.Contains( tag ) ? "Cancel" : other.Offers.Contains( clan.Tag ) ? "Accept" : "Offer";
 			if ( its != note ) continue;
-			menu.Buttons.Add( new PluginMenuButton { Group = group, Label = Colored( other ), Description = $"{People( other.Members.Count )}, {Killed( Kills( other ) )}", Icon = "groups", Color = other.Color, Note = note, Command = $"/clan ally {tag}", Disabled = !officer } );
+			menu.Buttons.Add( new PluginMenuButton { Group = group, Label = Colored( other ), Description = About( other ), Icon = "groups", Color = other.Color, Note = note, Command = $"/clan ally {tag}", Disabled = !officer } );
 		}
 	}
 
@@ -651,7 +888,7 @@ public class Clans : RustPlugin
 			var clan = _data.Clans[tag];
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Label = $"<b>#{i + 1}</b>  {Colored( clan )}", Description = $"{People( clan.Members.Count )}, {Online( clan ).Count} online", Note = Killed( Kills( clan ) ), Icon = "groups", Selected = clan == mine,
+				Label = $"<b>#{i + 1}</b>  {Colored( clan )}", Description = $"{People( clan.Members.Count )}, {Online( clan ).Count} online" + (_config.MaxLevel > 0 ? $", level {Level( clan )}" : ""), Note = Killed( Kills( clan ) ), Icon = "groups", Selected = clan == mine,
 				Color = i == 0 ? "#ffd700" : i == 1 ? "#c0c0c0" : i == 2 ? "#cd7f32" : "",
 			} );
 		}

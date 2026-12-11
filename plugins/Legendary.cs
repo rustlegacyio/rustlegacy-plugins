@@ -1,5 +1,5 @@
 // Legendary: custom items made from the game's own, each with its own color (icon, name and the model in hand). A Golden M4 that hits harder, a Hunter's Bow, a Survivor's Medkit
-// that stacks to 10, a Golden Vest (more bullet protection, gold on the body the others see) and Binoculars (right click to
+// that stacks to 10, a Golden Vest (more bullet protection, gold on the body the others see), a Diamond Hatchet and Binoculars (right click to
 // zoom). They keep their base's model and rules (ammo, crafting, durability) and have their own name,
 // description, icon and values. They stay in inventories, boxes and the world save; if this plugin is removed they turn
 // back into the plain item.
@@ -17,14 +17,18 @@ public class Legendary : RustPlugin
 	{
 		// values are read from the base item, so they follow the game's balance
 		var m4 = ItemDatabase.Find( "M4" );
-		var golden = new PluginItem { Id = "legendary_golden_m4", Base = "M4", Title = "Golden M4", Description = "25 % more damage, a tighter spread.", Tint = "#ffc83c", PaintModel = true };
+		var golden = new PluginItem { Id = "legendary_golden_m4", Base = "M4", Title = "Golden M4", Description = "25 % more damage, a tighter spread.", Tint = "#ffc83c", Material = "gold" };
 		golden.Stats["Damage"] = m4.Damage * 1.25f;
 		golden.Stats["DamageMin"] = m4.DamageMin * 1.25f;
 		golden.Stats["Spread"] = m4.Spread * 0.7f;
+		golden.Tracer = "#ffb020";   // the trail of its bullets, gold too and a little thicker
+		golden.TracerSize = 1.5f;
 		Define( golden );
 
 		var bow = ItemDatabase.Find( "Hunting Bow" );
-		var hunter = new PluginItem { Id = "legendary_hunters_bow", Base = "Hunting Bow", Title = "Hunter's Bow", Description = "Hits like a rifle, for those who never miss.", Tint = "#8fd16a" };
+		var hunter = new PluginItem { Id = "legendary_hunters_bow", Base = "Hunting Bow", Title = "Hunter's Bow", Description = "Hits like a rifle, for those who never miss.", Tint = "#8fd16a",
+			// its own crosshair, also with the bow drawn
+			Crosshair = new PluginCrosshair { Shape = "circle", Color = "#8fd16a", Size = 20, Aiming = true } };
 		hunter.Stats["Damage"] = bow.Damage * 1.6f;
 		hunter.Stats["DamageMin"] = bow.DamageMin * 1.6f;
 		Define( hunter );
@@ -33,8 +37,8 @@ public class Legendary : RustPlugin
 		medkit.Stats["MaxStack"] = 10;
 		Define( medkit );
 
-		// armor: Protection.<damage type> changes its numbers, Tint + PaintModel its look on the body (and on the corpse)
-		var vest = new PluginItem { Id = "legendary_golden_vest", Base = "Kevlar Vest", Title = "Golden Vest", Description = "Stops bullets better than kevlar.", Tint = "#ffc83c", PaintModel = true };
+		// armor: Protection.<damage type> changes its numbers, Material (or Tint + PaintModel) its look on the body (and on the corpse)
+		var vest = new PluginItem { Id = "legendary_golden_vest", Base = "Kevlar Vest", Title = "Golden Vest", Description = "Stops bullets better than kevlar.", Tint = "#ffc83c", Material = "gold" };
 		vest.Stats["Protection.Bullet"] = ItemDatabase.Find( "Kevlar Vest" ).ProtectionFor( RustLegacy.DamageType.Bullet ) * 1.5f;
 		Define( vest );
 
@@ -43,6 +47,11 @@ public class Legendary : RustPlugin
 
 		// a tool with a power of its own: see OnGather
 		Define( new PluginItem { Id = "legendary_molten_pick", Base = "Pick Axe", Title = "Molten Pick Axe", Description = "The ore it mines comes out smelted.", Tint = "#ff7a2a", PaintModel = true } );
+
+		// cut in diamond, so it never wears
+		var hatchet = new PluginItem { Id = "legendary_diamond_hatchet", Base = "Hatchet", Title = "Diamond Hatchet", Description = "It never wears out.", Tint = "#9fe8ff", Material = "diamond" };
+		hatchet.Stats["LosesCondition"] = 0;
+		Define( hatchet );
 
 		AddCommand( "legendary", OnCommand, "Legendary items", true, "[item name]" );
 		AddTile( new PluginTile { Label = "Legendary", Command = "/legendary", Icon = "star", AdminOnly = true, Description = "Legendary items" } );

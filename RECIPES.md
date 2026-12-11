@@ -1,6 +1,6 @@
 # Plugin recipes
 
-Three plugins built step by step, each a complete file to copy. The [plugin guide](GUIDE.md) explains every hook and
+Plugins built step by step, each a complete file to copy. The [plugin guide](GUIDE.md) explains every hook and
 helper they use. To try one, follow **3. Test on your own computer** in the guide.
 
 ## A new weapon (variant and skin)
@@ -169,6 +169,115 @@ public class CoinShop : RustPlugin
 	}
 }
 ```
+
+### A shop you walk up to
+
+[RoadsideShop.cs](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/examples/RoadsideShop.cs) sells without a window: a
+counter with its price above it, and a car nobody can drive until it is paid.
+
+1. `SpawnProp` places the counter, `SetPropUse( prop, "Buy" )` gives it the **E** key, `SetPropSign` writes the price over it.
+2. `OnPropUse` gets the press: `TakeItem` takes the price (`false`: not enough, nothing is taken), then `Give` hands over the item.
+   `Give` returns what did not fit: put it in a `SpawnLootBag`.
+3. `DefineVehicle` gives the car its own name, the only thing a saved car is known by after a restart.
+4. The plugin keeps the owner's SteamID in its data, and `CanEnterVehicle` returns `false` to anyone else at the wheel.
+
+## A crate to break
+
+[BreakableCrate.cs](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/examples/BreakableCrate.cs): a large crate, then a
+small one, then a pallet, then a bag of loot.
+
+1. `SetPropHealth( prop, 100f )` makes a solid prop breakable.
+2. `OnPropDamaged` runs at each hit. When `PropHealth( prop )` is 0, the game removes the prop right after.
+3. A prop keeps its model for life: spawn the next stage at the same place, in that hook.
+4. After the last stage, `SpawnLootBag` and `Give( bag, item, amount )` drop the loot, and `After` brings the crate back.
+
+## Perks to drag
+
+A **perk board**: three perks, two at a time, chosen by dragging cards from one box to another. `/perks` opens it.
+
+1. Keep the perks each player carries in a data class, saved in `plugins/data/PerkBoard.json`.
+2. Show a window with two `Boxes`: the perks they do not have, and the active ones, with `Max = 2`.
+3. In `OnMenuDrop`, note the new place of the card, save, apply the perks and show the window again.
+4. Apply them: `SetMovement` for the speed, `OnGather` for the ore and the wood.
+
+```csharp
+using RustLegacy;
+
+public class PerkBoardData
+{
+	/// <summary>SteamID → the perks they carry.</summary>
+	public Dictionary<string, List<string>> Perks { get; set; } = new Dictionary<string, List<string>>();
+}
+
+public class PerkBoard : RustPlugin
+{
+	public override string Description => "Three perks, two at a time, dragged from one box to another. /perks";
+
+	PerkBoardData _data;
+
+	public override void OnLoaded()
+	{
+		_data = LoadData<PerkBoardData>();
+		AddCommand( "perks", OnPerks, "Choose your perks" );
+		AddTile( new PluginTile { Label = "Perks", Command = "/perks", Icon = "stars", Category = "Play", Description = "Choose two perks" } );
+		foreach ( var p in Players ) Apply( p );
+	}
+
+	public override void OnPlayerConnected( RustPlayer player ) => Apply( player );
+
+	List<string> PerksOf( RustPlayer player )
+	{
+		if ( !_data.Perks.ContainsKey( player.SteamId ) ) _data.Perks[player.SteamId] = new List<string>();
+		return _data.Perks[player.SteamId];
+	}
+
+	void Apply( RustPlayer player ) => SetMovement( player, PerksOf( player ).Contains( "runner" ) ? 1.1f : 1f );
+
+	void OnPerks( ChatCommand cmd ) => ShowMenu( cmd.Player, Window( cmd.Player ) );
+
+	PluginMenu Window( RustPlayer player )
+	{
+		var mine = PerksOf( player );
+		var cards = new List<PluginMenuCard>
+		{
+			new PluginMenuCard { Id = "runner", Label = "Runner", Icon = "directions_run", Tooltip = "You run 10% faster" },
+			new PluginMenuCard { Id = "miner", Label = "Miner", Icon = "Pick Axe", Tooltip = "Twice the ore" },
+			new PluginMenuCard { Id = "woodcutter", Label = "Woodcutter", Icon = "Hatchet", Tooltip = "Twice the wood" },
+		};
+		var free = new PluginMenuBox { Id = "free", Title = "Perks" };
+		var active = new PluginMenuBox { Id = "active", Title = "Active", Max = 2 };
+		foreach ( var card in cards )
+		{
+			if ( mine.Contains( card.Id ) ) active.Cards.Add( card );
+			else free.Cards.Add( card );
+		}
+		var menu = new PluginMenu { Title = "Perks", Text = "Drag the perks you want to <b>Active</b>." };
+		menu.Boxes.Add( free );
+		menu.Boxes.Add( active );
+		return menu;
+	}
+
+	public override void OnMenuDrop( RustPlayer player, string card, string from, string to )
+	{
+		var mine = PerksOf( player );
+		if ( to == "active" ) mine.Add( card );
+		else mine.Remove( card );
+		SaveData( _data );
+		Apply( player );
+		ShowMenu( player, Window( player ) );
+	}
+
+	public override int? OnGather( RustPlayer player, ItemDefinition item, int amount )
+	{
+		var perk = item.Title == "Wood" ? "woodcutter" : item.Title.EndsWith( " Ore" ) ? "miner" : "";
+		return PerksOf( player ).Contains( perk ) ? amount * 2 : amount;
+	}
+}
+```
+
+`OnMenuDrop` has nothing to verify here: the server already checked that the card was in the box it left, and that the other
+one was not full. A perk that costs something would be paid, or refused, in it. When a card is worth an item or money, check your own
+data again in `OnMenuDrop`: the window may be an old one, from before another player took the same thing.
 
 ## A hardcore server
 

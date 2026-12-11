@@ -1,14 +1,19 @@
-// Race: car races in the Catamount. /race opens the Games window: join a race, watch one, or create yours (circuit, 1 to 5 laps). It starts
+// Race: races in the Catamount. /race opens the Games window: join a race, watch one, or create yours (circuit, 1 to 5 laps). It starts
 // after 90 seconds, or when who opened it types /race start, alone against the clock or with others; you go on with your survival meanwhile.
 // Each racer sits in a car of their own color on the grid; the engines start at GO. Pass the checkpoints in order (marker on the next
-// one); /race reset puts the car back at the last one. Who has finished watches the others. Best laps are kept per circuit.
+// one); /race reset puts the car back at the last one, and so do 3 seconds on its roof or off an assembled track. Who has finished watches
+// the others. Best laps are kept per circuit and per vehicle.
 // Bots can fill the grid: they drive every checkpoint like the others, and set no record.
+// With the Workshop addons Rust Motorbike and Rust Minicopter on the server, a race can also be run on those. Minicopters fly through upright
+// rings, one for each checkpoint, in order.
 // Several races run at once, even on the same circuit: each has its own room (PluginRoom), that the island and the other races never see,
 // hear or touch. Nobody is hurt and no race car takes damage; the cars go with the room.
 // Your own inventory and health are put aside while you race and given back at the end, when you leave, when you disconnect and after a
 // crash; you come back where you were.
 // Admins make the circuits: /race new <name>, then drive and /race point at each checkpoint (the first is the start line, the
 // grid is behind it), then /race save. /race delete <number>. /race stop ends the race they are in or watch, else all of them.
+// Assembled tracks stand on flat ground, in the race's room only: after /race new <name>, /race piece straight 50 and so on (see PieceHelp), back
+// to the start line. Two come with the plugin, Easy Loop and Ramp Run. Another plugin adds one with CallPlugin( "Race", "track", ... ).
 // Install: copy this file into the server's data folder, plugins/Race.cs. Settings: plugins/config/Race.json.
 // Script engine rules: test objects with != null, no static fields that change, callbacks with one parameter at most.
 using RustLegacy;
@@ -30,6 +35,8 @@ public class RaceConfig
 	public float GridSeconds { get; set; } = 12f;
 	/// <summary>How far from a checkpoint a car still passes it.</summary>
 	public float GateMeters { get; set; } = 12f;
+	/// <summary>Minicopter races: height of the rings over the ground, in meters, where the checkpoint was not marked in the air.</summary>
+	public float RingHeight { get; set; } = 25f;
 	/// <summary>Seconds left to the others once the first has finished.</summary>
 	public float LastSeconds { get; set; } = 60f;
 	public float MaxMinutes { get; set; } = 20f;
@@ -47,10 +54,19 @@ public class RaceKept
 public class RaceCircuit
 {
 	public string Name { get; set; } = "";
-	/// <summary>The checkpoints in order, the start line first.</summary>
+	/// <summary>The checkpoints in order, the start line first. Of an assembled track: worked out from its pieces.</summary>
 	public List<Vector3> Points { get; set; } = new List<Vector3>();
-	/// <summary>SteamID → best lap in seconds.</summary>
+	/// <summary>An assembled track: its pieces in order ("straight 50", "curve 90 22"...), laid on the ground from the start line. Empty: checkpoints on the island as it is.</summary>
+	public List<string> Pieces { get; set; } = new List<string>();
+	/// <summary>The start line of an assembled track, and the way it starts (degrees).</summary>
+	public Vector3 At { get; set; }
+	public float Yaw { get; set; }
+	/// <summary>Built with MapMaker: its objects come from there.</summary>
+	public bool Map { get; set; }
+	/// <summary>SteamID → best lap in seconds, in the car.</summary>
 	public Dictionary<string, float> Best { get; set; } = new Dictionary<string, float>();
+	/// <summary>The same for each other vehicle, by its name.</summary>
+	public Dictionary<string, Dictionary<string, float>> Others { get; set; } = new Dictionary<string, Dictionary<string, float>>();
 }
 
 public class RaceData
@@ -59,6 +75,38 @@ public class RaceData
 	/// <summary>SteamID → what an older version of this plugin still owes them.</summary>
 	public Dictionary<string, RaceKept> Kept { get; set; } = new Dictionary<string, RaceKept>();
 	public Dictionary<string, string> Names { get; set; } = new Dictionary<string, string>();
+	/// <summary>The plugin's own tracks were added: one that is deleted stays deleted.</summary>
+	public bool Delivered { get; set; }
+	/// <summary>Tracks of MapMaker that cannot be played now (a checkpoint short, an unreadable file): their records wait for them.</summary>
+	public List<RaceCircuit> Shelved { get; set; } = new List<RaceCircuit>();
+}
+
+/// <summary>A point of the middle of an assembled track: one every 3 m.</summary>
+public class RaceSpot
+{
+	public Vector3 At { get; set; }
+	public float Yaw { get; set; }
+	/// <summary>Meters from the start line.</summary>
+	public float Along { get; set; }
+	/// <summary>Meters of the road over the ground: on a ramp, in a jump, on a landing.</summary>
+	public float Up { get; set; }
+	/// <summary>The top of a ramp or of a landing: the spot where it meets the ground; -1 elsewhere.</summary>
+	public int Foot { get; set; } = -1;
+	/// <summary>Tires across the left half of the road (1) or the right one (-1).</summary>
+	public int Tires { get; set; }
+}
+
+/// <summary>The pieces of a track laid end to end.</summary>
+public class RaceTrack
+{
+	public List<RaceSpot> Spots { get; set; } = new List<RaceSpot>();
+	/// <summary>The spots that are checkpoints, the start line first.</summary>
+	public List<int> Gates { get; set; } = new List<int>();
+	public float Meters { get; set; }
+	/// <summary>A piece that cannot be: which one and why.</summary>
+	public string Error { get; set; } = "";
+	/// <summary>Why it is not a lap yet.</summary>
+	public string Open { get; set; } = "";
 }
 
 /// <summary>A player or a bot of the race.</summary>
@@ -87,6 +135,10 @@ public class RacePlayer
 	public bool Done { get; set; }
 	/// <summary>RealTime of the last reset.</summary>
 	public float ResetAt { get; set; } = -100f;
+	/// <summary>The spot of the assembled track they are at.</summary>
+	public int Spot { get; set; }
+	/// <summary>RealTime since when their car cannot go on, 0: it can.</summary>
+	public float LostAt { get; set; }
 }
 
 public class RaceMatch
@@ -99,10 +151,20 @@ public class RaceMatch
 	/// <summary>On invitation: no record, nothing said to the others.</summary>
 	public bool Private { get; set; }
 	public RaceCircuit Circuit { get; set; }
+	/// <summary>Its checkpoints, on the ground of its room or in the middle of the rings.</summary>
+	public List<Vector3> Gates { get; set; } = new List<Vector3>();
+	/// <summary>The way each ring looks, in degrees.</summary>
+	public List<float> Rings { get; set; } = new List<float>();
+	/// <summary>Null: no assembled track.</summary>
+	public RaceTrack Track { get; set; }
+	/// <summary>What everyone rides: "Car", "Motorbike"...</summary>
+	public string Vehicle { get; set; } = "Car";
 	public int Laps { get; set; } = 3;
 	/// <summary>SteamIDs of who waits for the start; the first one may start the race.</summary>
 	public List<string> Queue { get; set; } = new List<string>();
 	public Dictionary<string, RacePlayer> In { get; set; } = new Dictionary<string, RacePlayer>();
+	/// <summary>For MatchOver: minus their place as they finish, gone home since or not.</summary>
+	public Dictionary<string, int> Scores { get; set; } = new Dictionary<string, int>();
 	/// <summary>The time of day picked for it (SkyFields), null: the day.</summary>
 	public Dictionary<string, string> Sky { get; set; }
 	/// <summary>Bots come until there are this many racers.</summary>
@@ -123,10 +185,34 @@ public class Race : RustPlugin
 	const string Accent = "#ccff00";
 	/// <summary>Followed by a number from 1: one color each.</summary>
 	const string CarName = "Race Catamount";
+	const string ByCar = "Car";
+	/// <summary>Vehicles of the Workshop addons, named as there: each is offered while its addon (Rust + the name) runs.</summary>
+	static readonly string[] Extras = new string[] { "Motorbike", ByCopter };
+	const string ByCopter = "Minicopter";
 	static readonly string[] Paints = new string[] { "#a01810", "#1840a0", "#c89610", "#187830", "#c8c8c8", "#6a2090", "#d05a10", "#1890a0" };
 	/// <summary>The same on the scoreboard, light enough to read.</summary>
 	static readonly string[] Inks = new string[] { "#ff5a50", "#6a9cff", "#ffd23c", "#50dc70", "#ffffff", "#c878ff", "#ff9040", "#40dcf0" };
 	const int MostPoints = 60;
+	const float M = 39.37f;
+	/// <summary>From the middle of an assembled track to its side walls.</summary>
+	const float HalfRoad = 6f;
+	const float LongestTrack = 1500f;
+	/// <summary>Free road before the start line, for the grid.</summary>
+	const float GridRoad = 60f;
+	/// <summary>Meters of road a car needs to clear a jump from a standstill: no checkpoint, where cars are put back, is nearer to a ramp.</summary>
+	const float RunUp = 40f;
+	const string PieceHelp = "straight 5-300 (meters), curve 10-180 15-100 (degrees, minus for the right, then radius), ramp 8-20 0.5-4 (degrees, height), landing 8-20 0.5-4 1-12 (degrees, height, meters of air before it), barrier left or right";
+	/// <summary>The tracks that come with the plugin, both on the same plain. A car put back at the checkpoint before a ramp leaves it at
+	/// 19 m/s and lands on the slope, as from 12 to 26 m/s (tools/tests/test_race_tracks.py).</summary>
+	const string EasyLoop = "straight 50; curve 90 22; straight 10; curve 90 22; straight 110; curve 90 22; straight 10; curve 90 22; straight 60";
+	const string RampRun = "straight 50; ramp 10 2; landing 10 2 4; straight 35; curve 90 22; straight 20; curve 90 22; straight 55; ramp 12 2.5; landing 12 2.5 4; straight 40; barrier right; straight 51; curve 90 22; straight 20; curve 90 22; straight 62";
+	/// <summary>Models of the island: a wall 9.7 m long (sunk, 1.1 m shows), a wall 33 m long and 5.8 m high (laid down: half the width of a ramp), tires.</summary>
+	const string SideWall = "models/legacy/concretewall2/concretewall2.vmdl";
+	const string Slab = "models/legacy/concretewall1/concretewall1.vmdl";
+	const string Tires = "models/legacy/tirestack1/tirestack1.vmdl";
+	/// <summary>A metal pillar 4 m long: eight of them, made 1.7 times longer, are a ring 16 m wide.</summary>
+	const string Pillar = "models/legacy/metal_pillar/metal_pillar.vmdl";
+	const float RingMeters = 8f;
 
 	public override string Description => "Car races on the server's circuits: checkpoints, laps and records, alone or together. /race";
 
@@ -142,6 +228,8 @@ public class Race : RustPlugin
 	RaceCircuit _draft;
 	string _draftBy = "";
 	int _ticks;
+	/// <summary>What a race can be run with on this server.</summary>
+	readonly List<string> _vehicles = new List<string> { ByCar };
 	readonly List<string> _names = new List<string> { "Bones", "Rusty", "Viper", "Gravel", "Moose", "Ghost", "Dagger", "Tank", "Pixel", "Scrap", "Wolf", "Nails" };
 
 	public override string TileNote( RustPlayer player )
@@ -161,11 +249,26 @@ public class Race : RustPlugin
 		_config = LoadConfig<RaceConfig>();
 		_config.GateMeters = Math.Clamp( _config.GateMeters, 4f, 12f );   // checkpoints are 25 m apart at least
 		_config.MaxRacers = Math.Clamp( _config.MaxRacers, 1, 30 );
+		_config.RingHeight = Math.Clamp( _config.RingHeight, RingMeters + 2f, 120f );   // minicopters fly up to 175 m
 		_data = LoadData<RaceData>();
 		for ( var i = 0; i < Paints.Length; i++ )
 		{
 			DefineVehicle( new PluginVehicle { Name = $"{CarName} {i + 1}", Base = "Catamount", Skin = "none", Paint = $"catamount_body={Paints[i]}", NoSeats = true, NoStorages = true } );
 			WorldVehicles( new PluginWorldVehicle { Vehicle = $"{CarName} {i + 1}", Count = 0 } );   // none along the roads
+		}
+		ReadMaps();
+		foreach ( var circuit in _data.Circuits )
+		{
+			if ( circuit.Pieces.Count == 0 ) continue;
+			var why = Measure( circuit );   // the file may have been edited
+			if ( why != "" ) Log.Warning( $"[Race] {circuit.Name}: {why}" );
+		}
+		if ( !_data.Delivered )
+		{
+			_data.Delivered = true;
+			Deliver( "Easy Loop", EasyLoop, new Vector3( 24803f, 61732f, 5167f ) );
+			Deliver( "Ramp Run", RampRun, new Vector3( 25000f, 60551f, 5195f ) );
+			SaveData( _data );
 		}
 		AddCommand( "race", OnCommand, "Car races", false, "join | leave | reset" );
 		AddTile( new PluginTile { Label = "Race", Command = "/race", Icon = "sports_score", Category = "Play", Description = "Car races" } );
@@ -174,12 +277,33 @@ public class Race : RustPlugin
 		Sweep();
 		Every( 0.2f, Tick );   // a car covers 6 m in that time: a second would miss a checkpoint
 		After( 30f, Sweep );
+		After( 1f, Addons );   // they load after this plugin; every plugin starts again when one comes or goes
+	}
+
+	/// <summary>The vehicles of the addons that run here, with nothing to ride along or to carry.</summary>
+	void Addons()
+	{
+		foreach ( var name in Extras )
+		{
+			if ( !HasPlugin( "Rust" + name ) ) continue;
+			DefineVehicle( new PluginVehicle { Name = $"Race {name}", Base = name, NoSeats = true, NoStorages = true } );
+			WorldVehicles( new PluginWorldVehicle { Vehicle = $"Race {name}", Count = 0 } );
+			_vehicles.Add( name );
+		}
+		if ( _vehicles.Count > 1 ) List();
+	}
+
+	bool IsRaceCar( Vehicle car )
+	{
+		if ( car.Name.StartsWith( CarName ) ) return true;
+		foreach ( var name in Extras ) if ( car.Name == $"Race {name}" ) return true;
+		return false;
 	}
 
 	/// <summary>Race cars on the island: an older version of this plugin made them there, and a crash left them in the world's save.</summary>
 	void Sweep()
 	{
-		foreach ( var car in Vehicles.ToList() ) if ( car.Name.StartsWith( CarName ) && RoomOf( car.GameObject ) == null ) RemoveVehicle( car );
+		foreach ( var car in Vehicles.ToList() ) if ( IsRaceCar( car ) && RoomOf( car.GameObject ) == null ) RemoveVehicle( car );
 	}
 
 	/// <summary>The race this player drives in, null: none. Out of the room by something else, they already have their own things: not emptied again.</summary>
@@ -218,9 +342,11 @@ public class Race : RustPlugin
 	string Short( string name ) => (name.Length > 16 ? name.Substring( 0, 16 ) : name).Replace( "|", " " );
 	float Clock( RaceMatch m ) => (float)(RealTime.NowDouble - m.GoAt);
 	/// <summary>Checkpoints from GO to the finish, the start included.</summary>
-	int Total( RaceMatch m ) => m.Circuit.Points.Count * m.Laps + 1;
-	Vector3 Gate( RaceMatch m, int passed ) => m.Circuit.Points[passed % m.Circuit.Points.Count];
-	string LapsOf( RaceMatch m ) => m.Laps == 1 ? "1 lap" : $"{m.Laps} laps";
+	int Total( RaceMatch m ) => m.Gates.Count * m.Laps + 1;
+	Vector3 Gate( RaceMatch m, int passed ) => m.Gates[passed % m.Gates.Count];
+	string LapsOf( RaceMatch m ) => (m.Laps == 1 ? "1 lap" : $"{m.Laps} laps") + (m.Vehicle == ByCar ? "" : $", {m.Vehicle.ToLowerInvariant()}");
+	/// <summary>The circuit of a race, with the vehicle when it is not the car: records are kept for each.</summary>
+	string TrackOf( RaceMatch m ) => m.Vehicle == ByCar ? m.Circuit.Name : $"{m.Circuit.Name} ({m.Vehicle.ToLowerInvariant()})";
 	/// <summary>With its number: the window only sends letters and digits, two names could look the same.</summary>
 	const string AnyCircuit = "Random circuit";
 	string LabelOf( int index ) => $"{index + 1}. {_data.Circuits[index].Name}";
@@ -231,15 +357,23 @@ public class Race : RustPlugin
 		return $"{hundredths / 6000}:{hundredths / 100 % 60:00}.{hundredths % 100:00}";
 	}
 
-	/// <summary>SteamIDs of a circuit's records, the fastest first.</summary>
-	List<string> Fastest( RaceCircuit circuit, int count )
+	/// <summary>SteamID → best lap of a circuit with that vehicle.</summary>
+	Dictionary<string, float> Records( RaceCircuit circuit, string vehicle )
+	{
+		if ( vehicle == ByCar ) return circuit.Best;
+		if ( !circuit.Others.ContainsKey( vehicle ) ) circuit.Others[vehicle] = new Dictionary<string, float>();
+		return circuit.Others[vehicle];
+	}
+
+	/// <summary>SteamIDs of the best laps, the fastest first.</summary>
+	List<string> Fastest( Dictionary<string, float> laps, int count )
 	{
 		var ranked = new List<string>();
-		var left = new List<string>( circuit.Best.Keys );
+		var left = new List<string>( laps.Keys );
 		while ( ranked.Count < count && left.Count > 0 )
 		{
 			var best = left[0];
-			foreach ( var id in left ) if ( circuit.Best[id] < circuit.Best[best] ) best = id;
+			foreach ( var id in left ) if ( laps[id] < laps[best] ) best = id;
 			left.Remove( best );
 			ranked.Add( best );
 		}
@@ -247,6 +381,36 @@ public class Race : RustPlugin
 	}
 
 	// ------------------------------------------------------------------ the Games window
+
+	/// <summary>The tracks of MapMaker are circuits like the others; one whose checkpoints moved loses its records.</summary>
+	void ReadMaps()
+	{
+		var told = CallPlugin( "MapMaker", "maps", "race" );
+		if ( told == null ) return;   // not running: the records wait for it
+		var names = new List<string>( told.Split( '\n', StringSplitOptions.RemoveEmptyEntries ) );
+		for ( var i = _data.Circuits.Count - 1; i >= 0; i-- )
+			if ( _data.Circuits[i].Map && !names.Contains( _data.Circuits[i].Name ) ) { _data.Shelved.Add( _data.Circuits[i] ); _data.Circuits.RemoveAt( i ); }
+		for ( var i = _data.Shelved.Count - 1; i >= 0; i-- )
+			if ( names.Contains( _data.Shelved[i].Name ) ) { _data.Circuits.Add( _data.Shelved[i] ); _data.Shelved.RemoveAt( i ); }
+		foreach ( var name in names )
+		{
+			var points = new List<Vector3>();
+			foreach ( var t in PluginMap.Read( CallPlugin( "MapMaker", "places", name ) ) ) if ( t.Type == "checkpoint" ) points.Add( new Vector3( t.X, t.Y, t.Z ) );
+			var known = MapCircuit( name );
+			var same = known != null && known.Points.Count == points.Count;
+			for ( var i = 0; same && i < points.Count; i++ ) if ( known.Points[i].Distance( points[i] ) > 1f ) same = false;
+			if ( same ) continue;
+			if ( known != null ) _data.Circuits.Remove( known );
+			_data.Circuits.Add( new RaceCircuit { Name = name, Points = points, Map = true } );
+		}
+		SaveData( _data );
+	}
+
+	RaceCircuit MapCircuit( string name )
+	{
+		foreach ( var c in _data.Circuits ) if ( c.Map && c.Name == name ) return c;
+		return null;
+	}
 
 	/// <summary>The races in the Games window, with the circuits of now.</summary>
 	void List()
@@ -262,10 +426,12 @@ public class Race : RustPlugin
 		fields.Add( new PluginMenuField { Id = "laps", Label = "Laps", Type = "slider", Min = 1f, Max = 5f, Value = "3" } );
 		fields.Add( new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They come until there are this many racers", Type = "slider", Min = 0, Max = Math.Min( _names.Count, _config.MaxRacers ), Value = _config.Bots.ToString() } );
 		fields.AddRange( SkyFields() );
+		// last: the words of a typed command keep their places
+		if ( _vehicles.Count > 1 ) fields.Add( new PluginMenuField { Id = "vehicle", Label = "Vehicle", Hint = _vehicles.Contains( ByCopter ) ? "Minicopter: rings to fly through, no bots" : "", Type = "choice", Value = ByCar, Options = new List<string>( _vehicles ) } );
 		ListGame( new PluginGameInfo
 		{
 			Title = "Race", Command = "race", Icon = "sports_score", Color = Accent, Description = "Your car waits on the grid. You lose nothing, and come back where you were.",
-			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields,
+			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = 1, MaxPlayers = _config.MaxRacers,
 			Pages = new List<PluginTile>
 			{
 				new PluginTile { Label = "Start now", Icon = "play_arrow", Command = "/race start", Description = "For who opened the race, alone or with others" },
@@ -300,11 +466,15 @@ public class Race : RustPlugin
 		var m = new RaceMatch { Id = _lastId.ToString(), Private = isPrivate, Circuit = _data.Circuits[0], Until = RealTime.Now + _config.LobbySeconds, Sky = options, Fill = _config.Bots };
 		for ( var i = 0; i < _data.Circuits.Count; i++ ) if ( LabelOf( i ) == options["circuit"] ) m.Circuit = _data.Circuits[i];
 		if ( options["circuit"] == AnyCircuit ) m.Circuit = _data.Circuits[Game.Random.Int( 0, _data.Circuits.Count - 1 )];
+		if ( m.Circuit.Map && !HasPlugin( "MapMaker" ) ) { Reply( player, "This track needs the MapMaker plugin." ); return; }
+		if ( m.Circuit.Points.Count < 2 ) { Reply( player, $"{m.Circuit.Name} cannot be raced: an admin must put its pieces right." ); return; }
 		string laps = options["laps"];   // a typed word: the script engine wants it for an out argument
 		int n;
 		if ( int.TryParse( laps, out n ) ) m.Laps = n;
 		string fill = options["bots"];
 		if ( int.TryParse( fill, out n ) ) m.Fill = n;
+		if ( options.ContainsKey( "vehicle" ) && _vehicles.Contains( options["vehicle"] ) ) m.Vehicle = options["vehicle"];
+		if ( m.Vehicle == ByCopter ) m.Fill = 0;   // bots drive, they do not fly
 		if ( m.Fill > 1 && Players.Count() == 1 ) m.Until = RealTime.Now + 5f;   // only bots to wait for
 		_matches.Add( m );
 		Join( player, m );
@@ -351,6 +521,7 @@ public class Race : RustPlugin
 		else if ( what == "" || !IsAdmin( p ) ) ShowGames( p );
 		else if ( what == "new" ) NewCircuit( p, cmd.Args );
 		else if ( what == "point" ) AddPoint( p );
+		else if ( what == "piece" ) AddPiece( p, cmd.Args );
 		else if ( what == "save" ) SaveCircuit( p );
 		else if ( what == "delete" )
 		{
@@ -387,7 +558,7 @@ public class Race : RustPlugin
 		for ( var i = 0; i < _data.Circuits.Count; i++ )
 		{
 			var circuit = _data.Circuits[i];
-			var first = Fastest( circuit, 1 );
+			var first = Fastest( circuit.Best, 1 );
 			menu.Buttons.Add( new PluginMenuButton { Label = LabelOf( i ), Description = first.Count == 0 ? "No lap yet" : $"Record by {NameOf( first[0] )}", Icon = "sports_score",
 				Note = first.Count == 0 ? "" : Lap( circuit.Best[first[0]] ), Command = $"/race circuit {i + 1}" } );
 		}
@@ -397,18 +568,28 @@ public class Race : RustPlugin
 
 	void CircuitMenu( RustPlayer p, RaceCircuit circuit )
 	{
+		if ( circuit.Points.Count == 0 ) { Reply( p, $"{circuit.Name}: {Measure( circuit )}" ); return; }
 		var meters = 0;
 		for ( var i = 0; i < circuit.Points.Count; i++ ) meters += Meters( circuit.Points[i], circuit.Points[(i + 1) % circuit.Points.Count] );
+		if ( circuit.Pieces.Count > 0 ) meters = (int)Assemble( circuit.Pieces, circuit.At, circuit.Yaw ).Meters;
 		var menu = new PluginMenu { Title = circuit.Name, Icon = "sports_score", Color = Accent, Text = $"Starts in {MapCell( circuit.Points[0] )}." };
 		menu.Stats.Add( new PluginMenuStat { Label = "Lap", Value = $"{meters:#,0} m", Icon = "route", Color = Accent } );
 		menu.Stats.Add( new PluginMenuStat { Label = "Checkpoints", Value = circuit.Points.Count.ToString(), Icon = "flag", Color = Accent } );
 		menu.Stats.Add( new PluginMenuStat { Label = "My best", Value = circuit.Best.ContainsKey( p.SteamId ) ? Lap( circuit.Best[p.SteamId] ) : "-", Icon = "timer", Color = "#ffd200" } );
-		var rank = 0;
-		foreach ( var id in Fastest( circuit, 8 ) )
+		// also those of an addon that does not run now
+		var vehicles = new List<string> { ByCar };
+		vehicles.AddRange( circuit.Others.Keys );
+		foreach ( var vehicle in vehicles )
 		{
-			rank++;
-			menu.Buttons.Add( new PluginMenuButton { Group = "Best laps", Label = $"{rank}. {NameOf( id )}", Note = Lap( circuit.Best[id] ), Icon = rank == 1 ? "emoji_events" : "timer", Color = rank == 1 ? "#ffd200" : "",
-				Selected = id == p.SteamId } );
+			var laps = Records( circuit, vehicle );
+			if ( vehicle != ByCar && laps.ContainsKey( p.SteamId ) ) menu.Stats.Add( new PluginMenuStat { Label = $"My best, {vehicle.ToLowerInvariant()}", Value = Lap( laps[p.SteamId] ), Icon = "timer", Color = "#ffd200" } );
+			var rank = 0;
+			foreach ( var id in Fastest( laps, 8 ) )
+			{
+				rank++;
+				menu.Buttons.Add( new PluginMenuButton { Group = vehicle == ByCar ? "Best laps" : $"Best laps, {vehicle.ToLowerInvariant()}", Label = $"{rank}. {NameOf( id )}", Note = Lap( laps[id] ), Icon = rank == 1 ? "emoji_events" : "timer", Color = rank == 1 ? "#ffd200" : "",
+					Selected = id == p.SteamId } );
+			}
 		}
 		menu.Buttons.Add( new PluginMenuButton { Label = "Back", Icon = "arrow_back", Command = "/race circuits" } );
 		ShowMenu( p, menu );
@@ -416,22 +597,28 @@ public class Race : RustPlugin
 
 	// ------------------------------------------------------------------ circuits (admins)
 
+	string Title( string name )
+	{
+		name = name.Replace( "<", "" ).Replace( ">", "" ).Trim();
+		return name.Length > 24 ? name.Substring( 0, 24 ) : name;
+	}
+
 	void NewCircuit( RustPlayer p, string[] args )
 	{
 		var name = "";
 		for ( var i = 1; i < args.Length; i++ ) name += (i > 1 ? " " : "") + args[i];
-		name = name.Replace( "<", "" ).Replace( ">", "" ).Trim();
-		if ( name.Length > 24 ) name = name.Substring( 0, 24 );
+		name = Title( name );
 		if ( name == "" ) { Reply( p, "Give it a name: /race new <name>" ); return; }
 		ClearDraft();
 		_draft = new RaceCircuit { Name = name };
 		_draftBy = p.SteamId;
-		Reply( p, $"<color={Accent}>{name}</color>: go to the start line, facing the race, and type /race point." );
+		Reply( p, $"<color={Accent}>{name}</color>: go to the start line, facing the race, and type /race point. On flat ground, /race piece straight 50 assembles a track instead." );
 	}
 
 	void AddPoint( RustPlayer p )
 	{
 		if ( _draft == null || _draftBy != p.SteamId ) { Reply( p, "Start with /race new <name>." ); return; }
+		if ( _draft.Pieces.Count > 0 ) { Reply( p, "This track is made of pieces, which set its checkpoints." ); return; }
 		var count = _draft.Points.Count;
 		if ( count >= MostPoints ) { Reply( p, $"{MostPoints} checkpoints is the most. /race save" ); return; }
 		if ( count > 0 && Meters( _draft.Points[count - 1], p.WorldPosition ) < 25 ) { Reply( p, "Too close to the last one: 25 m at least." ); return; }
@@ -440,9 +627,39 @@ public class Race : RustPlugin
 		Reply( p, count == 0 ? "Start line set. Drive, and /race point at each checkpoint." : $"Checkpoint {count} set. /race save to finish: the lap closes at the start line." );
 	}
 
+	/// <summary>"/race piece straight 50", or several with ";" between them; "/race piece undo" takes the last one away.</summary>
+	void AddPiece( RustPlayer p, string[] args )
+	{
+		if ( _draft == null || _draftBy != p.SteamId ) { Reply( p, "Start with /race new <name>." ); return; }
+		if ( _draft.Points.Count > 0 ) { Reply( p, "This circuit has checkpoints: /race new <name> for a track of pieces." ); return; }
+		if ( _draft.Pieces.Count == 0 )
+		{
+			_draft.At = p.WorldPosition;
+			_draft.Yaw = p.Controller.EyeAngles.yaw;
+		}
+		var words = "";
+		for ( var i = 1; i < args.Length; i++ ) words += args[i] + " ";
+		var pieces = new List<string>( _draft.Pieces );
+		if ( words.Trim().ToLowerInvariant() != "undo" ) pieces.AddRange( Split( words ) );
+		else if ( pieces.Count > 0 ) pieces.RemoveAt( pieces.Count - 1 );
+		var track = Assemble( pieces, _draft.At, _draft.Yaw );
+		if ( track.Error != "" ) { Reply( p, track.Error ); return; }
+		_draft.Pieces = pieces;
+		SetMarker( p, "draft0", _draft.At + Vector3.Up * 60f, "Start", "flag", Accent );
+		SetMarker( p, "draft1", track.Spots[track.Spots.Count - 1].At + Vector3.Up * 60f, "End", "flag", Accent );
+		Reply( p, $"{pieces.Count} pieces, {(int)track.Meters} m. " + (track.Open == "" ? "The lap is closed: /race save" : track.Open) );
+	}
+
 	void SaveCircuit( RustPlayer p )
 	{
 		if ( _draft == null || _draftBy != p.SteamId ) { Reply( p, "Start with /race new <name>." ); return; }
+		if ( _draft.Pieces.Count > 0 )
+		{
+			var why = Keep( _draft );
+			Reply( p, why != "" ? why : $"<color={Accent}>{_draft.Name}</color> is ready. /race to try it." );
+			if ( why == "" ) ClearDraft();
+			return;
+		}
 		var count = _draft.Points.Count;
 		// a last checkpoint on the start line: the lap closes there by itself
 		if ( count > 1 && Meters( _draft.Points[0], _draft.Points[count - 1] ) < 25 )
@@ -468,9 +685,301 @@ public class Race : RustPlugin
 	{
 		foreach ( var p in Players )
 			if ( p.SteamId == _draftBy && _draft != null )
-				for ( var i = 0; i < _draft.Points.Count; i++ ) RemoveMarker( p, $"draft{i}" );
+				for ( var i = 0; i < Math.Max( 2, _draft.Points.Count ); i++ ) RemoveMarker( p, $"draft{i}" );
 		_draft = null;
 		_draftBy = "";
+	}
+
+	// ------------------------------------------------------------------ assembled tracks
+
+	List<string> Split( string pieces )
+	{
+		while ( pieces.Contains( "  " ) ) pieces = pieces.Replace( "  ", " " );
+		var list = new List<string>();
+		foreach ( var part in pieces.Split( ';' ) ) if ( part.Trim() != "" ) list.Add( part.Trim().ToLowerInvariant() );
+		return list;
+	}
+
+	void Deliver( string name, string pieces, Vector3 at )
+	{
+		foreach ( var circuit in _data.Circuits ) if ( circuit.Name == name ) return;
+		Keep( new RaceCircuit { Name = name, Pieces = Split( pieces ), At = at, Yaw = 90f } );
+	}
+
+	/// <summary>Its checkpoints from its pieces; why it is not a lap, "" when it is one.</summary>
+	string Measure( RaceCircuit circuit )
+	{
+		var track = Assemble( circuit.Pieces, circuit.At, circuit.Yaw );
+		circuit.Points = new List<Vector3>();
+		if ( track.Error != "" || track.Open != "" ) return track.Error + track.Open;
+		foreach ( var gate in track.Gates ) circuit.Points.Add( track.Spots[gate].At );
+		return "";
+	}
+
+	/// <summary>Saves an assembled track, in the place of the one of that name; "", or why not. The same track again keeps its records.</summary>
+	string Keep( RaceCircuit track )
+	{
+		var why = Measure( track );
+		if ( why != "" ) return why;
+		for ( var i = _data.Circuits.Count - 1; i >= 0; i-- )
+		{
+			var old = _data.Circuits[i];
+			if ( old.Name != track.Name ) continue;
+			if ( old.At == track.At && old.Yaw == track.Yaw && string.Join( ";", old.Pieces ) == string.Join( ";", track.Pieces ) ) return "";
+			_data.Circuits.RemoveAt( i );
+		}
+		_data.Circuits.Add( track );
+		SaveData( _data );
+		List();
+		return "";
+	}
+
+	/// <summary>Another plugin adds a track: CallPlugin( "Race", "track", name, "x,y,z" of the start line, its yaw, "straight 50; curve 90 22; ..." ). "ok", or why not.</summary>
+	public override string OnPluginCall( string method, string[] args )
+	{
+		if ( method == "mapschanged" ) { ReadMaps(); List(); }
+		if ( method != "track" ) return null;
+		float yaw = 0f;
+		if ( args.Length < 4 || Title( args[0] ) == "" || !float.TryParse( args[2], out yaw ) ) return "Give a name, a position, a yaw and the pieces.";
+		var at = Vector3.Parse( args[1] );
+		if ( at == Vector3.Zero ) return "The position is x,y,z.";
+		var why = Keep( new RaceCircuit { Name = Title( args[0] ), At = at, Yaw = yaw, Pieces = Split( args[3] ) } );
+		return why == "" ? "ok" : why;
+	}
+
+	/// <summary>A number of a piece; -1000 when it is missing, not a number or out of bounds.</summary>
+	float Size( string[] words, int index, float min, float max )
+	{
+		float n = 0f;
+		if ( index >= words.Length || !float.TryParse( words[index], out n ) || !(n >= min && n <= max) ) return -1000f;
+		return n;
+	}
+
+	/// <summary>Flat, at the height of the start line: Grounded puts it on the ground.</summary>
+	RaceTrack Assemble( List<string> pieces, Vector3 at, float yaw )
+	{
+		var track = new RaceTrack();
+		track.Spots.Add( new RaceSpot { At = at, Yaw = yaw } );
+		var ramps = new List<float>();   // where each one starts
+		var ends = new List<int>();      // spots where a checkpoint may be
+		var busy = 0f;                   // where the last jump or barrier ends
+		var kind = "";
+		for ( var i = 0; i < pieces.Count; i++ )
+		{
+			var words = pieces[i].Split( ' ' );
+			var before = kind;
+			kind = words[0];
+			var last = track.Spots.Count - 1;
+			var from = track.Spots[last];
+			var ok = before != "ramp" || kind == "landing";
+			if ( kind == "straight" )
+			{
+				var meters = Size( words, 1, 5f, 300f );
+				if ( meters < 0f ) ok = false;
+				else Go( track, meters, 0f, 0f );
+			}
+			else if ( kind == "curve" )
+			{
+				var degrees = Size( words, 1, -180f, 180f );
+				var radius = Size( words, 2, 15f, 100f );
+				if ( Math.Abs( degrees ) > 180f || Math.Abs( degrees ) < 10f || radius < 0f ) ok = false;
+				else Go( track, Math.Abs( degrees ) * MathF.PI / 180f * radius, degrees, 0f );
+			}
+			else if ( kind == "ramp" || kind == "landing" )
+			{
+				var degrees = Size( words, 1, 8f, 20f );
+				var height = Size( words, 2, 0.5f, 4f );
+				var air = kind == "ramp" ? 0f : Size( words, 3, 1f, 12f );
+				if ( degrees < 0f || height < 0f || air < 0f || (kind == "landing" && before != "ramp") ) ok = false;
+				else
+				{
+					var slope = height / MathF.Tan( degrees * MathF.PI / 180f );
+					if ( kind == "ramp" )
+					{
+						ramps.Add( from.Along );
+						Go( track, slope, 0f, height );
+						track.Spots[track.Spots.Count - 1].Foot = last;
+					}
+					else
+					{
+						Go( track, air, 0f, height );
+						var top = track.Spots[track.Spots.Count - 1];
+						Go( track, slope, 0f, 0f );
+						top.Foot = track.Spots.Count - 1;
+						busy = track.Meters;
+					}
+				}
+			}
+			else if ( kind == "barrier" && words.Length > 1 && (words[1] == "left" || words[1] == "right") )
+			{
+				from.Tires = words[1] == "left" ? 1 : -1;
+				busy = track.Meters;
+			}
+			else ok = false;
+			if ( !ok )
+			{
+				track.Error = before == "ramp" && kind != "landing" ? $"Piece {i + 1}: a landing comes right after a ramp." : $"Piece {i + 1}, {pieces[i]}: not possible here. {PieceHelp}.";
+				return track;
+			}
+			var next = i + 1 < pieces.Count ? pieces[i + 1] : "";
+			if ( kind != "ramp" && kind != "barrier" && !next.StartsWith( "barrier" ) ) ends.Add( track.Spots.Count - 1 );
+		}
+		if ( track.Meters > LongestTrack ) { track.Error = $"{track.Meters:0} m: {LongestTrack:0} m is the most."; return track; }
+		track.Open = WhyOpen( track, ramps, busy, kind );
+		if ( track.Open != "" ) return track;
+		track.Spots.RemoveAt( track.Spots.Count - 1 );   // the start line again
+		track.Gates.Add( 0 );
+		foreach ( var end in ends )
+		{
+			if ( end >= track.Spots.Count || track.Gates.Count >= MostPoints ) continue;
+			var along = track.Spots[end].Along;
+			if ( along - track.Spots[track.Gates[track.Gates.Count - 1]].Along < 25f || track.Meters - along < 25f ) continue;
+			var near = false;
+			foreach ( var ramp in ramps ) if ( ramp >= along - 1f && ramp - along < RunUp ) near = true;
+			if ( !near ) track.Gates.Add( end );
+		}
+		if ( track.Gates.Count < 2 ) track.Open = "No place for a checkpoint: 25 m from the start line, 40 m before a ramp.";
+		return track;
+	}
+
+	string WhyOpen( RaceTrack track, List<float> ramps, float busy, string kind )
+	{
+		if ( kind == "ramp" ) return "A landing comes next.";
+		var first = track.Spots[0];
+		var end = track.Spots[track.Spots.Count - 1];
+		var off = end.At - first.At;
+		var turn = Rotation.FromYaw( first.Yaw );
+		var ahead = off.Dot( turn.Forward ) / M;
+		var left = off.Dot( turn.Left ) / M;
+		var turned = (end.Yaw - first.Yaw) % 360f;
+		if ( turned < 0f ) turned += 360f;
+		if ( track.Meters < 1f || off.Length > 3f * M || (turned > 5f && turned < 355f) )
+			return $"It ends {Math.Abs( ahead ):0} m {(ahead < 0f ? "behind" : "ahead of")} the start line and {Math.Abs( left ):0} m to its {(left < 0f ? "right" : "left")}, turned {turned:0}° from it: bring it back there.";
+		if ( ramps.Count > 0 && ramps[0] < RunUp ) return $"Leave {RunUp:0} m between the start line and the first ramp.";
+		if ( track.Meters - busy < GridRoad ) return $"Leave {GridRoad:0} m without a jump or a barrier before the start line, for the grid.";
+		return "";
+	}
+
+	/// <summary>The spots of a piece: so many meters, turned by so many degrees, up to that height over the ground.</summary>
+	void Go( RaceTrack track, float meters, float degrees, float up )
+	{
+		var from = track.Spots[track.Spots.Count - 1];
+		var steps = (int)MathF.Ceiling( meters / 3f );
+		// of the arc of one step
+		var half = Math.Abs( degrees ) / steps * MathF.PI / 360f;
+		var chord = meters / steps * (half == 0f ? 1f : MathF.Sin( half ) / half);
+		var at = from.At;
+		for ( var i = 1; i <= steps; i++ )
+		{
+			at += Rotation.FromYaw( from.Yaw + degrees * (i - 0.5f) / steps ).Forward * chord * M;
+			track.Spots.Add( new RaceSpot { At = at, Yaw = from.Yaw + degrees * i / steps, Along = from.Along + meters * i / steps, Up = from.Up + (up - from.Up) * i / steps } );
+		}
+		track.Meters = from.Along + meters;
+	}
+
+	/// <summary>The track of a race on the ground of its room, its road as high as its ramps. Each spot is looked for from the height of the one before.</summary>
+	RaceTrack Grounded( RaceMatch m )
+	{
+		var track = Assemble( m.Circuit.Pieces, m.Circuit.At, m.Circuit.Yaw );
+		var ground = m.Circuit.At.z;
+		foreach ( var spot in track.Spots )
+		{
+			ground = Ground( m, spot.At.WithZ( ground ) ).z;
+			spot.At = spot.At.WithZ( ground + spot.Up * M );
+		}
+		return track;
+	}
+
+	void Build( RaceMatch m )
+	{
+		m.Room.SetGrass( false );   // it hides the foot of the ramps and the tires
+		Walls( m, 1f );
+		Walls( m, -1f );
+		foreach ( var spot in m.Track.Spots )
+		{
+			if ( spot.Foot >= 0 ) Deck( m, spot.At, m.Track.Spots[spot.Foot].At );
+			var left = Rotation.FromYaw( spot.Yaw ).Left;
+			for ( var i = 0; i < 4 && spot.Tires != 0; i++ ) m.Room.SpawnProp( Tires, Ground( m, spot.At + left * spot.Tires * (0.9f + 1.4f * i) * M ), spot.Yaw );
+		}
+	}
+
+	/// <summary>A side of the road, walls end to end all around it, each as steep as the ground under it.</summary>
+	void Walls( RaceMatch m, float side )
+	{
+		var edge = new List<Vector3>();
+		foreach ( var spot in m.Track.Spots ) edge.Add( spot.At + Vector3.Down * spot.Up * M + Rotation.FromYaw( spot.Yaw ).Left * side * (HalfRoad + 0.2f) * M );
+		var total = 0f;
+		for ( var i = 0; i < edge.Count; i++ ) total += (edge[(i + 1) % edge.Count] - edge[i]).WithZ( 0f ).Length;
+		var count = (int)MathF.Ceiling( total / (9.6f * M) );
+		var joints = new List<Vector3>();
+		var next = 0f;   // from this spot to the next joint
+		for ( var i = 0; i < edge.Count; i++ )
+		{
+			var way = edge[(i + 1) % edge.Count] - edge[i];
+			var length = way.WithZ( 0f ).Length;
+			while ( next < length && joints.Count < count )
+			{
+				joints.Add( Ground( m, edge[i] + way * (next / length) ) );
+				next += total / count;
+			}
+			next -= length;
+		}
+		for ( var i = 0; i < joints.Count; i++ )
+		{
+			var way = joints[(i + 1) % joints.Count] - joints[i];
+			var slope = MathF.Atan2( way.z, way.WithZ( 0f ).Length ) * 180f / MathF.PI;
+			m.Room.SpawnProp( SideWall, joints[i] + way * 0.5f + Vector3.Down * 2.8f * M, Rotation.LookAt( way.WithZ( 0f ) ).Yaw() + 90f, true, 0f, -slope );
+		}
+	}
+
+	/// <summary>A ramp or a landing, from its top down to the ground and under it: two slabs side by side, 11.6 m in all.</summary>
+	void Deck( RaceMatch m, Vector3 top, Vector3 foot )
+	{
+		var way = foot - top;
+		var yaw = Rotation.LookAt( way.WithZ( 0f ) ).Yaw();
+		var down = MathF.Atan2( -way.z, way.WithZ( 0f ).Length ) * 180f / MathF.PI;
+		for ( var roll = -90f; roll <= 90f; roll += 180f )
+		{
+			// the wall lies on its face: its front is up, its top outwards
+			var turn = Rotation.From( down - 90f, yaw, roll );
+			m.Room.SpawnProp( Slab, top + way.Normal * 16.6f * M - turn.Forward * 0.84f * M + turn.Up * 0.19f * M, yaw, true, down - 90f, roll );
+		}
+	}
+
+	/// <summary>The last spot of an assembled track before that many meters from the start line; from its end when negative.</summary>
+	int SpotAt( RaceTrack track, float meters )
+	{
+		meters = meters % track.Meters;
+		if ( meters < 0f ) meters += track.Meters;
+		var best = 0;
+		for ( var i = 0; i < track.Spots.Count; i++ ) if ( track.Spots[i].Along <= meters ) best = i;
+		return best;
+	}
+
+	/// <summary>On its roof or its side, off the assembled track, or down in the gap of a jump: it does not get out of there by itself.</summary>
+	bool Lost( RaceMatch m, RacePlayer f )
+	{
+		if ( f.Car.WorldRotation.Up.z < 0f || (f.Car.Tipped && f.Car.TrackedSpeed < 3f * M) ) return true;
+		if ( m.Track == null ) return false;
+		var spots = m.Track.Spots;
+		var at = f.Car.WorldPosition;
+		var near = f.Spot;
+		for ( var i = -10; i <= 20; i++ )   // around the last one: the other side of the lap may pass close by
+		{
+			var index = (f.Spot + i + spots.Count * 10) % spots.Count;
+			if ( (spots[index].At - at).WithZ( 0f ).Length < (spots[near].At - at).WithZ( 0f ).Length ) near = index;
+		}
+		f.Spot = near;
+		var spot = spots[near];
+		return (spot.At - at).WithZ( 0f ).Length > (HalfRoad + 1f) * M || (spot.Up > 1f && spot.At.z - at.z > spot.Up * 0.6f * M);
+	}
+
+	/// <summary>Five times a second: a car that cannot go on for 3 seconds is put back at the last checkpoint.</summary>
+	void Rescue( RaceMatch m, RacePlayer f )
+	{
+		if ( f.Car == null || !f.Car.IsValid() || !Lost( m, f ) ) f.LostAt = 0f;
+		else if ( f.LostAt == 0f ) f.LostAt = RealTime.Now;
+		else if ( RealTime.Now - f.LostAt >= 3f ) Place( m, f );
 	}
 
 	// ------------------------------------------------------------------ lobby
@@ -482,7 +991,7 @@ public class Race : RustPlugin
 		m.Queue.Add( p.SteamId );
 		_data.Names[p.SteamId] = p.DisplayName;
 		Reply( p, "Go on with what you were doing: the race takes you when it starts." + (m.Queue.Count == 1 ? " <b>/race start</b> starts it now." : "") );
-		if ( m.Queue.Count == 1 && !m.Private ) Invite( p, m, $"<b>{p.DisplayName}</b> opens a <color={Accent}>race</color> on {m.Circuit.Name}." );
+		if ( m.Queue.Count == 1 && !m.Private ) Invite( p, m, $"<b>{p.DisplayName}</b> opens a <color={Accent}>race</color> on {TrackOf( m )}." );
 		Lobby();
 	}
 
@@ -520,6 +1029,20 @@ public class Race : RustPlugin
 
 	void StartRace( RaceMatch m )
 	{
+		if ( m.Circuit.Map )
+		{
+			// its builder may have changed it, or taken it away, while the racers waited
+			var now = HasPlugin( "MapMaker" ) ? MapCircuit( m.Circuit.Name ) : null;
+			if ( now == null )
+			{
+				foreach ( var p in Players ) if ( m.Queue.Contains( p.SteamId ) ) Reply( p, "The race is off: its track is gone." );
+				m.Queue.Clear();
+				Lobby();
+				_matches.Remove( m );
+				return;
+			}
+			m.Circuit = now;
+		}
 		var ready = new List<RustPlayer>();
 		foreach ( var p in Players )
 		{
@@ -539,8 +1062,27 @@ public class Race : RustPlugin
 		var reach = 0f;
 		foreach ( var point in m.Circuit.Points ) reach = Math.Max( reach, Meters( point, m.Circuit.Points[0] ) );
 		m.Room.AddZone( "track", m.Circuit.Points[0], reach + 300f, 1000f ).NoRadiation = true;
-		for ( var i = 0; i < m.Circuit.Points.Count; i++ )
-			SetLight( m.Room.SpawnText( m.Circuit.Points[i] + Vector3.Up * 130f, i == 0 ? "START" : i.ToString(), Accent, 90f, 150f ), Accent, 15f );
+		var flies = m.Vehicle == ByCopter;
+		var points = m.Circuit.Points;
+		if ( m.Circuit.Pieces.Count > 0 )
+		{
+			var track = Grounded( m );
+			points = new List<Vector3>();
+			foreach ( var gate in track.Gates ) points.Add( track.Spots[gate].At );
+			if ( !flies ) m.Track = track;
+		}
+		if ( m.Circuit.Map ) CallPlugin( "MapMaker", "load", m.Circuit.Name, m.Room.Id.ToString() );
+		if ( flies ) Rings( m, points );
+		else if ( m.Circuit.Map ) m.Gates.AddRange( points );   // already on the ground, or on one of its objects
+		else
+			foreach ( var point in points )
+			{
+				var ground = Ground( m, point );
+				m.Gates.Add( point.z - ground.z > 5f * M ? ground : point );   // marked in the air, for the minicopters
+			}
+		if ( m.Track != null ) Build( m );
+		for ( var i = 0; i < m.Gates.Count; i++ )
+			SetLight( m.Room.SpawnText( m.Gates[i] + Vector3.Up * (flies ? (RingMeters + 2f) * M : 130f), i == 0 ? "START" : i.ToString(), Accent, 90f, 150f ), Accent, 15f );
 		// from above the track, towards the grid
 		var ahead = (m.Circuit.Points[1] - m.Circuit.Points[0]).WithZ( 0f ).Normal;
 		m.Room.Cameras.Add( new WatchCamera( m.Circuit.Points[0] + ahead * 500f + Vector3.Up * 300f, 20f, Rotation.LookAt( ahead * -1f ).Yaw() ) );
@@ -554,10 +1096,33 @@ public class Race : RustPlugin
 			ShowNext( m, f );
 			SetButton( p, "reset", "Back to the last checkpoint", "/race reset", 4 );
 			SetMinimap( p, new PluginMinimap { Meters = 400f, Vehicles = true, Monuments = false, Beds = false } );
-			Notify( p, new PluginNotice { Id = "race", Style = "banner", Place = "top", Title = m.Circuit.Name, Text = LapsOf( m ) + ". Stuck: plugin key 4 (N) or /race reset", Icon = "sports_score", Color = Accent, Seconds = _config.GridSeconds - 1f, Sound = "plugin_start" } );
+			Notify( p, new PluginNotice { Id = "race", Style = "banner", Place = "top", Title = m.Circuit.Name, Text = LapsOf( m ) + (flies ? ". Through every ring, in order" : "") + ". Stuck: plugin key 4 (N) or /race reset", Icon = "sports_score", Color = Accent, Seconds = _config.GridSeconds - 1f, Sound = "plugin_start" } );
 		}
 		CheckDone( m );
 		if ( m.In.Count > 0 ) AddBots( m );
+	}
+
+	/// <summary>The checkpoints of a minicopter race: each is an upright ring across the way from the one before to the next.</summary>
+	void Rings( RaceMatch m, List<Vector3> points )
+	{
+		for ( var i = 0; i < points.Count; i++ )
+		{
+			var ground = Ground( m, points[i] );
+			var marked = points[i].z - ground.z > (RingMeters + 2f) * M;
+			var middle = marked ? points[i] : ground + Vector3.Up * _config.RingHeight * M;
+			var next = points[(i + 1) % points.Count];
+			var way = (next - points[(i + points.Count - 1) % points.Count]).WithZ( 0f );
+			if ( way.Length < M ) way = (next - points[i]).WithZ( 0f );   // there and back between two
+			var yaw = Rotation.LookAt( way ).Yaw();
+			m.Gates.Add( middle );
+			m.Rings.Add( yaw );
+			for ( var roll = 0f; roll < 360f; roll += 45f )
+			{
+				var turn = Rotation.From( 0f, yaw, roll );
+				var bar = m.Room.SpawnProp( Pillar, middle + (turn.Left * RingMeters - turn.Up * 3.24f) * M, yaw, false, 0f, roll );   // its foot is at its origin
+				if ( bar != null ) SetPropLook( bar, i == 0 ? "#ffffff" : Accent, 1.7f );
+			}
+		}
 	}
 
 	/// <summary>Behind the players on the grid.</summary>
@@ -589,7 +1154,11 @@ public class Race : RustPlugin
 			f.MovedAt = RealTime.Now;
 		}
 		else if ( RealTime.Now - Math.Max( f.MovedAt, f.ResetAt ) > 8f ) { Place( m, f ); return; }
-		f.Car.DriveTo( Gate( m, f.Passed.Count ), Gate( m, f.Passed.Count + 1 ), f.Pace );
+		if ( m.Track == null ) { f.Car.DriveTo( Gate( m, f.Passed.Count ), Gate( m, f.Passed.Count + 1 ), f.Pace ); return; }
+		// along the middle of the road, looking further ahead the faster it goes
+		var here = m.Track.Spots[f.Spot].Along;
+		var ahead = 8f + Math.Max( 0f, f.Car.ForwardSpeed ) * 0.6f;
+		f.Car.DriveTo( m.Track.Spots[SpotAt( m.Track, here + ahead )].At, m.Track.Spots[SpotAt( m.Track, here + ahead * 2f )].At, f.Pace );
 	}
 
 	/// <summary>A bot's car goes with its driver.</summary>
@@ -609,6 +1178,7 @@ public class Race : RustPlugin
 	void Place( RaceMatch m, RacePlayer f )
 	{
 		f.ResetAt = RealTime.Now;
+		f.LostAt = 0f;
 		f.Drove = false;
 		if ( f.P == null ) RemoveBotCar( f );
 		var old = f.Car;
@@ -618,11 +1188,19 @@ public class Race : RustPlugin
 		var from = Gate( m, passed - 1 );
 		var way = (Gate( m, passed ) - from).WithZ( 0f ).Normal;
 		var yaw = Rotation.LookAt( way ).Yaw();
-		var left = Rotation.FromYaw( yaw ).Left;
 		var at = from;
-		if ( passed == 1 ) at = from - way * (6f + f.Slot / 2 * 9f) * 39.37f + left * (f.Slot % 2 == 0 ? 3f : -3f) * 39.37f;
+		var behind = passed == 1 ? 6f + f.Slot / 2 * 9f : 0f;   // the grid
+		if ( m.Track == null ) at -= way * behind * M;
+		else
+		{
+			f.Spot = passed == 1 ? SpotAt( m.Track, -behind ) : m.Track.Gates[(passed - 1) % m.Track.Gates.Count];
+			at = m.Track.Spots[f.Spot].At;
+			yaw = m.Track.Spots[f.Spot].Yaw;
+		}
+		var left = Rotation.FromYaw( yaw ).Left;
+		if ( passed == 1 ) at += left * (f.Slot % 2 == 0 ? 1f : -1f) * (m.Vehicle == ByCopter ? 5f : 3f) * M;
 		at = Ground( m, at );
-		f.Car = m.Room.SpawnVehicle( $"{CarName} {f.Slot % Paints.Length + 1}", at + Vector3.Up * 40f, yaw, 0 );
+		f.Car = m.Room.SpawnVehicle( m.Vehicle == ByCar ? $"{CarName} {f.Slot % Paints.Length + 1}" : $"Race {m.Vehicle}", at + Vector3.Up * 40f, yaw, 0 );
 		if ( f.Car != null && m.State == "race" ) f.Car.FreeFuel = true;
 		if ( f.P == null )
 		{
@@ -632,6 +1210,8 @@ public class Race : RustPlugin
 			if ( f.Body != null ) DriveBot( f.Body, f.Car );
 			return;
 		}
+		f.P.LegInjury = 0f;
+		f.P.Bleeding = 0f;
 		f.P.Teleport( Ground( m, at + left * 90f ) + Vector3.Up * 10f );
 		LookAt( f.P, at + Vector3.Up * 40f );
 	}
@@ -639,7 +1219,14 @@ public class Race : RustPlugin
 	/// <summary>The ground under a point, for this room: what was built or parked on the island is not there.</summary>
 	Vector3 Ground( RaceMatch m, Vector3 at )
 	{
-		var hit = RoomTrace.RunIn( Scene.Trace.Ray( at + Vector3.Up * 200f, at + Vector3.Down * 2000f ).WithoutTags( "player", "trigger", "animal", "ragdoll" ), m.Room.Id );
+		var top = at + Vector3.Up * 200f;
+		if ( m.Circuit.Map )
+		{
+			// under a ceiling of the map, not on it
+			var roof = RoomTrace.RunIn( Scene.Trace.Ray( at + Vector3.Up * 30f, top ).WithoutTags( "player", "trigger", "animal", "ragdoll" ), m.Room.Id );
+			if ( roof.Hit ) top = roof.EndPosition;
+		}
+		var hit = RoomTrace.RunIn( Scene.Trace.Ray( top, at + Vector3.Down * 8000f ).WithoutTags( "player", "trigger", "animal", "ragdoll" ), m.Room.Id );
 		return hit.Hit ? hit.EndPosition : at;
 	}
 
@@ -666,7 +1253,11 @@ public class Race : RustPlugin
 				CheckDone( m );
 			}
 			foreach ( var f in m.Bots ) if ( m.State == "race" && !f.Done ) Drive( m, f );
-			foreach ( var f in All( m ) ) if ( m.State == "race" && !f.Done ) Follow( m, f );
+			foreach ( var f in All( m ) )
+			{
+				if ( m.State == "race" && !f.Done ) Follow( m, f );
+				if ( m.State == "race" && !f.Done ) Rescue( m, f );
+			}
 			if ( _ticks % 5 == 0 ) Second( m );
 		}
 		if ( _ticks % 5 != 0 ) return;
@@ -687,6 +1278,7 @@ public class Race : RustPlugin
 		if ( m.State == "race" && RealTime.Now >= m.Until ) { End( m ); return; }
 		foreach ( var f in new List<RacePlayer>( m.In.Values ) )
 		{
+			if ( !f.P.IsDead && f.P.DrivingVehicle == null ) f.P.LegInjury = 0f;   // thrown off a bike: with a bad leg nobody gets back on
 			if ( f.P.IsDead ) Respawn( f.P );
 			else if ( !f.Done && f.P.DrivingVehicle == null && RealTime.Now - f.ResetAt > 1f && (m.State == "race" || !NeedsGo()) && SeatPlayer( f.P, f.Car ) ) continue;
 			else if ( !f.Done && RealTime.Now - f.ResetAt > 5f && (f.Car == null || !f.Car.IsValid() || Meters( f.Car.WorldPosition, f.P.WorldPosition ) > 15) ) Place( m, f );
@@ -714,7 +1306,7 @@ public class Race : RustPlugin
 	{
 		var drives = f.Car != null && f.Car.IsValid() && (f.P == null || f.Car.Driver == f.P);
 		var now = Clock( m );
-		var at = drives ? f.Car.WorldPosition.WithZ( 0f ) : Vector3.Zero;
+		var at = drives ? f.Car.WorldPosition : Vector3.Zero;
 		var from = f.Last;
 		var since = f.LastAt;
 		var moved = drives && f.Drove;
@@ -722,17 +1314,35 @@ public class Race : RustPlugin
 		f.Last = at;
 		f.LastAt = now;
 		if ( !moved ) return;
-		var gate = Gate( m, f.Passed.Count ).WithZ( 0f );
+		var share = m.Vehicle == ByCopter ? ThroughRing( m, f.Passed.Count, from, at ) : NearGate( m, f.Passed.Count, from.WithZ( 0f ), at.WithZ( 0f ) );
+		if ( share >= 0f ) Pass( m, f, since + (now - since) * share );
+	}
+
+	/// <summary>Share of the way at which a car was the nearest to a checkpoint; -1: not near enough.</summary>
+	float NearGate( RaceMatch m, int passed, Vector3 from, Vector3 at )
+	{
+		var gate = Gate( m, passed ).WithZ( 0f );
 		var way = at - from;
 		var share = way.LengthSquared < 0.01f ? 1f : Math.Clamp( (gate - from).Dot( way ) / way.LengthSquared, 0f, 1f );
-		if ( (from + way * share).Distance( gate ) > _config.GateMeters * 39.37f ) return;
-		Pass( m, f, since + (now - since) * share );
+		return (from + way * share).Distance( gate ) > _config.GateMeters * 39.37f ? -1f : share;
+	}
+
+	/// <summary>Share of the way at which a minicopter went through a ring, from either side; -1: it did not.</summary>
+	float ThroughRing( RaceMatch m, int passed, Vector3 from, Vector3 at )
+	{
+		var middle = Gate( m, passed );
+		var across = Rotation.FromYaw( m.Rings[passed % m.Rings.Count] ).Forward;
+		var before = (from - middle).Dot( across );
+		var after = (at - middle).Dot( across );
+		if ( before == after || before * after > 0f ) return -1f;
+		var share = before / (before - after);
+		return (from + (at - from) * share).Distance( middle ) > RingMeters * M ? -1f : share;
 	}
 
 	void Pass( RaceMatch m, RacePlayer f, float time )
 	{
 		f.Passed.Add( time );
-		var gates = m.Circuit.Points.Count;
+		var gates = m.Gates.Count;
 		var lapDone = (f.Passed.Count - 1) % gates == 0;
 		if ( f.P == null )
 		{
@@ -750,11 +1360,12 @@ public class Race : RustPlugin
 		RemoveMarker( f.P, "next" );
 		m.Places++;
 		var place = m.Places;
+		m.Scores[f.P.SteamId] = -place;
 		Notify( f.P, new PluginNotice { Id = "race", Style = "banner", Place = "top", Title = m.In.Count + m.Bots.Count == 1 ? "Finished" : $"Finished, place {place}", Text = $"{Lap( time )}, best lap {Lap( f.BestLap )}", Icon = "emoji_events", Color = place == 1 ? "#ffd200" : Accent, Seconds = 7f, Sound = place == 1 && m.In.Count > 1 ? "plugin_cheer" : "plugin_win" } );
 		if ( !m.Finished )
 		{
 			FirstDone( m, f );
-			if ( m.In.Count > 1 && !m.Private ) Broadcast( $"<color=#ffd200><b>{f.P.DisplayName}</b></color> wins the race on {m.Circuit.Name} in {Lap( time )}." );
+			if ( m.In.Count > 1 && !m.Private ) Broadcast( $"<color=#ffd200><b>{f.P.DisplayName}</b></color> wins the race on {TrackOf( m )} in {Lap( time )}." );
 		}
 		CheckDone( m );
 		if ( m.State == "race" ) After( 4f, () => { if ( m.State == "race" && MatchOf( f.P ) == m ) WatchOthers( m, f ); } );
@@ -792,22 +1403,23 @@ public class Race : RustPlugin
 	{
 		if ( f.BestLap == 0f || lap < f.BestLap ) f.BestLap = lap;
 		var id = f.P.SteamId;
-		var first = Fastest( m.Circuit, 1 );
+		var laps = Records( m.Circuit, m.Vehicle );
+		var first = Fastest( laps, 1 );
 		// a private race is between friends
-		var record = !m.Private && (first.Count == 0 || lap < m.Circuit.Best[first[0]]);
-		var own = !m.Private && (!m.Circuit.Best.ContainsKey( id ) || lap < m.Circuit.Best[id]);
+		var record = !m.Private && (first.Count == 0 || lap < laps[first[0]]);
+		var own = !m.Private && (!laps.ContainsKey( id ) || lap < laps[id]);
 		if ( own )
 		{
-			m.Circuit.Best[id] = lap;
+			laps[id] = lap;
 			SaveData( _data );
 		}
 		Notify( f.P, new PluginNotice { Id = "lap", Title = Lap( lap ), Text = record ? "Circuit record" : own ? "Your best lap" : "", Icon = "timer", Color = record ? "#ffd200" : Accent, Seconds = 5f, Sound = record ? "plugin_streak_2" : "plugin_level" } );
-		if ( record && first.Count > 0 ) Broadcast( $"<b>{f.P.DisplayName}</b> sets the lap record of {m.Circuit.Name}: <color={Accent}>{Lap( lap )}</color>." );
+		if ( record && first.Count > 0 ) Broadcast( $"<b>{f.P.DisplayName}</b> sets the lap record of {TrackOf( m )}: <color={Accent}>{Lap( lap )}</color>." );
 	}
 
 	void ShowNext( RaceMatch m, RacePlayer f )
 	{
-		var number = f.Passed.Count % m.Circuit.Points.Count;
+		var number = f.Passed.Count % m.Gates.Count;
 		var label = number > 0 ? $"Checkpoint {number}" : f.Passed.Count + 1 == Total( m ) ? "Finish" : "Start line";
 		SetMarker( f.P, "next", Gate( m, f.Passed.Count ) + Vector3.Up * 80f, label, "sports_score", Accent );
 	}
@@ -832,7 +1444,7 @@ public class Race : RustPlugin
 			var last = best.Passed.Count - 1;
 			var tenths = (int)((best.Passed[last] - leader.Passed[last]) * 10f);
 			var gap = best.Done ? Lap( best.Passed[last] ) : best == leader ? "-" : $"+{tenths / 10}.{tenths % 10}";
-			rows.Add( $"<color={Inks[best.Slot % Inks.Length]}>{rows.Count + 1}.</color> {Short( NameOf( best ) )}|{Math.Min( m.Laps, last / m.Circuit.Points.Count + 1 )}/{m.Laps}|{gap}" );
+			rows.Add( $"<color={Inks[best.Slot % Inks.Length]}>{rows.Count + 1}.</color> {Short( NameOf( best ) )}|{Math.Min( m.Laps, last / m.Gates.Count + 1 )}/{m.Laps}|{gap}" );
 		}
 		var audience = m.Room.Players;
 		foreach ( var p in m.Room.Watchers ) if ( !audience.Contains( p ) ) audience.Add( p );
@@ -865,6 +1477,8 @@ public class Race : RustPlugin
 		foreach ( var f in m.Bots ) if ( f.Car != null && f.Car.IsValid() ) f.Car.StopDriving();
 		foreach ( var f in m.In.Values )
 			if ( !f.Done ) Notify( f.P, new PluginNotice { Id = "race", Style = "banner", Place = "top", Title = "The race is over", Text = "Back home in {time}", Icon = "sports_score", Color = Accent, Seconds = 7f, Sound = "plugin_lose" } );
+		foreach ( var f in m.In.Values ) if ( !f.Done ) m.Scores[f.P.SteamId] = f.Passed.Count - 10000;   // after those who finished, the farthest first
+		MatchOver( m.Id, m.Scores );
 		After( 7f, () => { if ( _matches.Contains( m ) ) Finish( m ); } );
 	}
 
@@ -982,13 +1596,13 @@ public class Race : RustPlugin
 		m.In[player.SteamId].Drove = false;
 	}
 
-	public override bool? CanDamageVehicle( Vehicle vehicle, RustLegacy.DamageInfo info ) => vehicle.Name.StartsWith( CarName ) ? false : null;
+	public override bool? CanDamageVehicle( Vehicle vehicle, RustLegacy.DamageInfo info ) => IsRaceCar( vehicle ) ? false : null;
 
 	/// <summary>Their own car only, and nobody else takes it.</summary>
 	public override bool? CanEnterVehicle( RustPlayer player, Vehicle vehicle )
 	{
 		var m = MatchOf( player );
-		if ( m == null ) return vehicle.Name.StartsWith( CarName ) ? false : null;
+		if ( m == null ) return IsRaceCar( vehicle ) ? false : null;
 		return m.In[player.SteamId].Car == vehicle && (m.State == "race" || (m.State == "grid" && !NeedsGo()));
 	}
 

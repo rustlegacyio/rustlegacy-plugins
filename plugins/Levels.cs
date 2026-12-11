@@ -1,4 +1,4 @@
-// Levels: experience for gathering, hunting, zombies, AI survivors and player kills. 100 x your level XP to go up; a death
+// Levels: experience for gathering, crafting, hunting, zombies, AI survivors and player kills. 100 x your level XP to go up; a death
 // costs a quarter of the XP of the level under way, never a level. Each level gives a skill point, spent in /skills.
 //   /skills (or /level)        your level and your skills: one click spends a point. Tabs: Top players, How to earn
 //   /skills xp <player> <n>    admins: give experience
@@ -24,6 +24,8 @@ public class LevelsConfig
 	public float DeathLoss { get; set; } = 0.25f;
 	/// <summary>XP for 100 resources gathered (wood, ore, meat...).</summary>
 	public float GatherXpPer100 { get; set; } = 10f;
+	/// <summary>XP for a minute of crafting, counted on the recipe's own time: a fast-craft server or a workbench gives neither more nor less.</summary>
+	public float CraftXpPerMinute { get; set; } = 10f;
 	public float SmallAnimalXp { get; set; } = 5f;
 	/// <summary>Wolves, bears and mutants.</summary>
 	public float PredatorXp { get; set; } = 25f;
@@ -87,7 +89,7 @@ public class Levels : RustPlugin
 	const string Accent = "#ccff00";
 	const int MaxRank = 5;
 
-	public override string Description => "Levels earned by gathering, hunting and fighting, and skill points to spend. /skills";
+	public override string Description => "Levels earned by gathering, crafting, hunting and fighting, and skill points to spend. /skills";
 
 	LevelsConfig _config;
 	LevelsData _data;
@@ -261,6 +263,13 @@ public class Levels : RustPlugin
 		var whole = (int)bonus;
 		_carry[key] = bonus - whole;
 		return amount + whole;
+	}
+
+	public override void OnCrafted( RustPlayer player, ItemDefinition item, int count )
+	{
+		if ( Playing( player ) != "" ) return;
+		var recipe = RecipeOf( item.DisplayTitle );
+		if ( recipe != null ) AddXp( player, recipe.Duration * count / Math.Max( 1, recipe.Amount ) / 60f * _config.CraftXpPerMinute );
 	}
 
 	public override void OnAnimalKilled( string kind, string species, Vector3 position, RustPlayer killer, RustLegacy.DamageInfo info )
@@ -482,6 +491,7 @@ public class Levels : RustPlugin
 	{
 		var menu = Window( p, "earn" );
 		Line( menu, "Gathering", "Wood, ore, stones, carcasses", "forest", _config.GatherXpPer100, " per 100" );
+		Line( menu, "Crafting", "Long recipes are worth more", "construction", _config.CraftXpPerMinute, " per minute" );
 		Line( menu, "Small game", "Chickens, rabbits, boars, stags", "pets", _config.SmallAnimalXp, "" );
 		Line( menu, "Predators", "Wolves, bears, mutants", "pets", _config.PredatorXp, "" );
 		Line( menu, "Zombies", "Every kind of them", "coronavirus", _config.ZombieXp, "" );

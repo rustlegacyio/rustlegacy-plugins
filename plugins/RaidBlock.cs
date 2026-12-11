@@ -27,16 +27,32 @@ public class RaidBlockConfig
 	/// <summary>Hours, UTC. From 20 to 2 ends the next morning; the same hour twice: all day.</summary>
 	public int RaidFromHour { get; set; } = 18;
 	public int RaidToHour { get; set; } = 23;
-	/// <summary>Raids a player may start each day (UTC); a raid counts for their whole team. 0: no limit.</summary>
+	/// <summary>Bases a player may raid each day (UTC); a raid counts for their whole team, and going back to the same base the same
+	/// day is the same raid. 0: no limit.</summary>
 	public int MaxRaidsPerDay { get; set; } = 0;
+}
+
+public class RaidBlockBase
+{
+	public string Owner { get; set; } = "";
+	public Vector3 Position { get; set; }
+	/// <summary>The owner's team when the raid began: leaving it meanwhile makes nobody's door another base.</summary>
+	public List<string> Team { get; set; } = new List<string>();
+}
+
+public class RaidBlockCharge
+{
+	public string Owner = "";
+	public Vector3 Position;
+	public long At;
 }
 
 public class RaidBlockData
 {
-	/// <summary>The day the counts are for, in days since 1970.</summary>
+	/// <summary>The day the bases are for, in days since 1970.</summary>
 	public long Day { get; set; }
-	/// <summary>SteamID → raids that day.</summary>
-	public Dictionary<string, int> Raids { get; set; } = new Dictionary<string, int>();
+	/// <summary>SteamID → bases raided that day.</summary>
+	public Dictionary<string, List<RaidBlockBase>> Bases { get; set; } = new Dictionary<string, List<RaidBlockBase>>();
 }
 
 public class RaidBlockRaid
@@ -45,8 +61,6 @@ public class RaidBlockRaid
 	public Vector3 Position;
 	public long Until;
 	public bool Alerted;
-	/// <summary>SteamIDs this raid already counts for (MaxRaidsPerDay).</summary>
-	public List<string> Raiders = new List<string>();
 }
 
 public class RaidBlock : RustPlugin
@@ -63,6 +77,8 @@ public class RaidBlock : RustPlugin
 	readonly Dictionary<string, string> _plaque = new Dictionary<string, string>();
 	/// <summary>SteamID → unix seconds they were last told their explosive does nothing (a blast asks for each piece).</summary>
 	readonly Dictionary<string, long> _told = new Dictionary<string, long>();
+	/// <summary>The charges about to explode: their owner may leave the server before they do.</summary>
+	readonly List<RaidBlockCharge> _charges = new List<RaidBlockCharge>();
 
 	public override string Description => "No teleport, kits or shop near a raid for 5 minutes. /raid";
 
@@ -109,7 +125,11 @@ public class RaidBlock : RustPlugin
 
 	string AttackerId( RustLegacy.DamageInfo info )
 	{
-		if ( info.Attacker == null || !info.Attacker.IsValid() ) return "";
+		if ( info.Attacker == null || !info.Attacker.IsValid() )
+		{
+			foreach ( var charge in _charges ) if ( Now() - charge.At < 60 && Meters( charge.Position, info.Position ) < 1 ) return charge.Owner;
+			return "";
+		}
 		var player = info.Attacker.Components.GetInAncestorsOrSelf<RustPlayer>();
 		return player != null ? player.SteamId : "";
 	}
@@ -139,7 +159,7 @@ public class RaidBlock : RustPlugin
 		if ( attacker != "" && (!_told.ContainsKey( attacker ) || Now() - _told[attacker] >= 10) )
 		{
 			_told[attacker] = Now();
-			Reply( FindPlayer( attacker ), why );
+			if ( FindPlayer( attacker ) != null ) Reply( FindPlayer( attacker ), why );
 		}
 		return false;
 	}
@@ -147,7 +167,8 @@ public class RaidBlock : RustPlugin
 	public override void OnBuildingDestroyed( GameObject target, RustPlayer attacker, RustLegacy.DamageInfo info )
 	{
 		if ( !IsRaid( target, info ) ) return;
-		Count( Explosion( OwnerOf( target ), target.WorldPosition, true ), AttackerId( info ) );
+		Explosion( OwnerOf( target ), target.WorldPosition, true );
+		Count( AttackerId( info ), OwnerOf( target ), target.WorldPosition );
 	}
 
 	/// <summary>A charge that would do nothing stays in the player's inventory.</summary>
@@ -161,6 +182,13 @@ public class RaidBlock : RustPlugin
 		if ( why == "" ) return null;
 		Reply( player, why );
 		return false;
+	}
+
+	public override void OnBuilt( RustPlayer player, GameObject placed )
+	{
+		if ( placed.Components.Get<RustLegacy.TimedExplosive>() == null ) return;
+		for ( var i = _charges.Count - 1; i >= 0; i-- ) if ( Now() - _charges[i].At >= 60 ) _charges.RemoveAt( i );
+		_charges.Add( new RaidBlockCharge { Owner = player.SteamId, Position = placed.WorldPosition, At = Now() } );
 	}
 
 	RaidBlockRaid RaidAt( string owner, Vector3 position )
@@ -255,12 +283,9 @@ public class RaidBlock : RustPlugin
 			var next = NextOpening();
 			return "Raid hours are closed: explosives do nothing to other people's bases." + (next > 0 ? $" They open in <b>{Span( next - Now() )}</b>." : "");
 		}
-		if ( _config.MaxRaidsPerDay <= 0 || attacker == "" ) return "";
-		var raid = RaidAt( owner, position );
-		if ( raid != null && raid.Raiders.Contains( attacker ) ) return "";   // the one they are in
-		foreach ( var id in TeamWith( attacker ) )
-			if ( RaidsToday( id ) >= _config.MaxRaidsPerDay ) return $"Daily raid limit reached ({_config.MaxRaidsPerDay}). It resets at 00:00 UTC.";
-		return "";
+		if ( _config.MaxRaidsPerDay <= 0 || attacker == "" || RaidsToday( attacker ) < _config.MaxRaidsPerDay ) return "";
+		foreach ( var id in TeamWith( attacker ) ) if ( Raided( id, owner, position ) ) return "";   // the raid they are in
+		return $"Daily raid limit reached ({_config.MaxRaidsPerDay}). It resets at 00:00 UTC.";
 	}
 
 	List<string> TeamWith( string steamId )
@@ -270,22 +295,38 @@ public class RaidBlock : RustPlugin
 		return team;
 	}
 
-	int RaidsToday( string steamId ) => _data.Day == Now() / 86400 && _data.Raids.ContainsKey( steamId ) ? _data.Raids[steamId] : 0;
-
-	void Count( RaidBlockRaid raid, string attacker )
+	/// <summary>Raids of the member of their team who did the most: the number the limit is compared with.</summary>
+	int RaidsToday( string steamId )
 	{
-		if ( _config.MaxRaidsPerDay <= 0 || attacker == "" || raid.Raiders.Contains( attacker ) ) return;
-		var today = Now() / 86400;
-		if ( _data.Day != today )
+		var most = 0;
+		if ( _data.Day != Now() / 86400 ) return most;
+		foreach ( var id in TeamWith( steamId ) ) if ( _data.Bases.ContainsKey( id ) ) most = Math.Max( most, _data.Bases[id].Count );
+		return most;
+	}
+
+	/// <summary>Did this player raid this base today? A base holds pieces, doors and boxes of several teammates: any of their things is the same base,
+	/// and so is what stands beside its first destroyed piece, whoever placed it.</summary>
+	bool Raided( string steamId, string owner, Vector3 position )
+	{
+		if ( _data.Day != Now() / 86400 || !_data.Bases.ContainsKey( steamId ) ) return false;
+		foreach ( var known in _data.Bases[steamId] )
+			if ( Meters( known.Position, position ) <= 15 || (Meters( known.Position, position ) <= _config.Radius && (known.Team.Contains( owner ) || Friends( known.Owner, owner ))) ) return true;
+		return false;
+	}
+
+	void Count( string attacker, string owner, Vector3 position )
+	{
+		if ( _config.MaxRaidsPerDay <= 0 || attacker == "" || Raided( attacker, owner, position ) ) return;
+		if ( _data.Day != Now() / 86400 )
 		{
-			_data.Raids.Clear();
-			_data.Day = today;
+			_data.Bases.Clear();
+			_data.Day = Now() / 86400;
 		}
 		foreach ( var id in TeamWith( attacker ) )
 		{
-			if ( raid.Raiders.Contains( id ) ) continue;
-			raid.Raiders.Add( id );
-			_data.Raids[id] = RaidsToday( id ) + 1;
+			if ( Raided( id, owner, position ) ) continue;
+			if ( !_data.Bases.ContainsKey( id ) ) _data.Bases[id] = new List<RaidBlockBase>();
+			_data.Bases[id].Add( new RaidBlockBase { Owner = owner, Position = position, Team = TeamWith( owner ) } );
 		}
 		SaveData( _data );
 	}
@@ -333,7 +374,7 @@ public class RaidBlock : RustPlugin
 		var left = Blocked( p.SteamId );
 		var menu = new PluginMenu { Title = "Raid block", Icon = "gavel", Color = Red };
 		menu.Stats.Add( new PluginMenuStat { Label = "You", Value = left > 0 ? $"Blocked {Clock( left )}" : "Free", Icon = left > 0 ? "lock" : "lock_open", Color = left > 0 ? Red : Green } );
-		if ( _config.MaxRaidsPerDay > 0 ) menu.Stats.Add( new PluginMenuStat { Label = "Your raids today", Value = $"{RaidsToday( p.SteamId )} / {_config.MaxRaidsPerDay}", Icon = "local_fire_department" } );
+		if ( _config.MaxRaidsPerDay > 0 ) menu.Stats.Add( new PluginMenuStat { Label = "Raids today, team included", Value = $"{RaidsToday( p.SteamId )} / {_config.MaxRaidsPerDay}", Icon = "local_fire_department" } );
 		menu.Buttons.Add( new PluginMenuButton { Label = $"{_config.BlockMinutes} min within {_config.Radius:0} m of an explosion", Icon = "my_location",
 			Description = "No teleport, kit, shop or trade. Each destroyed piece starts it again", Tooltip = "/" + string.Join( ", /", _config.Commands ) } );
 		if ( _config.RaidHoursOn )

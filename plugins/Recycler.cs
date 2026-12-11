@@ -1,5 +1,5 @@
 // Recycler: a machine that takes things apart. It gives back half of what an item costs to craft, a quarter when the item is worn (under
-// half its condition) or partly used. E on the machine, or /recycle next to it.
+// half its condition) or partly used. E on the machine, or /recycle next to it. A weapon can be paid in Paper instead.
 // Admins: look at the ground and type /recycler add; /recycler remove takes away the nearest one (10 m).
 // The returns come from the game's own recipes, so a plugin that changes a recipe changes what it returns.
 // Ammo loaded in a weapon is given back. The mods on it are lost: "All" never touches a weapon with mods.
@@ -14,6 +14,14 @@ public class RecyclerConfig
 	public float Share { get; set; } = 0.5f;
 	/// <summary>What a worn item gives, compared with a good one.</summary>
 	public float WornShare { get; set; } = 0.5f;
+	/// <summary>Weapon → Paper it is worth, offered beside its materials (a worn one: times WornShare). Empty: no Paper.
+	/// Half the wood and metal of its recipe, rounded down. 1 Paper: 10 Wood (its own recipe) or 1 Low Quality Metal, as a wall costs
+	/// 4 planks of 10 Wood or 4 of that metal, or 15 Metal Fragments, which make 1 of it. Leather and cloth do not count.</summary>
+	public Dictionary<string, int> Paper { get; set; } = new Dictionary<string, int>
+	{
+		["M4"] = 15, ["Bolt Action Rifle"] = 17, ["MP5A4"] = 10, ["P250"] = 6, ["Shotgun"] = 6, ["9mm Pistol"] = 5,
+		["Revolver"] = 5, ["Pipe Shotgun"] = 3, ["Hunting Bow"] = 1, ["HandCannon"] = 1,
+	};
 	/// <summary>Items the machine refuses, by their name.</summary>
 	public List<string> Refused { get; set; } = new List<string>();
 	/// <summary>How close to the machine, in meters.</summary>
@@ -43,7 +51,7 @@ public class Recycler : RustPlugin
 {
 	const float Meter = 39.37f;
 
-	public override string Description => "A machine that gives back half of what your items cost to craft. E on it, or /recycle beside it.";
+	public override string Description => "A machine that gives back half of what your items cost to craft. Weapons also for Paper. E on it, or /recycle beside it.";
 
 	RecyclerConfig _config;
 	RecyclerData _data;
@@ -135,7 +143,7 @@ public class Recycler : RustPlugin
 			var slot = -1;
 			var itemId = 0;
 			if ( cmd.Arg( 2 ) == "ask" && int.TryParse( cmd.Args[0], out slot ) && Ask( p, slot, cmd.Args[1] ) ) return;
-			if ( cmd.Arg( 2 ) != "ask" && int.TryParse( cmd.Args[0], out slot ) && int.TryParse( cmd.Args[1], out itemId ) ) Recycle( p, slot, itemId, cmd.Arg( 2 ) == "all" );
+			if ( cmd.Arg( 2 ) != "ask" && int.TryParse( cmd.Args[0], out slot ) && int.TryParse( cmd.Args[1], out itemId ) ) Recycle( p, slot, itemId, cmd.Arg( 2 ) == "all", cmd.Arg( 2 ) == "paper" );
 		}
 		Window( p );
 	}
@@ -173,6 +181,16 @@ public class Recycler : RustPlugin
 		return list;
 	}
 
+	/// <summary>What one weapon of this stack is worth in Paper; empty: it is not paid in Paper.</summary>
+	List<RecyclerReturn> Paper( ItemStack stack )
+	{
+		var list = new List<RecyclerReturn>();
+		if ( stack.IsEmpty || stack.Variant != 0 || stack.Definition == null || _config.Refused.Contains( stack.Definition.Title ) || !_config.Paper.ContainsKey( stack.Definition.Title ) ) return list;
+		var amount = (int)(_config.Paper[stack.Definition.Title] * (Worn( stack ) ? _config.WornShare : 1f) + 0.001f);
+		if ( amount > 0 ) list.Add( new RecyclerReturn { Item = "Paper", Amount = amount } );
+		return list;
+	}
+
 	string Text( List<RecyclerReturn> returns )
 	{
 		var text = "";
@@ -186,21 +204,23 @@ public class Recycler : RustPlugin
 		if ( slot < 0 || slot >= PlayerInventory.ArmorStart ) return false;
 		var stack = p.Inventory.Get( slot );
 		var returns = Returns( stack );
-		if ( returns.Count == 0 || stack.ItemId.ToString() != itemId ) return false;
-		var menu = new PluginMenu { Title = $"Recycle {stack.Definition.Title}?", Icon = "recycling", Color = _config.Tint, KeepOpen = true, Text = $"You get {Text( returns )}." + (stack.UsedModSlots > 0 ? " Its mods are lost." : "") };
+		var paper = Paper( stack );
+		if ( (returns.Count == 0 && paper.Count == 0) || stack.ItemId.ToString() != itemId ) return false;
+		var menu = new PluginMenu { Title = $"Recycle {stack.Definition.Title}?", Icon = "recycling", Color = _config.Tint, KeepOpen = true, Text = stack.UsedModSlots > 0 ? "Its mods are lost." : "" };
 		menu.Buttons.Add( new PluginMenuButton { Label = "Keep it", Icon = "arrow_back", Command = "/recycle" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Recycle", Icon = "recycling", Color = "#ff5a4d", Command = $"/recycle {slot} {itemId}" } );
+		if ( returns.Count > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = "Recycle", Description = $"You get {Text( returns )}", Icon = "recycling", Color = "#ff5a4d", Command = $"/recycle {slot} {itemId}" } );
+		if ( paper.Count > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = "Recycle for Paper", Description = $"You get {Text( paper )}", Item = "Paper", Color = "#ff5a4d", Command = $"/recycle {slot} {itemId} paper" } );
 		ShowMenu( p, menu );
 		return true;
 	}
 
-	void Recycle( RustPlayer p, int slot, int itemId, bool all )
+	void Recycle( RustPlayer p, int slot, int itemId, bool all, bool paper )
 	{
 		// worn armor is not in the window, and a slot may hold something else since it was drawn
 		if ( slot < 0 || slot >= PlayerInventory.ArmorStart ) return;
 		var stack = p.Inventory.Get( slot );
 		if ( stack.ItemId != itemId ) return;
-		var returns = Returns( stack );
+		var returns = paper ? Paper( stack ) : Returns( stack );
 		if ( returns.Count == 0 ) return;
 		var count = all && stack.UsedModSlots == 0 ? stack.Amount : 1;
 		if ( stack.Definition.IsFirearm && stack.Data > 0 && stack.Definition.AmmoItem != null )
@@ -230,16 +250,17 @@ public class Recycler : RustPlugin
 		{
 			var stack = p.Inventory.Get( i );
 			var returns = Returns( stack );
-			if ( returns.Count == 0 ) continue;
+			var paper = Paper( stack );
+			if ( returns.Count == 0 && paper.Count == 0 ) continue;
 			var title = stack.Definition.Title;
-			var text = Text( returns );
+			var text = Text( returns ) + (returns.Count > 0 && paper.Count > 0 ? ", or " : "") + Text( paper );
 			if ( stack.UsedModSlots > 0 ) text += "  <color=#ff8a2a>its mods are lost</color>";
 			menu.Buttons.Add( new PluginMenuButton
 			{
 				Label = stack.Amount > 1 ? $"{title}  <color=#a8a8a8>x{stack.Amount}</color>" : title, Description = text, Item = title,
-				Note = Worn( stack ) ? "<color=#ff8a2a>Worn</color>" : "Recycle", Command = $"/recycle {i} {stack.ItemId}" + (stack.Definition.MaxStack <= 1 ? " ask" : ""),
+				Note = Worn( stack ) ? "<color=#ff8a2a>Worn</color>" : "Recycle", Command = $"/recycle {i} {stack.ItemId}" + (stack.Definition.MaxStack <= 1 || paper.Count > 0 ? " ask" : ""),
 			} );
-			if ( stack.Amount > 1 ) menu.Buttons.Add( new PluginMenuButton { Label = $"All {stack.Amount}", Icon = "done_all", Command = $"/recycle {i} {stack.ItemId} all", Tooltip = $"Recycle the whole stack of {title}" } );
+			if ( stack.Amount > 1 && returns.Count > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = $"All {stack.Amount}", Icon = "done_all", Command = $"/recycle {i} {stack.ItemId} all", Tooltip = $"Recycle the whole stack of {title}" } );
 		}
 		menu.Text = menu.Buttons.Count == 0 ? "You carry nothing it can take apart." : "Click an item to recycle one.";
 		ShowMenu( p, menu );

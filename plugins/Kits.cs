@@ -23,7 +23,7 @@ public class KitDef
 	public string Permission { get; set; } = "";
 	/// <summary>Minutes before the same player can claim it again; 0: no wait.</summary>
 	public float CooldownMinutes { get; set; } = 30f;
-	/// <summary>Paid with Economy's money; free on a server without Economy.</summary>
+	/// <summary>Paid with Economy's money; closed on a server without Economy, never free.</summary>
 	public int Price { get; set; }
 	/// <summary>Item whose icon the kit shows.</summary>
 	public string Icon { get; set; } = "";
@@ -114,6 +114,9 @@ public class Kits : RustPlugin
 
 	string Price( KitDef kit ) => kit.Price > 0 ? CallPlugin( "Economy", "format", kit.Price.ToString() ) ?? "" : "";
 
+	/// <summary>A paid kit with nobody to take the money.</summary>
+	bool Closed( KitDef kit ) => kit.Price > 0 && !HasPlugin( "Economy" );
+
 	// ------------------------------------------------------------------ players
 
 	void OnKit( ChatCommand cmd )
@@ -165,7 +168,7 @@ public class Kits : RustPlugin
 		var menu = new PluginMenu { Title = "Kits", Icon = "backpack", Color = Accent };
 		foreach ( var kit in _config.Kits )
 		{
-			var allowed = Allowed( p, kit );
+			var allowed = Allowed( p, kit ) && !Closed( kit );
 			menu.Buttons.Add( new PluginMenuButton
 			{
 				Label = $"<b>{kit.Name}</b>",
@@ -174,7 +177,7 @@ public class Kits : RustPlugin
 				Item = kit.Icon,
 				Disabled = !allowed,
 				Wait = allowed ? Wait( p, kit ) : 0f,
-				Note = !allowed ? Locked( kit ) : kit.Price > 0 && Price( kit ) != "" ? Price( kit ) : "Claim",
+				Note = allowed ? (kit.Price > 0 ? Price( kit ) : "Claim") : Allowed( p, kit ) ? "Closed, needs Economy" : Locked( kit ),
 				Tooltip = (kit.Description != "" ? $"{kit.Description}. " : "") + (kit.CooldownMinutes > 0f ? $"Every {Time( (long)(kit.CooldownMinutes * 60f) )}" : "As often as you like"),
 				Color = allowed ? Accent : "",
 			} );
@@ -230,13 +233,15 @@ public class Kits : RustPlugin
 		menu.Fields.Add( new PluginMenuField { Id = "about", Label = "Description", Value = kit.Description, Placeholder = "Wood and tools to build" } );
 		menu.Fields.Add( new PluginMenuField { Id = "who", Label = "For", Type = "choice", Options = who, Value = now } );
 		menu.Fields.Add( new PluginMenuField { Id = "wait", Label = "Minutes between two claims", Type = "number", Value = ((int)kit.CooldownMinutes).ToString() } );
-		if ( HasPlugin( "Economy" ) ) menu.Fields.Add( new PluginMenuField { Id = "price", Label = "Price", Hint = "0: free", Type = "number", Value = kit.Price.ToString() } );
+		// without Economy, only a kit that already has a price shows it: 0 opens it to everyone again
+		var priced = HasPlugin( "Economy" ) || kit.Price > 0;
+		if ( priced ) menu.Fields.Add( new PluginMenuField { Id = "price", Label = "Price", Hint = Closed( kit ) ? "Closed without Economy. 0: free" : "0: free", Type = "number", Value = kit.Price.ToString() } );
 		menu.Fields.Add( new PluginMenuField { Id = "icon", Label = "Icon", Type = "item", Value = kit.Icon } );
 		if ( !fresh ) menu.Fields.Add( new PluginMenuField { Id = "items", Label = "Replace its items", Hint = "By what you carry now", Type = "toggle", Value = "0" } );
 		menu.Buttons.Add( new PluginMenuButton
 		{
 			Label = "Save", Icon = "check", Color = Accent, Bottom = true,
-			Command = $"/kit save {(fresh ? "{name}" : kit.Name)} {{about}} {{who}} {{wait}} {(HasPlugin( "Economy" ) ? "{price}" : kit.Price.ToString())} {{icon}} {(fresh ? "new" : "{items}")}",
+			Command = $"/kit save {(fresh ? "{name}" : kit.Name)} {{about}} {{who}} {{wait}} {(priced ? "{price}" : "0")} {{icon}} {(fresh ? "new" : "{items}")}",
 		} );
 		if ( !fresh ) menu.Buttons.Add( new PluginMenuButton { Label = "Delete this kit", Icon = "delete", Bottom = true, Color = "#ff5a4d", Command = $"/kit ask {kit.Name}" } );
 		ShowMenu( p, menu );
@@ -270,7 +275,7 @@ public class Kits : RustPlugin
 		int.TryParse( cmd.Args[5], out price );
 		kit.CooldownMinutes = Math.Clamp( minutes, 0, 100000 );
 		kit.Price = Math.Clamp( price, 0, 1000000000 );
-		kit.Icon = cmd.Args[6] != "" ? cmd.Args[6] : kit.Items[0].Item;
+		kit.Icon = cmd.Args[6] != "" ? cmd.Args[6] : kit.Items.Count > 0 ? kit.Items[0].Item : "";
 		if ( fresh ) _config.Kits.Add( kit );
 		SaveConfig( _config );
 		Reply( p, $"Kit <b>{kit.Name}</b> saved." );
