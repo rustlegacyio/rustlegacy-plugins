@@ -1081,7 +1081,7 @@ that returns something other than `null` decides.
 | `void OnAnimalKilled( string kind, string species, Vector3 position, RustPlayer killer, DamageInfo info )` | An animal, mutant or zombie was killed (stats, bounties). `kind` and `species` as in `CanSpawnAnimal`; a mob of `DefineMob` gives its own name. `killer` is null when it was not a player. In a script, write `RustLegacy.DamageInfo` |
 | `void OnBotKilled( HostileBot bot, RustPlayer killer, DamageInfo info )` | An AI survivor or an NPC was killed. `killer` is null when it was not a player |
 | `void OnLootBagSpawned( LootSack bag )` | A loot bag fell, already filled: a dead player's, a sleeper's, a mob's, a dropped item's pouch, yours. See **Loot bags** |
-| `bool? CanLoot( RustPlayer player, GameObject container )` | A player is about to open a container (box, crate, furnace, bag, trunk, sleeper) or pick up a dropped item. `false`: they cannot |
+| `bool? CanLoot( RustPlayer player, GameObject container )` | A player is about to open a container (box, crate, furnace, bag, trunk, sleeper) or pick up a dropped item, or a placed object (Pick Up of a box, furnace, bench...). `false`: they cannot |
 | `bool? CanDropItem( RustPlayer player, ItemDefinition item )` | A player is about to throw an item on the ground. `false`: they keep it |
 | `bool? CanBotTarget( HostileBot bot, RustPlayer player )` | A bot (the game's or a plugin's) is about to go after this player: seen, heard, or who hit it. `false`: it ignores them |
 | `bool? CanDamageBot( HostileBot bot, RustLegacy.DamageInfo info )` | A bot is about to lose health. `false`: no damage, and it does not turn round |
