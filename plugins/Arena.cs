@@ -351,7 +351,7 @@ public class Arena : RustPlugin
 		ListGame( new PluginGameInfo
 		{
 			Title = "Arena", Command = "arena", Icon = "my_location", Color = "#ff5040", Description = "PvP training. You lose nothing, and come back where you were.",
-			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, MinPlayers = 2, MaxPlayers = _config.Mode == "rounds" ? Math.Min( _config.MaxPlayers, _config.TeamSize * 2 ) : _config.MaxPlayers,
+			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, MinPlayers = _config.Bots > 1 ? 1 : 2, MaxPlayers = _config.Mode == "rounds" ? Math.Min( _config.MaxPlayers, _config.TeamSize * 2 ) : _config.MaxPlayers,
 			Fields = new List<PluginMenuField> { mode, place, new PluginMenuField { Id = "size", Label = "Team size", Hint = "Rounds: players in each team", Type = "slider", Min = 1, Max = Math.Max( 1, _config.MaxPlayers / 2 ), Value = _config.TeamSize.ToString() }, new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many fighters", Type = "slider", Min = 0, Max = 12, Value = _config.Bots.ToString() } }.Concat( SkyFields() ).ToList(),
 			Pages = new List<PluginTile>
 			{
