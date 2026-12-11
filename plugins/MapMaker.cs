@@ -671,7 +671,7 @@ public class MapMaker : RustPlugin
 	{
 		var map = _maps.ContainsKey( name ) ? _maps[name] : null;
 		var menu = Blank();
-		menu.Text = $"<b>{name}</b>{(map != null ? $": {About( map )}" : "")}{(_wrong.ContainsKey( name ) ? $"\n<color=#ff6a4d>{(map != null ? "Left out" : "Cannot be used")}: {_wrong[name]}</color>" : "")}";
+		menu.Text = $"<b>{name}</b>{(map != null ? $": {About( map )}" : "")}{(_wrong.ContainsKey( name ) ? $"\n<color=#ff6a4d>{(map != null ? "" : "Cannot be used: ")}{_wrong[name]}</color>" : "")}";
 		if ( map != null )
 		{
 			menu.Buttons.Add( new PluginMenuButton { Label = "Change it", Icon = "edit", Command = $"/mapmaker edit {name}" } );
