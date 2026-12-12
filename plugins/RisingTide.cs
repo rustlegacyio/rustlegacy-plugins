@@ -209,6 +209,8 @@ public class RisingTide : RustPlugin
 	bool Endless( TideMatch m ) => Rise( m ) > _config.Steps;
 	/// <summary>The rise going on, else the next one.</summary>
 	int Rise( TideMatch m ) => m.Rising ? m.Step : m.Step + 1;
+	/// <summary>Until the first rise nobody hurts anybody: everyone starts close to the others, the fight was over before the sea had moved.</summary>
+	bool Truce( TideMatch m ) => m.Step == 0;
 	/// <summary>Meters to be above: where that rise ends, or the sea itself when it has no end.</summary>
 	float Safe( TideMatch m ) => Endless( m ) ? m.Room.SeaLevel : m.Levels[Rise( m )];
 
@@ -490,7 +492,7 @@ public class RisingTide : RustPlugin
 		m.Room.SetSea( m.Levels[0], 6f );
 		m.Until = RealTime.Now + _config.CalmSeconds * 1.5f;
 		SpawnCrates( m, _config.Crates + _config.CratesPerPlayer * m.Started );
-		m.Room.NotifyAll( new PluginNotice { Id = "tide", Style = "banner", Place = "top", Title = "Rising Tide", Text = $"{(m.Started == 1 ? "1 player" : $"{m.Started} players")}{(m.Bots.Count == 1 ? ", 1 is a bot" : m.Bots.Count > 1 ? $", {m.Bots.Count} are bots" : "")}. Touching the water kills: find a crate and climb", Icon = "waves", Color = Accent, Seconds = 7f, Sound = "plugin_horn" } );
+		m.Room.NotifyAll( new PluginNotice { Id = "tide", Style = "banner", Place = "top", Title = "Rising Tide", Text = $"{(m.Started == 1 ? "1 player" : $"{m.Started} players")}{(m.Bots.Count == 1 ? ", 1 is a bot" : m.Bots.Count > 1 ? $", {m.Bots.Count} are bots" : "")}. Find a crate and climb: touching the water kills. No fighting before it rises", Icon = "waves", Color = Accent, Seconds = 7f, Sound = "plugin_horn" } );
 		if ( real > 1 && !m.Private ) Broadcast( $"<color={Accent}><b>Rising Tide</b></color> started in {MapCell( m.Center )} with {real} players. <b>/tide</b> to watch, <b>/tide join</b> for the next one." );
 	}
 
@@ -566,7 +568,11 @@ public class RisingTide : RustPlugin
 		var least = Math.Min( 0.5f, (High( Top( m ) ) - low) / (_config.Steps + 1) );   // flat ground: still a rise to see
 		m.Levels.Add( Math.Max( 0f, low - 1f ) );
 		for ( var step = 1; step <= _config.Steps; step++ )
-			m.Levels.Add( Math.Max( m.Levels[step - 1] + least, High( m.Spots[(int)((m.Spots.Count - 1) * 0.97f * step / _config.Steps)] ) ) );
+		{
+			var share = High( m.Spots[(int)((m.Spots.Count - 1) * 0.97f * step / _config.Steps)] );
+			// on a flat top the smallest rises added up and drowned the marked high ground: each leaves room for those after it
+			m.Levels.Add( Math.Min( Math.Max( m.Levels[step - 1] + least, share ), High( Top( m ) ) - least * (_config.Steps - step + 1) ) );
+		}
 		return true;
 	}
 
@@ -703,7 +709,8 @@ public class RisingTide : RustPlugin
 		var bot = b.Body;
 		var safe = Safe( m ) + 0.5f;
 		var low = High( bot.WorldPosition ) < safe;
-		bot.Rush = low || bot.Weapon == null;
+		bot.HoldFire = Truce( m );
+		bot.Rush = low || bot.Weapon == null || Truce( m );
 		if ( b.Crate != null && (!b.Crate.IsValid() || b.Crate.IsEmpty || High( b.Crate.WorldPosition ) < safe) ) b.Crate = null;
 		if ( b.Crate != null && Flat( bot.WorldPosition, b.Crate.WorldPosition ) < 2f )
 		{
@@ -749,13 +756,13 @@ public class RisingTide : RustPlugin
 	public override bool? CanBotTarget( HostileBot bot, RustPlayer player )
 	{
 		var m = MatchOf( bot );
-		return m == null ? null : m.State == "play" && MatchOf( player ) == m && !m.In[player.SteamId].Out;
+		return m == null ? null : m.State == "play" && !Truce( m ) && MatchOf( player ) == m && !m.In[player.SteamId].Out;
 	}
 
 	public override bool? CanDamageBot( HostileBot bot, RustLegacy.DamageInfo info )
 	{
 		var m = MatchOf( bot );
-		return m == null ? null : m.State == "play";
+		return m == null ? null : m.State == "play" && (info.Attacker == null || !Truce( m ));
 	}
 
 	/// <summary>Its bag holds what it found.</summary>
@@ -846,6 +853,7 @@ public class RisingTide : RustPlugin
 			return;
 		}
 		m.Step++;
+		if ( m.Step == 1 ) m.Room.NotifyAll( new PluginNotice { Id = "tide", Style = "banner", Place = "top", Title = "Fight", Text = "The sea is rising: be the last one dry", Icon = "waves", Color = Danger, Seconds = 4f, Sound = "plugin_horn" } );
 		var sea = m.Room.SeaLevel;
 		var to = Endless( m ) ? sea + 400f : m.Levels[m.Step];
 		var seconds = Endless( m ) ? 400f / LastRise : Math.Max( _config.RiseSeconds, (to - sea) / FastestRise );
@@ -885,7 +893,7 @@ public class RisingTide : RustPlugin
 
 	void ShowCard( TideMatch m, RustPlayer p )
 	{
-		var title = m.Rising && Endless( m ) ? "<b>The sea no longer stops</b>" : m.Rising ? "<b>Sea rising</b>  {time}" : "<b>Next rise</b>  {time}";
+		var title = m.Rising && Endless( m ) ? "<b>The sea no longer stops</b>" : m.Rising ? "<b>Sea rising</b>  {time}" : Truce( m ) ? "<b>Truce until it rises</b>  {time}" : "<b>Next rise</b>  {time}";
 		var rows = new List<string> { $"Still dry|<color={Accent}>{Left( m )}</color>" };
 		rows.Add( Endless( m ) ? "Next level|no end" : $"Next level|+{(int)Math.Ceiling( Safe( m ) - m.Room.SeaLevel )} m" );
 		if ( m.In.ContainsKey( p.SteamId ) )
@@ -1006,7 +1014,7 @@ public class RisingTide : RustPlugin
 	{
 		var m = MatchOf( victim );
 		if ( m == null ) return null;
-		if ( m.State != "play" || m.In[victim.SteamId].Out ) return false;
+		if ( m.State != "play" || m.In[victim.SteamId].Out || (info.Attacker != null && Truce( m )) ) return false;
 		return MatchOf( PlayerOf( info.Attacker ) ) == m ? true : null;   // the bots: the room has no one else's
 	}
 

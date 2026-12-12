@@ -511,6 +511,7 @@ wins. Your own inventory, health and position are put aside while you play and g
 - The creator picks the place: a rad town, whose roofs are the last refuge, a hill, or one at random.
 - Everyone starts low with a Rock, in a walled field of 120 m. Crates of weapons, ammo, armor and medkits lie on the way up, and more come
   above the water after each rise. No crafting.
+- Nobody can hurt anybody before the first rise, about 35 seconds in: time for everyone to open a crate and climb.
 - 7 rises, 25 seconds apart. Each takes the same share of the ground, and an alarm says 10 seconds before how many meters it goes up. Then the sea
   never stops again.
 - The card shows the next level and how far above or under it you are. A marker, on the compass too, shows the highest
