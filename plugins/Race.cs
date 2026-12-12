@@ -1574,7 +1574,7 @@ public class Race : RustPlugin
 			left.Remove( best );
 			if ( leader == null ) leader = best;
 			var last = best.Passed.Count - 1;
-			var tenths = (int)((best.Passed[last] - leader.Passed[last]) * 10f);
+			var tenths = Math.Max( 0, (int)((best.Passed[last] - leader.Passed[last]) * 10f) );   // under 0: ahead of the leader there, overtaken since
 			var gap = best.Done ? Lap( best.Passed[last] ) : best == leader ? "-" : $"+{tenths / 10}.{tenths % 10}";
 			rows.Add( $"<color={Inks[best.Slot % Inks.Length]}>{rows.Count + 1}.</color> {Short( NameOf( best ) )}|{Math.Min( m.Laps, last / m.Gates.Count + 1 )}/{m.Laps}|{gap}" );
 		}

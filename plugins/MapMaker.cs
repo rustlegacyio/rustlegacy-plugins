@@ -147,8 +147,9 @@ public class MapMaker : RustPlugin
 	{
 		foreach ( var s in _sessions.ToList() )
 		{
-			if ( s.P == null || !s.Room.Has( s.P ) ) End( s );
-			else Keep( s );
+			if ( s.P == null || !s.Room.Has( s.P ) ) { End( s ); continue; }
+			s.P.Radiation = 0f;   // an hour of building near a rad town would kill them
+			Keep( s );
 		}
 	}
 
@@ -381,7 +382,8 @@ public class MapMaker : RustPlugin
 		StartPlacing( s.P, new PluginPlacing
 		{
 			Model = o.Model, Label = o.Name, Reach = 60f, Piece = o.Piece, Floor = o.Piece != "" ? FloorOf( s.Map ) : null,
-			Sunk = o.Piece == "center" && (o.Name.EndsWith( "foundation" ) || o.Name.EndsWith( "ceiling" )) ? 4f : 0f, Over = o.Name.EndsWith( "ceiling" ),
+			// a foundation stands 50 cm out of the ground: flush with it, the grass hides it
+			Sunk = o.Piece != "center" ? 0f : o.Name.EndsWith( "ceiling" ) ? 4f : o.Name.EndsWith( "foundation" ) ? 3.5f : 0f, Over = o.Name.EndsWith( "ceiling" ),
 		} );
 	}
 
