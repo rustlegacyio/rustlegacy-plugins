@@ -155,6 +155,9 @@ public class HordeMatch
 	/// <summary>Bots helped: no rewards, nothing for the best survivors.</summary>
 	public bool Helped { get; set; }
 	public List<Animal> Mobs { get; set; } = new List<Animal>();
+	/// <summary>How close each mob (its Id) came to somebody, and the RealTime it did.</summary>
+	public Dictionary<string, float> Closest { get; set; } = new Dictionary<string, float>();
+	public Dictionary<string, float> ClosestAt { get; set; } = new Dictionary<string, float>();
 	/// <summary>Mobs of the wave still to appear, by name.</summary>
 	public List<string> Coming { get; set; } = new List<string>();
 	/// <summary>"break", "wave" or "over".</summary>
@@ -574,7 +577,8 @@ public class Horde : RustPlugin
 		m.Until = RealTime.Now + _config.WaveSeconds;
 		var boss = m.Wave % 5 == 0;
 		var fighters = m.In.Count + m.Bots.Count;
-		var count = Math.Min( 80, 4 + m.Wave * 2 + fighters * (1 + m.Wave / 2) );
+		// a third of the pack against one alone, two thirds against two
+		var count = Math.Min( 80, (4 + m.Wave * 2) * Math.Min( 3, fighters ) / 3 + fighters * (1 + m.Wave / 2) );
 		for ( var i = 0; i < count; i++ )
 		{
 			var name = "Horde Zombie";
@@ -777,14 +781,33 @@ public class Horde : RustPlugin
 		return best;
 	}
 
-	/// <summary>No mob out of the field; one that lost track of the players is sent after the nearest.</summary>
+	/// <summary>A mob finds no way round a big building and walks up and down behind its wall for good: true when it came no closer to anybody for 8 s,
+	/// 12 s when somebody is right there.</summary>
+	bool IsStuck( HordeMatch m, Animal mob, List<GameObject> standing )
+	{
+		if ( standing.Count == 0 ) return false;
+		var id = mob.Id.ToString();
+		var away = float.MaxValue;
+		foreach ( var body in standing ) away = Math.Min( away, body.WorldPosition.Distance( mob.WorldPosition ) );
+		if ( m.Closest.ContainsKey( id ) && away > m.Closest[id] - 2f * 39.37f )
+		{
+			if ( RealTime.Now - m.ClosestAt[id] < (away < 3f * 39.37f ? 12f : 8f) ) return false;
+			m.Closest.Remove( id );
+			return true;
+		}
+		m.Closest[id] = away;
+		m.ClosestAt[id] = RealTime.Now;
+		return false;
+	}
+
+	/// <summary>No mob out of the field or stuck; one that lost track of the players is sent after the nearest.</summary>
 	void HoldMobs( HordeMatch m )
 	{
 		var standing = Bodies( m );
 		foreach ( var mob in m.Mobs )
 		{
 			if ( !Alive( mob ) ) continue;
-			if ( !m.Field.Contains( mob.WorldPosition ) )
+			if ( !m.Field.Contains( mob.WorldPosition ) || IsStuck( m, mob, standing ) )
 			{
 				var spot = FarSpot( m );
 				if ( spot != null ) mob.WorldPosition = spot.Value + Vector3.Up * 10f;

@@ -66,9 +66,9 @@ public class InfectionPlayer
 	public int Turned { get; set; }
 	/// <summary>RealTime a bot goes to another place, or comes back as a zombie.</summary>
 	public float NextAt { get; set; }
-	/// <summary>A bot's zombie: where it last moved on from, and since when it has stayed around there.</summary>
-	public Vector3 Held { get; set; }
-	public float HeldAt { get; set; }
+	/// <summary>A bot's zombie: how close it came to a survivor, and the RealTime it did.</summary>
+	public float Closest { get; set; } = float.MaxValue;
+	public float ClosestAt { get; set; }
 	public int Outside { get; set; }
 }
 
@@ -617,19 +617,24 @@ public class Infection : RustPlugin
 			else if ( RealTime.Now >= f.NextAt )
 			{
 				f.Mob = m.Room.SpawnMob( ZombieOf( m ).Name, FarSpot( m ) );
-				f.HeldAt = RealTime.Now;
+				f.Closest = float.MaxValue;
 			}
 			return;
 		}
 		if ( !m.Field.Contains( f.Mob.WorldPosition ) ) f.Mob.WorldPosition = FarSpot( m );
 		var prey = Nearest( m, false, f.Mob.WorldPosition );
-		// a mob finds no way round a big building and stands behind its wall for good
-		if ( f.Mob.WorldPosition.Distance( f.Held ) > 3f * 39.37f || (prey != null && prey.WorldPosition.Distance( f.Mob.WorldPosition ) < 3f * 39.37f) )
+		// a mob finds no way round a big building and walks up and down behind its wall for good
+		var away = prey == null ? 0f : prey.WorldPosition.Distance( f.Mob.WorldPosition );
+		if ( away < f.Closest - 2f * 39.37f )
 		{
-			f.Held = f.Mob.WorldPosition;
-			f.HeldAt = RealTime.Now;
+			f.Closest = away;
+			f.ClosestAt = RealTime.Now;
 		}
-		else if ( prey != null && RealTime.Now - f.HeldAt > 5f && NearSpot( m, prey ) is Vector3 open ) f.Mob.WorldPosition = open;
+		else if ( prey != null && RealTime.Now - f.ClosestAt > (away < 3f * 39.37f ? 12f : 6f) && NearSpot( m, prey ) is Vector3 open )
+		{
+			f.Mob.WorldPosition = open;
+			f.Closest = float.MaxValue;
+		}
 		// a blow of 0 from them: the mob turns on them, unless it already hunts someone
 		if ( prey != null && prey.WorldPosition.Distance( f.Mob.WorldPosition ) > 400f ) f.Mob.TakeDamage( new RustLegacy.DamageInfo( 0f, RustLegacy.DamageType.Melee, prey, f.Mob.WorldPosition ) );
 	}
