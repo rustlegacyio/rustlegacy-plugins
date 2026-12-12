@@ -799,6 +799,8 @@ public class PropHunt : RustPlugin
 		if ( found ) by.Points++;
 		foreach ( var other in m.In.Values )
 			Notify( other.P, new PluginNotice { Title = other == f ? "You are out" : found ? $"{NameOf( by )} found {NameOf( f )}" : $"{NameOf( f )} is out", Text = other == f ? "Watch the others until the next round" : "", Icon = f.Hunter ? "my_location" : "inventory_2", Color = Accent, Seconds = 5f, Sound = found ? "plugin_coin" : "" } );
+		// only bots are left: nobody waits three minutes for them
+		if ( m.State == "hunt" && m.In.Values.All( x => x.Out ) ) m.Until = Math.Min( m.Until, RealTime.Now + 10f );
 		After( 0f, () => { if ( _matches.Contains( m ) ) CheckRound( m ); } );
 	}
 
