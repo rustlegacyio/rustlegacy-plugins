@@ -2795,6 +2795,7 @@ The trunk and the fuel of one car, any car, the game's Catamounts included:
 | On a `Vehicle` | Does |
 | --- | --- |
 | `FreeFuel = true` | It never burns fuel: no gauge, the tank is closed, what it holds stays |
+| `Held = true` | The engine does not pull, and the driver is told nothing: cars on a grid before GO. `false` lets them go |
 | `SetFuel( amount )`, `AddFuel( amount )` | Exactly that much in its tank, or that much more, up to a full one (`FuelCapacity`) |
 | `Storages[0].Locked = true`, `FuelTank.Locked = true` | Nobody can open that box, its items stay inside (`FuelTank` is null on a vehicle without a tank) |
 | `Storages[0].Resize( slots )`, `FuelTank.Resize( slots )` | Another number of slots, 1 to 36 for a box, 1 to 6 for a tank. `false`, and nothing changes, when its items do not fit |

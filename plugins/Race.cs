@@ -1292,9 +1292,6 @@ public class Race : RustPlugin
 		f.Car = null;
 	}
 
-	/// <summary>The grid holds the cars with empty tanks. Where no car needs fuel, the wheel is refused until GO instead.</summary>
-	bool NeedsGo() => GetSetting( "rl_vehicle_fuel" ) < 0.5f;
-
 	/// <summary>A new car on the grid or at their last checkpoint, and the racer by its door. The driver's machine moves the car: the
 	/// server can only make another one.</summary>
 	void Place( RaceMatch m, RacePlayer f )
@@ -1329,7 +1326,11 @@ public class Race : RustPlugin
 		if ( passed == 1 && !placed ) at += left * (f.Slot % 2 == 0 ? 1f : -1f) * (m.Vehicle == ByCopter ? 5f : 3f) * M;
 		at = Ground( m, at );
 		f.Car = m.Room.SpawnVehicle( m.Vehicle == ByCar ? $"{CarName} {f.Slot % Paints.Length + 1}" : $"Race {m.Vehicle}", at + Vector3.Up * 40f, yaw, 0 );
-		if ( f.Car != null && m.State == "race" ) f.Car.FreeFuel = true;
+		if ( f.Car != null )
+		{
+			f.Car.FreeFuel = true;
+			f.Car.Held = m.State != "race";
+		}
 		if ( f.P == null )
 		{
 			if ( f.Car == null ) return;
@@ -1408,7 +1409,7 @@ public class Race : RustPlugin
 		{
 			if ( !f.P.IsDead && f.P.DrivingVehicle == null ) f.P.LegInjury = 0f;   // thrown off a bike: with a bad leg nobody gets back on
 			if ( f.P.IsDead ) Respawn( f.P );
-			else if ( !f.Done && f.P.DrivingVehicle == null && RealTime.Now - f.ResetAt > 1f && (m.State == "race" || !NeedsGo()) && SeatPlayer( f.P, f.Car ) ) continue;
+			else if ( !f.Done && f.P.DrivingVehicle == null && RealTime.Now - f.ResetAt > 1f && SeatPlayer( f.P, f.Car ) ) continue;
 			else if ( !f.Done && RealTime.Now - f.ResetAt > 5f && (f.Car == null || !f.Car.IsValid() || Meters( f.Car.WorldPosition, f.P.WorldPosition ) > 15) ) Place( m, f );
 		}
 		if ( m.State == "race" ) ShowCards( m );
@@ -1421,7 +1422,7 @@ public class Race : RustPlugin
 		foreach ( var f in m.In.Values )
 		{
 			Notify( f.P, new PluginNotice { Id = "race", Style = "banner", Place = "top", Title = m.Count > 0 ? m.Count.ToString() : "GO", Icon = "sports_score", Color = m.Count > 0 ? "#ffd200" : "#5be16b", Seconds = m.Count > 0 ? 1.5f : 2f, Sound = m.Count > 0 ? "plugin_coin" : "plugin_whistle" } );
-			if ( m.Count == 0 && f.Car != null && f.Car.IsValid() ) f.Car.FreeFuel = true;
+			if ( m.Count == 0 && f.Car != null && f.Car.IsValid() ) f.Car.Held = false;
 		}
 		if ( m.Count > 0 ) return;
 		m.GoAt = RealTime.NowDouble;
@@ -1742,7 +1743,7 @@ public class Race : RustPlugin
 	{
 		var m = MatchOf( player );
 		if ( m == null ) return IsRaceCar( vehicle ) ? false : null;
-		return m.In[player.SteamId].Car == vehicle && (m.State == "race" || (m.State == "grid" && !NeedsGo()));
+		return m.In[player.SteamId].Car == vehicle && (m.State == "race" || m.State == "grid");
 	}
 
 	public override bool? CanExitVehicle( RustPlayer player, Vehicle vehicle )

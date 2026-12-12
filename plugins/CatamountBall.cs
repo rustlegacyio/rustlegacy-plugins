@@ -603,9 +603,6 @@ public class CatamountBall : RustPlugin
 
 	// ------------------------------------------------------------------ the cars
 
-	/// <summary>The countdown holds the cars with empty tanks. Where no car needs fuel, the wheel is refused until GO instead.</summary>
-	bool NeedsGo() => GetSetting( "rl_vehicle_fuel" ) < 0.5f;
-
 	/// <summary>Red is on the side of x below 0.</summary>
 	Vector3 Start( string team, int place )
 	{
@@ -639,7 +636,11 @@ public class CatamountBall : RustPlugin
 		f.At = Free( m, f.At );
 		var yaw = Rotation.LookAt( (OnPitch( m, m.Ball.WorldPosition ) - f.At).WithZ( 0f ) ).Yaw();
 		f.Car = m.Room.SpawnVehicle( $"{CarName} {f.Team}", InWorld( m, f.At ) + Vector3.Up * 40f, yaw, 0 );
-		if ( f.Car != null && m.State != "kickoff" ) f.Car.FreeFuel = true;
+		if ( f.Car != null )
+		{
+			f.Car.FreeFuel = true;
+			f.Car.Held = m.State == "kickoff";
+		}
 		f.P.Teleport( InWorld( m, f.At ) + Rotation.FromYaw( yaw ).Left * 90f + Vector3.Up * 10f );
 		LookAt( f.P, InWorld( m, f.At ) + Vector3.Up * 40f );
 	}
@@ -657,7 +658,6 @@ public class CatamountBall : RustPlugin
 		var now = RealTime.Now;
 		if ( f.P.DrivingVehicle == null || f.Car == null || !f.Car.IsValid() )
 		{
-			if ( m.State == "kickoff" && NeedsGo() ) return;
 			if ( now - f.PlacedAt > 5f ) Place( m, f );   // they fell or died: not near their car
 			else if ( now - f.PlacedAt > 0.6f && _ticks % 3 == 0 ) SeatPlayer( f.P, f.Car );
 			f.FineAt = now;
@@ -744,7 +744,7 @@ public class CatamountBall : RustPlugin
 		{
 			f.FineAt = RealTime.Now;
 			f.PlacedAt = RealTime.Now - 1f;   // who is not at the wheel yet takes this car, not a new one
-			if ( f.Car != null && f.Car.IsValid() ) f.Car.FreeFuel = true;
+			if ( f.Car != null && f.Car.IsValid() ) f.Car.Held = false;
 		}
 	}
 
@@ -989,7 +989,7 @@ public class CatamountBall : RustPlugin
 	{
 		var m = MatchOf( player );
 		if ( m == null ) return vehicle.Name.StartsWith( CarName ) ? false : null;
-		return m.In[player.SteamId].Car == vehicle && (m.State != "kickoff" || !NeedsGo());
+		return m.In[player.SteamId].Car == vehicle;
 	}
 
 	public override bool? CanExitVehicle( RustPlayer player, Vehicle vehicle )
