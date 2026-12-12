@@ -284,6 +284,9 @@ public class Jail : RustPlugin
 		return $"<color={Accent}>Jail</color>: no /{command} for {Span( _data.Prisoners[player.SteamId].Seconds )}.";
 	}
 
+	/// <summary>"jailed", SteamID: "yes", for a plugin that moves players.</summary>
+	public override string OnPluginCall( string method, string[] args ) => method == "jailed" && args.Length > 0 && _data.Prisoners.ContainsKey( args[0] ) ? "yes" : null;
+
 	// ------------------------------------------------------------------ /jail
 
 	void OnCommand( ChatCommand cmd )

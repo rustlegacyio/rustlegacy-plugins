@@ -747,6 +747,7 @@ public class Duel : RustPlugin
 		}
 		SaveData( _data );
 		match.Again = winner != "";
+		if ( winner != "" && match.B != Bot ) MatchOver( match.Id, new Dictionary<string, int> { [winner] = 1, [loser] = 0 } );
 		var health = "";
 		if ( winner == Bot && Present( match, Bot ) ) health = $" with {(int)Math.Ceiling( _bots[match.Id].Health )} health left";
 		else if ( Online( winner ) != null ) health = $" with {(int)Math.Ceiling( Online( winner ).Health )} health left";

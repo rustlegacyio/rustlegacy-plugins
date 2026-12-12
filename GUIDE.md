@@ -1655,7 +1655,7 @@ public override void OnZoneEnter( RustPlayer player, PluginZone zone )
 | `ZoneId` | The id you gave it, for the hooks |
 | `Players`, `Contains( position )` | The living players inside now; is a point inside? |
 | `Radius`, or `Length` and `Width`; `Height` | Change them at any time: a circle that closes in |
-| `Wall` | The color of its wall, `"#ff2020"`; empty (the default): no wall. Its stripes scroll and fade a few metres above the eyes, a clear line marks the ground, and it shows more as you walk up to it |
+| `Wall` | The color of its wall, `"#ff2020"`, or `"#ff202040"` for a fainter one (the last two digits: how much of it shows); empty (the default): no wall. Its stripes scroll and fade a few metres above the eyes, a clear line marks the ground, and it shows more as you walk up to it |
 | `WallStyle` | `"stripes"` (default), or `"grid"`: thin glowing threads with dots where they cross, see-through. Only the part of the wall near the player shows |
 | `WallDistance`, `WallSpeed` | Meters from which the wall starts to show (15), meters per second its stripes scroll, or how fast the threads of a grid sway (0.6) |
 | `Gas` | The color of a toxic gas all around the zone, `"#7d9c32"`; empty (the default): none. The zone stays clear; in the gas you see about 4 meters. From the zone or from above, the island shows through it and a bright line of its color marks the edge on the ground. It rises `Height` meters above the centre. It only blinds: your plugin does the harm |
@@ -1738,7 +1738,7 @@ their inventory on both sides.
 
 #### What is in a room
 
-The helpers that make things exist on the room too, with the same arguments: `SpawnProp`, `SpawnBall`, `SpawnText`, `SpawnSign`, `SpawnPoster`, `SpawnBot`, `SpawnMob`,
+The helpers that make things exist on the room too, with the same arguments: `SpawnProp`, `SpawnBall`, `SpawnText`, `SpawnSign`, `SpawnBoard`, `SpawnPoster`, `SpawnBot`, `SpawnMob`,
 `SpawnVehicle`, `SpawnLootBag`, `AddZone`, `AddBoxZone`, `FindZone`, `RemoveZone`, `FreeSpot`, `PlaySound`, `PlayEffect`. What comes from someone or
 something of a room stays in it: a bag, a corpse, an arrow, a grenade, a dropped item.
 
@@ -1875,6 +1875,7 @@ match. Your plugin has nothing to do, but to let `OnMatchLeave` take a player ou
 | `OtherGames( player )` | The other mini-games this player may use, as their plugins gave them to `ListGame` |
 | `OnPluginCall( "together", [id] )` | Hook, in the game. `PlayTogether` has brought everyone into this match: no need to wait for others in its lobby |
 | `PlayTogether( game, players )` | Brings them together in a new private match with the server's settings, its `Id`; `""` when nobody could come in. The first creates it, the others join; each one the game refuses (dead, in a fight) is told why, and may join later while it is open |
+| `MatchesOf( game, player )` | Every match of that game as this player would see it in the Games window, private ones too (`Private`): what a list of the matches under way shows |
 | `MatchIn( game, player )` | The match they are in or wait for, `null`: none. Once it is over or they left it |
 | `void OnMatchOver( string game, string id, Dictionary<string, int> scores )` | Hook. A match ended: what its plugin gave to `MatchOver`. Its players are still in it: note the scores, move nobody from here |
 
@@ -2959,6 +2960,7 @@ These work on the props of `SpawnProp` that your own plugin placed:
 | `SpawnText( position, text, "#ffffff", size, meters )` | A text in the world that always faces the reader: a leaderboard, a price, a warning. `size` is the height of a line in centimeters (20), `meters` from how far it shows (30). `\n` starts a new line. Returns its `GameObject`: `SetPropText` changes it, `RemoveProp` removes it |
 | `SetPropText( prop, text, color, size, height, meters )` | A text over a prop, `height` meters above its foot (1.5); `""` removes it |
 | `SetPropSign( prop, sign )`, `SpawnSign( position, sign, yaw )` | A `PluginSign` on a prop, or alone at a point: an icon and a name on a dark plate. `null` removes it. See below |
+| `SpawnBoard( position, yaw, board )`, `SetBoard( prop, board )` | A `PluginBoard`: a ranking or a list of matches in up to four columns, the middle of its bottom edge at `position`. It faces `yaw` and is the same for everybody. `null` removes it. See below |
 | `SetPropItem( prop, item )` | A `PluginFloat`: an item that floats over a prop, or alone over a `SpawnSign`. `null` removes it. See below |
 | `SetPropUse( prop, "Open" )` | An action on the E key, for a solid prop or an item that floats alone: your plugin gets `OnPropUse`. `""`: none |
 | `SetPropLook( prop, "#ff8800", scale )` | Its tint and its size (0.05 to 20) |
@@ -2978,6 +2980,21 @@ These work on the props of `SpawnProp` that your own plugin placed:
 var crate = SpawnProp( "models/legacy/lootsack/lootsack.vmdl", position );
 SetPropUse( crate, "Open" );
 SetPropSign( crate, new PluginSign { Text = "Mystery bag", Note = "1 Supply Signal", Icon = "redeem", Color = "#ffcc00" } );
+```
+
+A board of 6 by 3 meters, its lines 16 centimeters tall. The cells of a row are cut at `|`: the first one on the left, the others on the right.
+What does not fit is cut. `SetBoard` with the same content sends nothing, so a timer may call it every few seconds:
+
+```csharp
+var board = SpawnBoard( position, yaw, new PluginBoard
+{
+	Title = "Arena", Icon = "emoji_events", Color = "#ff5a4d", Width = 6f, Height = 3f, Size = 16f, Meters = 60f,
+	Columns = new List<PluginBoardColumn>
+	{
+		new PluginBoardColumn { Title = "Top 3", Rows = new List<string> { "1. Alice | 24 wins", "2. Bob | 19 wins", "3. Carol | 12 wins" } },
+		new PluginBoardColumn { Title = "Now playing", Rows = new List<string> { "Free for all | 4/8" } },
+	},
+} );
 ```
 
 A ramp to drive up, then a ball to push around:
@@ -3288,6 +3305,11 @@ For an item of the game that floats or turns, see `SetPropItem`; for people and 
 | `models/legacy/woodpile/woodpile.vmdl` | 2.9 × 2.3 × 1.7 m |
 | `models/plugins/ball.vmdl` | 2.0 × 2.0 × 2.0 m |
 | `models/plugins/flag.vmdl` | 1.1 × 0.4 × 2.2 m |
+| `models/plugins/outpost/arch.vmdl` | 2.1 × 13.6 × 12.2 m |
+| `models/plugins/outpost/balcony.vmdl` | 19.1 × 9.0 × 9.4 m |
+| `models/plugins/outpost/deck.vmdl` | 59.8 × 59.8 × 10.2 m |
+| `models/plugins/outpost/portal.vmdl` | 2.1 × 5.8 × 6.1 m |
+| `models/plugins/outpost/portal_glow.vmdl` | 0.0 × 4.0 × 4.2 m |
 
 #### Deployables
 
