@@ -1,4 +1,4 @@
-// LastStanding: a small battle royale. /br opens the Games window: join a match, watch one, or create yours. A plane flies everyone over a
+// BattleRoyale: jump, loot, and be the last one alive. /br opens the Games window: join a match, watch one, or create yours. A plane flies everyone over a
 // round zone with a Rock: Space to jump, Space again for the parachute. Weapons, armor and medkits lie in crates, the loot and animals of
 // that part of the island are there too, and two airdrops fall during the match. The wall closes step by step; toxic gas covers the rest of the island and kills.
 // One life: the last one standing wins, the fallen watch.
@@ -10,7 +10,7 @@
 // Whoever creates a match picks its place: a rad town, the open country, one at random or a vote of those who wait.
 // Admins: /br here adds one where they stand, first choice of the next matches (/br random: no more), /br start starts now, even
 // alone (practice), /br stop ends the match they are in or watch, else all of them.
-// Install: copy this file into the server's data folder, plugins/LastStanding.cs. Settings: plugins/config/LastStanding.json.
+// Install: copy this file into the server's data folder, plugins/BattleRoyale.cs. Settings: plugins/config/BattleRoyale.json.
 // Script engine rules: test objects with != null, no static fields that change, callbacks with one parameter at most.
 using RustLegacy;
 
@@ -170,7 +170,7 @@ public class BrMatch
 	public float StartsAt { get; set; }
 }
 
-public class LastStanding : RustPlugin
+public class BattleRoyale : RustPlugin
 {
 	const string Accent = "#ff4b3a";
 	const string ServerPlace = "Server place";
@@ -187,7 +187,7 @@ public class LastStanding : RustPlugin
 	/// <summary>Meters from which a supply crate needs no marker.</summary>
 	const float SupplyNear = 25f;
 
-	public override string Description => "A small battle royale: jump from the plane with a Rock, find crates, stay in the circle, one winner. /br";
+	public override string Description => "Battle royale: jump from the plane with a Rock, find crates, stay in the circle, one winner. /br";
 
 	BrConfig _config;
 	BrData _data;
@@ -221,8 +221,8 @@ public class LastStanding : RustPlugin
 		_config.Radius = Math.Clamp( _config.Radius, 50f, 1000f );
 		_config.LastRadius = Math.Clamp( _config.LastRadius, 3f, _config.Radius );
 		_data = LoadData<BrData>();
-		AddCommand( "br", OnCommand, "Last Standing, a small battle royale", false, "join | leave | top" );
-		AddTile( new PluginTile { Label = "Last Standing", Command = "/br", Icon = "local_fire_department", Category = "Play", Description = "A small battle royale" } );
+		AddCommand( "br", OnCommand, "Battle Royale: jump, loot, be the last one alive", false, "join | leave | top" );
+		AddTile( new PluginTile { Label = "Battle Royale", Command = "/br", Icon = "local_fire_department", Category = "Play", Description = "Jump, loot, be the last one alive" } );
 		List();
 		foreach ( var p in Players.ToList() )
 		{
@@ -303,7 +303,7 @@ public class LastStanding : RustPlugin
 		fields.AddRange( SkyFields() );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Last Standing", Command = "br", Icon = "local_fire_department", Color = Accent, Description = "Jump from the plane, find weapons, stay inside the wall, be the last alive. You lose nothing.",
+			Title = "Battle Royale", Command = "br", Icon = "local_fire_department", Color = Accent, Description = "Jump from the plane, find weapons, stay inside the wall, be the last alive. You lose nothing.",
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = _config.Bots > 1 ? 1 : 2, MaxPlayers = _config.MaxPlayers,
 			Pages = new List<PluginTile>
 			{
@@ -425,7 +425,7 @@ public class LastStanding : RustPlugin
 
 	void Settings( RustPlayer p )
 	{
-		var menu = new PluginMenu { Title = "Last Standing settings", Icon = "settings", Color = Accent, Text = "The place is for the next matches: those running do not change." };
+		var menu = new PluginMenu { Title = "Battle Royale settings", Icon = "settings", Color = Accent, Text = "The place is for the next matches: those running do not change." };
 		menu.Buttons.Add( new PluginMenuButton { Label = "Start now", Description = "The match that waits, or a new one", Icon = "play_arrow", Command = "/br start" } );
 		menu.Buttons.Add( new PluginMenuButton { Label = "Stop", Description = "The match you are in or watch, else all of them", Icon = "stop", Command = "/br stop" } );
 		menu.Buttons.Add( new PluginMenuButton { Label = "Last circle here", Icon = "my_location", Selected = _data.Placed, Command = "/br here" } );
@@ -460,7 +460,7 @@ public class LastStanding : RustPlugin
 		if ( why != "" ) { Reply( p, why ); return; }
 		m.Queue.Add( p.SteamId );
 		Reply( p, "You are in the queue. Go on with what you were doing: the match takes you when it starts." );
-		if ( m.Queue.Count == 1 && !m.Private ) Invite( p, m, $"<b>{p.DisplayName}</b> wants to play <color={Accent}>Last Standing</color>." );
+		if ( m.Queue.Count == 1 && !m.Private ) Invite( p, m, $"<b>{p.DisplayName}</b> wants to play <color={Accent}>Battle Royale</color>." );
 		Lobby();
 		if ( m.Vote != null ) ShowVote( p, m.Vote, "/br vote", Accent );
 	}
@@ -513,7 +513,7 @@ public class LastStanding : RustPlugin
 			var enough = m.StartsAt > 0f;
 			StartCard( p, Held( m ) && m.Queue[0] == p.SteamId ? m.Queue.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "local_fire_department", IconSize = 20, Row = true, Color = Accent,
-				Text = Held( m ) ? $"Last Standing, private game: {m.Queue.Count} here" : enough ? "Last Standing in <b>{time}</b>, " + (m.Queue.Count == 1 ? "1 player" : $"{m.Queue.Count} players") : $"Last Standing: {m.Queue.Count} / {Needed( m )} players",
+				Text = Held( m ) ? $"Battle Royale, private game: {m.Queue.Count} here" : enough ? "Battle Royale in <b>{time}</b>, " + (m.Queue.Count == 1 ? "1 player" : $"{m.Queue.Count} players") : $"Battle Royale: {m.Queue.Count} / {Needed( m )} players",
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -572,13 +572,13 @@ public class LastStanding : RustPlugin
 		foreach ( var f in m.In.Values )
 		{
 			if ( m.Plane == null || !Board( f.P, m.Plane ) ) DropIn( m, f.P );
-			Notify( f.P, new PluginNotice { Id = "br", Style = "banner", Place = "top", Title = "Last Standing", Text = $"{(m.Started == 1 ? "1 player" : $"{m.Started} players")}{(m.Bots.Count == 1 ? ", 1 is a bot" : m.Bots.Count > 1 ? $", {m.Bots.Count} are bots" : "")}. Jump, find a crate, stay in the circle", Icon = "local_fire_department", Color = Accent, Seconds = 7f, Sound = "plugin_horn" } );
+			Notify( f.P, new PluginNotice { Id = "br", Style = "banner", Place = "top", Title = "Battle Royale", Text = $"{(m.Started == 1 ? "1 player" : $"{m.Started} players")}{(m.Bots.Count == 1 ? ", 1 is a bot" : m.Bots.Count > 1 ? $", {m.Bots.Count} are bots" : "")}. Jump, find a crate, stay in the circle", Icon = "local_fire_department", Color = Accent, Seconds = 7f, Sound = "plugin_horn" } );
 			SetHud( f.P, "legend", new PluginHudBlock { X = 50, Y = 84, Look = "pill", Color = Accent, Text = "<color=#ff3b30>Guns</color>   <color=#ff9a2e>Bows, tools</color>   <color=#3fa9ff>Armor</color>   <color=#4dff6a>Medical</color>   <color=#ffe640>Ammo</color>" } );
 		}
 		After( 45f, () => { foreach ( var p in ready ) RemoveHud( p, "legend" ); } );
 		// the first wait begins when the last ones jump: 300 m to reach the circle, then across it
 		m.Until = RealTime.Now + (300f + m.Radius * JumpPart * 2f) / PlaneSpeed + StepSeconds( m ) * 0.6f;
-		if ( m.Real > 1 && !m.Private ) Broadcast( $"<color={Accent}><b>Last Standing</b></color> started in {MapCell( m.Center )} with {m.Real} players. <b>/br</b> to watch, <b>/br join</b> for the next one." );
+		if ( m.Real > 1 && !m.Private ) Broadcast( $"<color={Accent}><b>Battle Royale</b></color> started in {MapCell( m.Center )} with {m.Real} players. <b>/br</b> to watch, <b>/br join</b> for the next one." );
 	}
 
 	/// <summary>No place in the plane: by parachute over a free spot, else on it.</summary>
@@ -593,7 +593,7 @@ public class LastStanding : RustPlugin
 	/// <summary>The room, its wall and the life of that part of the island. False: no place was found.</summary>
 	bool Open( BrMatch m )
 	{
-		m.Room = CreateRoom( $"Last Standing {m.Id}" );
+		m.Room = CreateRoom( $"Battle Royale {m.Id}" );
 		if ( m.Room == null ) return false;
 		if ( !PickCenter( m ) )
 		{
@@ -1043,7 +1043,7 @@ public class LastStanding : RustPlugin
 		{
 			Leave( m, f.P );
 			PayOwed( f.P );
-			if ( !m.Private && Refusal( f.P ) == "" ) Notify( f.P, new PluginNotice { Id = "invite", Title = "Last Standing", Text = "Play again?", Icon = "local_fire_department", Color = Accent, Seconds = 12f, Accept = "/games play br", AcceptText = "Play again", RefuseText = "Not now" } );
+			if ( !m.Private && Refusal( f.P ) == "" ) Notify( f.P, new PluginNotice { Id = "invite", Title = "Battle Royale", Text = "Play again?", Icon = "local_fire_department", Color = Accent, Seconds = 12f, Accept = "/games play br", AcceptText = "Play again", RefuseText = "Not now" } );
 		}
 		Close( m );
 	}
@@ -1072,7 +1072,7 @@ public class LastStanding : RustPlugin
 		if ( _config.Prize.Count == 0 ) return;
 		var now = DateTime.UtcNow.Ticks / 10000000L;
 		var wait = _data.Paid.ContainsKey( p.SteamId ) ? _data.Paid[p.SteamId] + _config.PrizeMinutes * 60L - now : 0L;
-		if ( wait > 0 ) { Reply( p, $"Your next Last Standing prize is {wait / 60 + 1} min away." ); return; }
+		if ( wait > 0 ) { Reply( p, $"Your next Battle Royale prize is {wait / 60 + 1} min away." ); return; }
 		_data.Paid[p.SteamId] = now;
 		SaveData( _data );
 		foreach ( var prize in _config.Prize ) Pay( p, prize.Item, prize.Amount );
@@ -1095,7 +1095,7 @@ public class LastStanding : RustPlugin
 		_saidAt = RealTime.Now;
 		Broadcast( $"{text} <b>/br join</b> to play." );
 		foreach ( var p in Players )
-			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = "Last Standing", Text = text, Icon = "local_fire_department", Color = Accent, Seconds = 12f, Accept = $"/games join br {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = "Battle Royale", Text = text, Icon = "local_fire_department", Color = Accent, Seconds = 12f, Accept = $"/games join br {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
 	}
 
 	/// <summary>Why this player cannot come in now; "" when they can.</summary>

@@ -61,7 +61,7 @@ public class ServerInfoConfig
 		L( "Daily reward", "One more each day", "/quests daily", "Quests", "redeem" ), L( "Quests", "Work for a prize", "/quests", "Quests", "assignment" ),
 		L( "Skills", "Your level and perks", "/skills", "Levels", "trending_up" ), L( "Clan", "Play together", "/clan", "Clans", "group" ),
 		L( "Arena", "Fight, lose nothing", "/arena menu", "Arena", "my_location" ), L( "Duel", "One against one", "/duel", "Duel", "sports_mma" ),
-		L( "Battle royale", "Last one standing", "/br", "LastStanding", "emoji_events" ), L( "Horde", "Hold against zombies", "/horde", "Horde", "coronavirus" ), L( "Prop hunt", "Hide as a barrel", "/prophunt", "PropHunt", "inventory_2" ),
+		L( "Battle royale", "Last one standing", "/br", "BattleRoyale", "emoji_events" ), L( "Horde", "Hold against zombies", "/horde", "Horde", "coronavirus" ), L( "Prop hunt", "Hide as a barrel", "/prophunt", "PropHunt", "inventory_2" ),
 		L( "Capture the flag", "Red against Blue", "/ctf", "CaptureTheFlag", "flag" ), L( "Race", "Best lap wins", "/race", "Race", "sports_score" ),
 		L( "Cases", "Open one", "/case", "Cases", "inventory_2" ), L( "Casino", "Slots, wheel, cards", "/casino", "Casino", "casino" ),
 		L( "Bounties", "A price on a head", "/bounty", "Bounty", "person_search" ), L( "Karma", "Hero or bandit", "/karma", "Karma", "balance" ),

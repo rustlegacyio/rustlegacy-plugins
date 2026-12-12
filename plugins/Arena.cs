@@ -299,7 +299,7 @@ public class Arena : RustPlugin
 		return all;
 	}
 
-	string ModeTitle( string mode ) => mode == "gungame" ? "Gun game" : mode == "randomkit" ? "Random kit" : mode == "teams" ? "Teams" : mode == "rounds" ? "Rounds" : mode == "points" ? "Point hunter" : "Free for all";
+	string ModeTitle( string mode ) => mode == "gungame" ? "Gun game" : mode == "randomkit" ? "Random kit" : mode == "teams" ? "Team Deathmatch" : mode == "rounds" ? "Gunfight" : mode == "points" ? "Plunder" : "Free for all";
 	int Count( Dictionary<string, int> table, string id ) => table.ContainsKey( id ) ? table[id] : 0;
 	string TeamColor( string team ) => team == "Red" ? "#ff5040" : "#40a0ff";
 
@@ -354,7 +354,7 @@ public class Arena : RustPlugin
 		{
 			Title = "Arena", Command = "arena", Icon = "my_location", Color = "#ff5040", Description = "PvP training. You lose nothing, and come back where you were.",
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, MinPlayers = _config.Bots > 1 ? 1 : 2, MaxPlayers = _config.Mode == "rounds" ? Math.Min( _config.MaxPlayers, _config.TeamSize * 2 ) : _config.MaxPlayers,
-			Fields = new List<PluginMenuField> { mode, place, new PluginMenuField { Id = "size", Label = "Team size", Hint = "Rounds: players in each team", Type = "slider", Min = 1, Max = Math.Max( 1, _config.MaxPlayers / 2 ), Value = _config.TeamSize.ToString() }, new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many fighters", Type = "slider", Min = 0, Max = 12, Value = _config.Bots.ToString() } }.Concat( SkyFields() ).ToList(),
+			Fields = new List<PluginMenuField> { mode, place, new PluginMenuField { Id = "size", Label = "Team size", Hint = "Gunfight: players in each team", Type = "slider", Min = 1, Max = Math.Max( 1, _config.MaxPlayers / 2 ), Value = _config.TeamSize.ToString() }, new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many fighters", Type = "slider", Min = 0, Max = 12, Value = _config.Bots.ToString() } }.Concat( SkyFields() ).ToList(),
 			Pages = new List<PluginTile>
 			{
 				new PluginTile { Label = "Best players", Icon = "emoji_events", Command = "/arena top" },

@@ -1,34 +1,34 @@
-// RisingTide: the sea rises over the island, step by step, and touching it kills. /tide opens the Games window: join a match, watch one, or create
-// yours. Everyone starts low with a Rock, in a walled field; crates lie on the way up, and more come above the water after each rise. A warning says how far
-// the next one goes. After the last step the sea never stops. One life: the last one dry wins, the fallen watch.
+// FloorIsLava: lava rises over the island, step by step, and touching it kills. /lava opens the Games window: join a match, watch one, or create
+// yours. Everyone starts low with a Rock, in a walled field; crates lie on the way up, and more come above the lava after each rise. A warning says how far
+// the next one goes. After the last step the lava never stops. One life: the last one alive wins, the fallen watch.
 // A match waits for enough players (2 for a private one), who go on with their survival meanwhile. Several run at once, even in the same
-// place: each has its own room (PluginRoom) with its own sea, and the rest of the island keeps its shore.
+// place: each has its own room (PluginRoom) with its own sea (SetSea, with lava), and the rest of the island keeps its shore.
 // Bots can fill a match: they run uphill, empty the crates and fight. With them one player is enough.
 // The game puts your own inventory and health aside while you play, and gives them back where you were however you leave.
 // Whoever creates a match picks its place: a rad town (its roofs are the last refuge), a hill, or one at random.
-// Admins: /tide start starts now, even alone (practice), /tide stop ends the match they are in or watch, else all of them.
-// Install: copy this file into the server's data folder, plugins/RisingTide.cs. Settings: plugins/config/RisingTide.json.
+// Admins: /lava start starts now, even alone (practice), /lava stop ends the match they are in or watch, else all of them.
+// Install: copy this file into the server's data folder, plugins/FloorIsLava.cs. Settings: plugins/config/FloorIsLava.json.
 // Script engine rules: test objects with != null, no static fields that change, callbacks with one parameter at most.
 using RustLegacy;
 
-public class TideItem
+public class LavaItem
 {
 	public string Item { get; set; } = "";
 	public int Amount { get; set; } = 1;
 }
 
 /// <summary>A crate that can lie in the field, with everything in it.</summary>
-public class TideCrate
+public class LavaCrate
 {
 	public string Title { get; set; } = "";
 	/// <summary>Folder of its model in models/legacy: weaponlootbox, medicallootbox, ammolootbox, boxloot.</summary>
 	public string Model { get; set; } = "boxloot";
 	/// <summary>2 is found twice as often as 1.</summary>
 	public int Weight { get; set; } = 1;
-	public List<TideItem> Items { get; set; } = new List<TideItem>();
+	public List<LavaItem> Items { get; set; } = new List<LavaItem>();
 }
 
-public class TideConfig
+public class LavaConfig
 {
 	/// <summary>Matches at the same time, those that wait for players too.</summary>
 	public int MaxMatches { get; set; } = 8;
@@ -57,20 +57,20 @@ public class TideConfig
 	public int CratesPerPlayer { get; set; } = 2;
 	/// <summary>Crates that come above the next level after each rise.</summary>
 	public int CratesPerRise { get; set; } = 5;
-	public List<TideCrate> Loot { get; set; } = new List<TideCrate>
+	public List<LavaCrate> Loot { get; set; } = new List<LavaCrate>
 	{
-		new TideCrate { Title = "MP5A4 crate", Model = "weaponlootbox", Weight = 2, Items = new List<TideItem> { new TideItem { Item = "MP5A4" }, new TideItem { Item = "9mm Ammo", Amount = 40 } } },
-		new TideCrate { Title = "Shotgun crate", Model = "weaponlootbox", Weight = 3, Items = new List<TideItem> { new TideItem { Item = "Shotgun" }, new TideItem { Item = "Shotgun Shells", Amount = 16 } } },
-		new TideCrate { Title = "P250 crate", Model = "weaponlootbox", Weight = 4, Items = new List<TideItem> { new TideItem { Item = "P250" }, new TideItem { Item = "9mm Ammo", Amount = 30 } } },
-		new TideCrate { Title = "Hunter's box", Model = "boxloot", Weight = 5, Items = new List<TideItem> { new TideItem { Item = "Hunting Bow" }, new TideItem { Item = "Arrow", Amount = 15 }, new TideItem { Item = "Bandage", Amount = 2 } } },
-		new TideCrate { Title = "Ammo box", Model = "ammolootbox", Weight = 2, Items = new List<TideItem> { new TideItem { Item = "9mm Ammo", Amount = 40 }, new TideItem { Item = "Shotgun Shells", Amount = 16 }, new TideItem { Item = "F1 Grenade", Amount = 2 } } },
-		new TideCrate { Title = "Medical box", Model = "medicallootbox", Weight = 5, Items = new List<TideItem> { new TideItem { Item = "Large Medkit" }, new TideItem { Item = "Bandage", Amount = 3 } } },
-		new TideCrate { Title = "Kevlar box", Model = "boxloot", Weight = 1, Items = new List<TideItem> { new TideItem { Item = "Kevlar Helmet" }, new TideItem { Item = "Kevlar Vest" } } },
-		new TideCrate { Title = "Leather box", Model = "boxloot", Weight = 3, Items = new List<TideItem> { new TideItem { Item = "Leather Helmet" }, new TideItem { Item = "Leather Vest" }, new TideItem { Item = "Leather Pants" }, new TideItem { Item = "Leather Boots" } } },
+		new LavaCrate { Title = "MP5A4 crate", Model = "weaponlootbox", Weight = 2, Items = new List<LavaItem> { new LavaItem { Item = "MP5A4" }, new LavaItem { Item = "9mm Ammo", Amount = 40 } } },
+		new LavaCrate { Title = "Shotgun crate", Model = "weaponlootbox", Weight = 3, Items = new List<LavaItem> { new LavaItem { Item = "Shotgun" }, new LavaItem { Item = "Shotgun Shells", Amount = 16 } } },
+		new LavaCrate { Title = "P250 crate", Model = "weaponlootbox", Weight = 4, Items = new List<LavaItem> { new LavaItem { Item = "P250" }, new LavaItem { Item = "9mm Ammo", Amount = 30 } } },
+		new LavaCrate { Title = "Hunter's box", Model = "boxloot", Weight = 5, Items = new List<LavaItem> { new LavaItem { Item = "Hunting Bow" }, new LavaItem { Item = "Arrow", Amount = 15 }, new LavaItem { Item = "Bandage", Amount = 2 } } },
+		new LavaCrate { Title = "Ammo box", Model = "ammolootbox", Weight = 2, Items = new List<LavaItem> { new LavaItem { Item = "9mm Ammo", Amount = 40 }, new LavaItem { Item = "Shotgun Shells", Amount = 16 }, new LavaItem { Item = "F1 Grenade", Amount = 2 } } },
+		new LavaCrate { Title = "Medical box", Model = "medicallootbox", Weight = 5, Items = new List<LavaItem> { new LavaItem { Item = "Large Medkit" }, new LavaItem { Item = "Bandage", Amount = 3 } } },
+		new LavaCrate { Title = "Kevlar box", Model = "boxloot", Weight = 1, Items = new List<LavaItem> { new LavaItem { Item = "Kevlar Helmet" }, new LavaItem { Item = "Kevlar Vest" } } },
+		new LavaCrate { Title = "Leather box", Model = "boxloot", Weight = 3, Items = new List<LavaItem> { new LavaItem { Item = "Leather Helmet" }, new LavaItem { Item = "Leather Vest" }, new LavaItem { Item = "Leather Pants" }, new LavaItem { Item = "Leather Boots" } } },
 	};
 }
 
-public class TidePlayer
+public class LavaPlayer
 {
 	public RustPlayer P { get; set; }
 	public int Kills { get; set; }
@@ -80,7 +80,7 @@ public class TidePlayer
 	public bool Low { get; set; }
 }
 
-public class TideBot
+public class LavaBot
 {
 	public HostileBot Body { get; set; }
 	/// <summary>The crate it runs to, null: none.</summary>
@@ -89,7 +89,7 @@ public class TideBot
 	public float Until { get; set; }
 }
 
-public class TideMatch
+public class LavaMatch
 {
 	public string Id { get; set; } = "";
 	/// <summary>Null until the match starts.</summary>
@@ -106,13 +106,13 @@ public class TideMatch
 	public Dictionary<string, string> Sky { get; set; }
 	/// <summary>SteamIDs of who waits for the start.</summary>
 	public List<string> Queue { get; set; } = new List<string>();
-	public Dictionary<string, TidePlayer> In { get; set; } = new Dictionary<string, TidePlayer>();
+	public Dictionary<string, LavaPlayer> In { get; set; } = new Dictionary<string, LavaPlayer>();
 	/// <summary>For MatchOver: minus their place as they fall, gone home since or not; 0 for the winner.</summary>
 	public Dictionary<string, int> Scores { get; set; } = new Dictionary<string, int>();
 	/// <summary>Bots join until there are this many fighters.</summary>
 	public int Fill { get; set; }
 	/// <summary>The bots still standing, by name.</summary>
-	public Dictionary<string, TideBot> Bots { get; set; } = new Dictionary<string, TideBot>();
+	public Dictionary<string, LavaBot> Bots { get; set; } = new Dictionary<string, LavaBot>();
 	public List<ItemContainer> Crates { get; set; } = new List<ItemContainer>();
 	/// <summary>Crate id → the color of what it holds.</summary>
 	public Dictionary<string, string> Colors { get; set; } = new Dictionary<string, string>();
@@ -121,7 +121,7 @@ public class TideMatch
 	public Vector3 Center { get; set; }
 	/// <summary>Free ground of the field, the lowest first.</summary>
 	public List<Vector3> Spots { get; set; } = new List<Vector3>();
-	/// <summary>Height of the sea, in meters, at the start and after each rise.</summary>
+	/// <summary>Height of the lava, in meters, at the start and after each rise.</summary>
 	public List<float> Levels { get; set; } = new List<float>();
 	/// <summary>Rises so far, the one going on too.</summary>
 	public int Step { get; set; }
@@ -132,16 +132,16 @@ public class TideMatch
 	public float StartsAt { get; set; }
 }
 
-public class RisingTide : RustPlugin
+public class FloorIsLava : RustPlugin
 {
-	const string Accent = "#3fa9ff";
+	const string Accent = "#ff8a2a";
 	const string Danger = "#ff4b3a";
 	const string HillPlace = "Hill";
 	/// <summary>Ground looked at in the field: it decides how far each rise goes.</summary>
 	const int Survey = 200;
 	/// <summary>Spots this near are tried for a way from one to the other.</summary>
 	const float WalkMeters = 25f;
-	/// <summary>Meters per second the sea never passes during a step, and its pace once it no longer stops.</summary>
+	/// <summary>Meters per second the lava never passes during a step, and its pace once it no longer stops.</summary>
 	const float FastestRise = 1.5f;
 	const float LastRise = 0.4f;
 	const float WarningSeconds = 10f;
@@ -149,13 +149,13 @@ public class RisingTide : RustPlugin
 	const int CratesShown = 5;
 	const float CrateMeters = 80f;
 
-	public override string Description => "The sea rises over the island and kills: climb, find crates on the way, the last one dry wins. /tide";
+	public override string Description => "Lava rises over the island and kills: climb, find crates on the way, the last one alive wins. /lava";
 
-	TideConfig _config;
-	readonly List<TideMatch> _matches = new List<TideMatch>();
+	LavaConfig _config;
+	readonly List<LavaMatch> _matches = new List<LavaMatch>();
 	int _lastId;
-	// not those of LastStanding: a bot is defined by its name, for every plugin
-	readonly List<string> _names = new List<string> { "Sailor", "Kelp", "Brine", "Coral", "Reef", "Skipper", "Buoy", "Marlin", "Gull", "Squid", "Cove", "Shoal", "Ripple", "Anchor", "Pike", "Otter", "Fjord", "Pebble", "Drift", "Mast" };
+	// not those of BattleRoyale: a bot is defined by its name, for every plugin
+	readonly List<string> _names = new List<string> { "Ember", "Cinder", "Magma", "Basalt", "Obsidian", "Soot", "Flint", "Pumice", "Blaze", "Coal", "Char", "Kindle", "Flare", "Slag", "Torch", "Crater", "Geyser", "Scorch", "Spark", "Furnace" };
 	/// <summary>SteamID → the card that player sees: sent again only when it changes.</summary>
 	readonly Dictionary<string, string> _shown = new Dictionary<string, string>();
 	/// <summary>SteamID → the crates on that player's minimap and compass.</summary>
@@ -172,27 +172,27 @@ public class RisingTide : RustPlugin
 			standing += Standing( m ).Count;
 			waiting += m.Queue.Count;
 		}
-		return waiting > 0 ? $"{waiting} waiting" : standing > 0 ? $"{standing} dry" : "";
+		return waiting > 0 ? $"{waiting} waiting" : standing > 0 ? $"{standing} alive" : "";
 	}
 
 	public override void OnLoaded()
 	{
-		_config = LoadConfig<TideConfig>();
+		_config = LoadConfig<LavaConfig>();
 		_config.MinPlayers = Math.Max( 2, _config.MinPlayers );
 		_config.MaxPlayers = Math.Max( _config.MinPlayers, _config.MaxPlayers );
 		_config.Steps = Math.Clamp( _config.Steps, 1, 20 );
 		_config.Radius = Math.Clamp( _config.Radius, 40f, 400f );
 		_config.CalmSeconds = Math.Clamp( _config.CalmSeconds, WarningSeconds + 2f, 600f );
 		_config.RiseSeconds = Math.Clamp( _config.RiseSeconds, 5f, 600f );
-		AddCommand( "tide", OnCommand, "Rising Tide, the last one dry wins", false, "join | leave" );
-		AddTile( new PluginTile { Label = "Rising Tide", Command = "/tide", Icon = "waves", Category = "Play", Description = "The sea rises, the last one dry wins" } );
+		AddCommand( "lava", OnCommand, "The Floor is Lava: climb, the last one alive wins", false, "join | leave" );
+		AddTile( new PluginTile { Label = "The Floor is Lava", Command = "/lava", Icon = "volcano", Category = "Play", Description = "The lava rises, the last one alive wins" } );
 		var fields = new List<PluginMenuField>();
 		fields.Add( PlaceField( Places(), "Random", false ) );
 		fields.Add( new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many fighters", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } );
 		fields.AddRange( SkyFields() );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Rising Tide", Command = "tide", Icon = "waves", Color = Accent, Description = "The sea rises step by step and kills. Climb, find weapons on the way, be the last one dry. You lose nothing.",
+			Title = "The Floor is Lava", Command = "lava", Icon = "volcano", Color = Accent, Description = "The lava rises step by step and kills. Climb, find weapons on the way, be the last one alive. You lose nothing.",
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = _config.Bots > 1 ? 1 : 2, MaxPlayers = _config.MaxPlayers,
 		} );
 		Every( 1f, Tick );
@@ -200,19 +200,19 @@ public class RisingTide : RustPlugin
 
 	float High( Vector3 at ) => at.z / 39.37f;
 	float Flat( Vector3 a, Vector3 b ) => a.WithZ( 0f ).Distance( b.WithZ( 0f ) ) / 39.37f;
-	string KillsOf( TidePlayer f ) => f.Kills == 1 ? "1 kill" : $"{f.Kills} kills";
+	string KillsOf( LavaPlayer f ) => f.Kills == 1 ? "1 kill" : $"{f.Kills} kills";
 	/// <summary>Friends start with two; the server's number is for strangers.</summary>
-	int Needed( TideMatch m ) => m.Fill > 1 ? 1 : m.Private ? 2 : _config.MinPlayers;
+	int Needed( LavaMatch m ) => m.Fill > 1 ? 1 : m.Private ? 2 : _config.MinPlayers;
 	/// <summary>Players and bots.</summary>
-	int Left( TideMatch m ) => Standing( m ).Count + m.Bots.Count;
-	/// <summary>The sea no longer stops: it is under way, or the next one will be.</summary>
-	bool Endless( TideMatch m ) => Rise( m ) > _config.Steps;
+	int Left( LavaMatch m ) => Standing( m ).Count + m.Bots.Count;
+	/// <summary>The lava no longer stops: it is under way, or the next one will be.</summary>
+	bool Endless( LavaMatch m ) => Rise( m ) > _config.Steps;
 	/// <summary>The rise going on, else the next one.</summary>
-	int Rise( TideMatch m ) => m.Rising ? m.Step : m.Step + 1;
-	/// <summary>Until the first rise nobody hurts anybody: everyone starts close to the others, the fight was over before the sea had moved.</summary>
-	bool Truce( TideMatch m ) => m.Step == 0;
-	/// <summary>Meters to be above: where that rise ends, or the sea itself when it has no end.</summary>
-	float Safe( TideMatch m ) => Endless( m ) ? m.Room.SeaLevel : m.Levels[Rise( m )];
+	int Rise( LavaMatch m ) => m.Rising ? m.Step : m.Step + 1;
+	/// <summary>Until the first rise nobody hurts anybody: everyone starts close to the others, the fight was over before the lava had moved.</summary>
+	bool Truce( LavaMatch m ) => m.Step == 0;
+	/// <summary>Meters to be above: where that rise ends, or the lava itself when it has no end.</summary>
+	float Safe( LavaMatch m ) => Endless( m ) ? m.Room.SeaLevel : m.Levels[Rise( m )];
 
 	List<string> Places()
 	{
@@ -222,28 +222,28 @@ public class RisingTide : RustPlugin
 	}
 
 	/// <summary>The match this player is in, fallen or not, null: none. Out of the room by something else, they already have their own things.</summary>
-	TideMatch MatchOf( RustPlayer p )
+	LavaMatch MatchOf( RustPlayer p )
 	{
 		if ( p == null ) return null;
 		foreach ( var m in _matches ) if ( m.In.ContainsKey( p.SteamId ) && m.Room.Has( p ) ) return m;
 		return null;
 	}
 
-	TideMatch MatchOf( HostileBot bot )
+	LavaMatch MatchOf( HostileBot bot )
 	{
 		foreach ( var m in _matches ) if ( bot != null && bot.PluginName != null && m.Bots.ContainsKey( bot.PluginName ) && m.Bots[bot.PluginName].Body == bot ) return m;
 		return null;
 	}
 
 	/// <summary>The match this player waits for.</summary>
-	TideMatch QueueOf( string id )
+	LavaMatch QueueOf( string id )
 	{
 		foreach ( var m in _matches ) if ( m.Queue.Contains( id ) ) return m;
 		return null;
 	}
 
 	/// <summary>The match whose room this player is in, to play or to watch.</summary>
-	TideMatch SeenBy( RustPlayer p )
+	LavaMatch SeenBy( RustPlayer p )
 	{
 		var room = RoomOf( p );
 		if ( room == null ) return null;
@@ -252,16 +252,16 @@ public class RisingTide : RustPlugin
 	}
 
 	/// <summary>Who sees this match: its players, and those who came to watch.</summary>
-	List<RustPlayer> Audience( TideMatch m )
+	List<RustPlayer> Audience( LavaMatch m )
 	{
 		var all = m.Room.Players;
 		foreach ( var p in m.Room.Watchers ) if ( !all.Contains( p ) ) all.Add( p );
 		return all;
 	}
 
-	List<TidePlayer> Standing( TideMatch m )
+	List<LavaPlayer> Standing( LavaMatch m )
 	{
-		var list = new List<TidePlayer>();
+		var list = new List<LavaPlayer>();
 		foreach ( var f in m.In.Values ) if ( !f.Out ) list.Add( f );
 		return list;
 	}
@@ -275,7 +275,7 @@ public class RisingTide : RustPlugin
 		{
 			var waits = m.Room == null;
 			list.Add( new PluginMatch { Id = m.Id, Mode = $"{_config.Steps} rises", Place = waits ? m.Place : $"{m.Place}, {MapCell( m.Center )}",
-				State = waits ? $"waiting {m.Queue.Count} / {Needed( m )}" : $"{Left( m )} / {m.Started} dry", Players = waits ? m.Queue.Count : m.In.Count, MaxPlayers = _config.MaxPlayers,
+				State = waits ? $"waiting {m.Queue.Count} / {Needed( m )}" : $"{Left( m )} / {m.Started} alive", Players = waits ? m.Queue.Count : m.In.Count, MaxPlayers = _config.MaxPlayers,
 				Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Queue[0] == player.SteamId, Inside = MatchOf( player ) == m || m.Queue.Contains( player.SteamId ), Room = m.Room } );
 		}
 		return list;
@@ -316,10 +316,10 @@ public class RisingTide : RustPlugin
 		else Reply( player, "You are not playing." );
 	}
 
-	TideMatch NewMatch()
+	LavaMatch NewMatch()
 	{
 		_lastId++;
-		var m = new TideMatch { Id = _lastId.ToString(), Fill = _config.Bots };
+		var m = new LavaMatch { Id = _lastId.ToString(), Fill = _config.Bots };
 		_matches.Add( m );
 		return m;
 	}
@@ -366,7 +366,7 @@ public class RisingTide : RustPlugin
 
 	// ------------------------------------------------------------------ lobby
 
-	void Join( RustPlayer p, TideMatch m )
+	void Join( RustPlayer p, LavaMatch m )
 	{
 		var why = Refusal( p );
 		if ( why != "" ) { Reply( p, why ); return; }
@@ -377,7 +377,7 @@ public class RisingTide : RustPlugin
 	}
 
 	/// <summary>Everyone here has joined: only bots are missing.</summary>
-	bool OnlyBots( TideMatch m ) => m.Fill > 1 && Players.Count() <= m.Queue.Count;
+	bool OnlyBots( LavaMatch m ) => m.Fill > 1 && Players.Count() <= m.Queue.Count;
 
 	/// <summary>"together": a party is all there in this match, nobody else to wait for. "start": who opened it does not wait any more.</summary>
 	public override string OnPluginCall( string method, string[] args )
@@ -395,7 +395,7 @@ public class RisingTide : RustPlugin
 	}
 
 	/// <summary>A private match waits for its friends: who opened it starts it, or 3 minutes do.</summary>
-	bool Held( TideMatch m ) => m.Private && !m.Together && m.StartsAt > RealTime.Now + 5f;
+	bool Held( LavaMatch m ) => m.Private && !m.Together && m.StartsAt > RealTime.Now + 5f;
 
 	/// <summary>The pill of those who wait, and the countdown once they are enough.</summary>
 	void Lobby()
@@ -411,8 +411,8 @@ public class RisingTide : RustPlugin
 			if ( m == null ) { RemoveHud( p, "lobby" ); StartCard( p, 0 ); continue; }
 			var enough = m.StartsAt > 0f;
 			StartCard( p, Held( m ) && m.Queue[0] == p.SteamId ? m.Queue.Count : 0, m.StartsAt - RealTime.Now );
-			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "waves", IconSize = 20, Row = true, Color = Accent,
-				Text = Held( m ) ? $"Rising Tide, private game: {m.Queue.Count} here" : enough ? "Rising Tide in <b>{time}</b>, " + (m.Queue.Count == 1 ? "1 player" : $"{m.Queue.Count} players") : $"Rising Tide: {m.Queue.Count} / {Needed( m )} players",
+			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "volcano", IconSize = 20, Row = true, Color = Accent,
+				Text = Held( m ) ? $"The Floor is Lava, private game: {m.Queue.Count} here" : enough ? "The Floor is Lava in <b>{time}</b>, " + (m.Queue.Count == 1 ? "1 player" : $"{m.Queue.Count} players") : $"The Floor is Lava: {m.Queue.Count} / {Needed( m )} players",
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -428,14 +428,14 @@ public class RisingTide : RustPlugin
 	}
 
 	/// <summary>Calls for players, once a minute at most: joining and leaving in a loop must not fill the chat.</summary>
-	void Invite( RustPlayer by, TideMatch m )
+	void Invite( RustPlayer by, LavaMatch m )
 	{
 		if ( RealTime.Now - _saidAt < 60f ) return;
 		_saidAt = RealTime.Now;
-		var text = $"<b>{by.DisplayName}</b> wants to play <color={Accent}>Rising Tide</color>.";
-		Broadcast( $"{text} <b>/tide join</b> to play." );
+		var text = $"<b>{by.DisplayName}</b> wants to play <color={Accent}>The Floor is Lava</color>.";
+		Broadcast( $"{text} <b>/lava join</b> to play." );
 		foreach ( var p in Players )
-			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = "Rising Tide", Text = text, Icon = "waves", Color = Accent, Seconds = 12f, Accept = $"/games join tide {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = "The Floor is Lava", Text = text, Icon = "volcano", Color = Accent, Seconds = 12f, Accept = $"/games join lava {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
 	}
 
 	/// <summary>Why this player cannot come in now; "" when they can.</summary>
@@ -449,7 +449,7 @@ public class RisingTide : RustPlugin
 
 	// ------------------------------------------------------------------ the match
 
-	void StartMatch( TideMatch m, bool forced )
+	void StartMatch( LavaMatch m, bool forced )
 	{
 		var ready = new List<RustPlayer>();
 		foreach ( var p in Players )
@@ -480,7 +480,7 @@ public class RisingTide : RustPlugin
 		{
 			if ( !m.Room.Add( p, aside: true ) ) { Reply( p, "You cannot play now." ); continue; }   // the game keeps their things and gives them back
 			CloseMenu( p );
-			m.In[p.SteamId] = new TidePlayer { P = p };
+			m.In[p.SteamId] = new LavaPlayer { P = p };
 			p.Teleport( StartSpot( m, taken ) + Vector3.Up * 10f );
 			Give( p, "Rock" );
 		}
@@ -489,22 +489,22 @@ public class RisingTide : RustPlugin
 		AddBots( m, real, taken );
 		m.Started = real + m.Bots.Count;
 		// it comes up around them: a few seconds, the owner of a body has to be there first
-		m.Room.SetSea( m.Levels[0], 6f );
+		m.Room.SetSea( m.Levels[0], 6f, lava: true );
 		m.Until = RealTime.Now + _config.CalmSeconds * 1.5f;
 		SpawnCrates( m, _config.Crates + _config.CratesPerPlayer * m.Started );
-		m.Room.NotifyAll( new PluginNotice { Id = "tide", Style = "banner", Place = "top", Title = "Rising Tide", Text = $"{(m.Started == 1 ? "1 player" : $"{m.Started} players")}{(m.Bots.Count == 1 ? ", 1 is a bot" : m.Bots.Count > 1 ? $", {m.Bots.Count} are bots" : "")}. Find a crate and climb: touching the water kills. No fighting before it rises", Icon = "waves", Color = Accent, Seconds = 7f, Sound = "plugin_horn" } );
-		if ( real > 1 && !m.Private ) Broadcast( $"<color={Accent}><b>Rising Tide</b></color> started in {MapCell( m.Center )} with {real} players. <b>/tide</b> to watch, <b>/tide join</b> for the next one." );
+		m.Room.NotifyAll( new PluginNotice { Id = "lava", Style = "banner", Place = "top", Title = "The Floor is Lava", Text = $"{(m.Started == 1 ? "1 player" : $"{m.Started} players")}{(m.Bots.Count == 1 ? ", 1 is a bot" : m.Bots.Count > 1 ? $", {m.Bots.Count} are bots" : "")}. Find a crate and climb: touching the lava kills. No fighting before it rises", Icon = "volcano", Color = Accent, Seconds = 7f, Sound = "plugin_horn" } );
+		if ( real > 1 && !m.Private ) Broadcast( $"<color={Accent}><b>The Floor is Lava</b></color> started in {MapCell( m.Center )} with {real} players. <b>/lava</b> to watch, <b>/lava join</b> for the next one." );
 	}
 
 	/// <summary>The room, its field and its wall. False: no place was found.</summary>
-	bool Open( TideMatch m )
+	bool Open( LavaMatch m )
 	{
-		m.Room = CreateRoom( $"Rising Tide {m.Id}" );
+		m.Room = CreateRoom( $"The Floor is Lava {m.Id}" );
 		if ( m.Room == null ) return false;
 		m.Place = PickPlace( m.Place, Places() );
 		var town = FindPlace( m.Place );
 		if ( town != null ) m.Center = town.Value;
-		if ( (town == null && !FindHill( m )) || !PlanSea( m ) )
+		if ( (town == null && !FindHill( m )) || !PlanLava( m ) )
 		{
 			m.Room.Close();
 			m.Room = null;
@@ -525,10 +525,10 @@ public class RisingTide : RustPlugin
 	}
 
 	/// <summary>The highest free ground.</summary>
-	Vector3 Top( TideMatch m ) => m.Spots[m.Spots.Count - 1];
+	Vector3 Top( LavaMatch m ) => m.Spots[m.Spots.Count - 1];
 
 	/// <summary>The highest of a few places drawn at random, from its foot to its top, with the field around that top.</summary>
-	bool FindHill( TideMatch m )
+	bool FindHill( LavaMatch m )
 	{
 		var best = 0f;
 		for ( var i = 0; i < 8; i++ )
@@ -551,8 +551,8 @@ public class RisingTide : RustPlugin
 		return best > 0f;
 	}
 
-	/// <summary>Looks at the ground of the field, and sets how far each rise goes: every one drowns the same share of it, and the last leaves 3 %.</summary>
-	bool PlanSea( TideMatch m )
+	/// <summary>Looks at the ground of the field, and sets how far each rise goes: every one covers the same share of it, and the last leaves 3 %.</summary>
+	bool PlanLava( LavaMatch m )
 	{
 		for ( var i = 0; i < Survey; i++ )
 		{
@@ -570,7 +570,7 @@ public class RisingTide : RustPlugin
 		for ( var step = 1; step <= _config.Steps; step++ )
 		{
 			var share = High( m.Spots[(int)((m.Spots.Count - 1) * 0.97f * step / _config.Steps)] );
-			// on a flat top the smallest rises added up and drowned the marked high ground: each leaves room for those after it
+			// on a flat top the smallest rises added up and covered the marked high ground: each leaves room for those after it
 			m.Levels.Add( Math.Min( Math.Max( m.Levels[step - 1] + least, share ), High( Top( m ) ) - least * (_config.Steps - step + 1) ) );
 		}
 		return true;
@@ -578,7 +578,7 @@ public class RisingTide : RustPlugin
 
 	/// <summary>Only the largest part of the field one can walk all over: a summit between cliffs would be the marked high ground, where nobody gets. All
 	/// of it when no part is large enough.</summary>
-	void KeepTogether( TideMatch m )
+	void KeepTogether( LavaMatch m )
 	{
 		var left = new List<Vector3>( m.Spots );
 		var best = new List<Vector3>();
@@ -603,7 +603,7 @@ public class RisingTide : RustPlugin
 
 	/// <summary>Straight from one to the other, meter by meter: no step up or down steeper than the 45 degrees the bots climb, no wall.
 	/// shortcut: a ledge they could hop on counts as a wall, until a hill loses good ground for it.</summary>
-	bool Walkable( TideMatch m, Vector3 from, Vector3 to )
+	bool Walkable( LavaMatch m, Vector3 from, Vector3 to )
 	{
 		var steps = (int)Math.Ceiling( Flat( from, to ) );
 		var z = from.z;
@@ -618,7 +618,7 @@ public class RisingTide : RustPlugin
 	}
 
 	/// <summary>A place to start: low, but above the first rise, and far from the others.</summary>
-	Vector3 StartSpot( TideMatch m, List<Vector3> taken )
+	Vector3 StartSpot( LavaMatch m, List<Vector3> taken )
 	{
 		var low = FirstAbove( m, m.Levels[1] );
 		var best = Top( m );
@@ -637,7 +637,7 @@ public class RisingTide : RustPlugin
 	}
 
 	/// <summary>The lowest free ground above that height (m.Spots), the highest one when there is none.</summary>
-	int FirstAbove( TideMatch m, float level )
+	int FirstAbove( LavaMatch m, float level )
 	{
 		var i = 0;
 		while ( i < m.Spots.Count - 1 && High( m.Spots[i] ) < level + 0.5f ) i++;
@@ -645,7 +645,7 @@ public class RisingTide : RustPlugin
 	}
 
 	/// <summary>By its first item, seen from afar: a gun red, a bow or a tool orange, armor blue, medicine green, the rest (ammo) yellow.</summary>
-	string ColorOf( TideCrate kind )
+	string ColorOf( LavaCrate kind )
 	{
 		var item = kind.Items.Count == 0 ? null : ItemDatabase.Find( kind.Items[0].Item );
 		if ( item == null ) return "#ffe640";
@@ -655,8 +655,8 @@ public class RisingTide : RustPlugin
 		return item.Kind == ItemKind.Medical ? "#4dff6a" : "#ffe640";
 	}
 
-	/// <summary>Above the next rise, 4 m from each other: fewer come as the dry ground shrinks.</summary>
-	void SpawnCrates( TideMatch m, int count )
+	/// <summary>Above the next rise, 4 m from each other: fewer come as the safe ground shrinks.</summary>
+	void SpawnCrates( LavaMatch m, int count )
 	{
 		var total = 0;
 		foreach ( var kind in _config.Loot ) total += Math.Max( 0, kind.Weight );
@@ -685,7 +685,7 @@ public class RisingTide : RustPlugin
 
 	// ------------------------------------------------------------------ bots
 
-	void AddBots( TideMatch m, int real, List<Vector3> taken )
+	void AddBots( LavaMatch m, int real, List<Vector3> taken )
 	{
 		var room = _config.MaxBots;
 		foreach ( var other in _matches ) room -= other.Bots.Count;
@@ -698,13 +698,13 @@ public class RisingTide : RustPlugin
 			var bot = m.Room.SpawnBot( _names[i], StartSpot( m, taken ), Game.Random.Float( 0f, 360f ) );
 			if ( bot == null ) continue;
 			bot.Home = m.Center;
-			m.Bots[_names[i]] = new TideBot { Body = bot };
+			m.Bots[_names[i]] = new LavaBot { Body = bot };
 		}
 	}
 
-	/// <summary>Each second: above the next rise first, then to a crate until it is armed, then around the dry ground. It shoots who it sees on the way,
+	/// <summary>Each second: above the next rise first, then to a crate until it is armed, then around the safe ground. It shoots who it sees on the way,
 	/// unless it has to climb.</summary>
-	void Lead( TideMatch m, TideBot b )
+	void Lead( LavaMatch m, LavaBot b )
 	{
 		var bot = b.Body;
 		var safe = Safe( m ) + 0.5f;
@@ -726,7 +726,7 @@ public class RisingTide : RustPlugin
 			bot.GoTo = null;
 		}
 		if ( Endless( m ) && (low || bot.Weapon != null) ) { bot.GoTo = Top( m ); return; }
-		// still on its way to a place that stays dry
+		// still on its way to a place that stays safe
 		if ( bot.GoTo != null && RealTime.Now < b.Until && Flat( bot.GoTo.Value, bot.WorldPosition ) > 2f && High( bot.GoTo.Value ) >= safe ) return;
 		b.Crate = bot.Weapon == null || Game.Random.Int( 0, 2 ) == 0 ? CrateFor( m, bot, safe ) : null;
 		var first = FirstAbove( m, Safe( m ) );
@@ -736,8 +736,8 @@ public class RisingTide : RustPlugin
 		b.Until = RealTime.Now + 15f + Flat( bot.GoTo.Value, bot.WorldPosition ) / 3f;
 	}
 
-	/// <summary>The nearest crate that stays dry with something in it, that no other bot runs to; one without a weapon looks for a weapon.</summary>
-	ItemContainer CrateFor( TideMatch m, HostileBot bot, float safe )
+	/// <summary>The nearest crate that stays safe with something in it, that no other bot runs to; one without a weapon looks for a weapon.</summary>
+	ItemContainer CrateFor( LavaMatch m, HostileBot bot, float safe )
 	{
 		ItemContainer best = null;
 		foreach ( var crate in m.Crates )
@@ -776,9 +776,9 @@ public class RisingTide : RustPlugin
 	}
 
 	/// <summary>The kill feed, and the kill of who did it.</summary>
-	void Feed( TideMatch m, string victim, RustLegacy.DamageInfo info )
+	void Feed( LavaMatch m, string victim, RustLegacy.DamageInfo info )
 	{
-		var sea = info.Weapon == "Sea";
+		var lava = info.Weapon == "Lava";
 		var killer = PlayerOf( info.Attacker );
 		var by = "";
 		if ( killer != null && killer.DisplayName != victim && MatchOf( killer ) == m )
@@ -791,8 +791,8 @@ public class RisingTide : RustPlugin
 			var bot = info.Attacker.Components.GetInAncestorsOrSelf<HostileBot>();
 			if ( bot != null ) by = bot.DisplayName;
 		}
-		var icon = sea ? "waves" : ItemImage( info.Weapon, true );
-		m.Room.NotifyAll( new PluginNotice { Style = "kill", Title = sea ? "The sea" : by != "" ? by : "Died", Icon = icon == "" ? "close" : icon, Text = victim, Color = Accent, Seconds = 5f } );
+		var icon = lava ? "volcano" : ItemImage( info.Weapon, true );
+		m.Room.NotifyAll( new PluginNotice { Style = "kill", Title = lava ? "The lava" : by != "" ? by : "Died", Icon = icon == "" ? "close" : icon, Text = victim, Color = Accent, Seconds = 5f } );
 	}
 
 	// ------------------------------------------------------------------ the clock
@@ -801,7 +801,7 @@ public class RisingTide : RustPlugin
 	{
 		foreach ( var m in _matches.ToList() )
 		{
-			foreach ( var f in new List<TidePlayer>( m.In.Values ) )
+			foreach ( var f in new List<LavaPlayer>( m.In.Values ) )
 			{
 				if ( m.Room.Has( f.P ) ) continue;
 				TakeOut( m, f.P );   // taken out of the room by something else
@@ -814,7 +814,7 @@ public class RisingTide : RustPlugin
 		foreach ( var p in Players ) if ( _shown.ContainsKey( p.SteamId ) && SeenBy( p ) == null ) ClearScreen( p );
 	}
 
-	void Second( TideMatch m )
+	void Second( LavaMatch m )
 	{
 		if ( RealTime.Now >= m.Until ) Next( m );
 		else if ( !m.Rising && !m.Warned && RealTime.Now >= m.Until - WarningSeconds ) Warn( m );
@@ -823,7 +823,7 @@ public class RisingTide : RustPlugin
 			var low = High( f.P.WorldPosition ) < Safe( m ) + 0.2f;
 			if ( low == f.Low ) continue;
 			f.Low = low;
-			if ( low ) SetStatus( f.P, "climb", "The next rise reaches you: climb", Danger, "waves" );
+			if ( low ) SetStatus( f.P, "climb", "The next rise reaches you: climb", Danger, "volcano" );
 			else RemoveStatus( f.P, "climb" );
 		}
 		foreach ( var b in m.Bots.Values ) if ( b.Body != null && b.Body.IsValid() ) Lead( m, b );
@@ -834,15 +834,15 @@ public class RisingTide : RustPlugin
 		}
 	}
 
-	void Warn( TideMatch m )
+	void Warn( LavaMatch m )
 	{
 		m.Warned = true;
 		var up = (int)Math.Ceiling( Safe( m ) - m.Room.SeaLevel );
-		m.Room.NotifyAll( new PluginNotice { Id = "tide", Title = "The sea rises in {time}", Text = Endless( m ) ? "And it will not stop any more" : $"{up} m higher. The marker shows the high ground", Icon = "waves", Color = Danger, Seconds = WarningSeconds, Progress = true, Sound = "plugin_alarm" } );
+		m.Room.NotifyAll( new PluginNotice { Id = "lava", Title = "The lava rises in {time}", Text = Endless( m ) ? "And it will not stop any more" : $"{up} m higher. The marker shows the high ground", Icon = "volcano", Color = Danger, Seconds = WarningSeconds, Progress = true, Sound = "plugin_alarm" } );
 	}
 
-	/// <summary>Wait, rise, wait... After the last step the sea rises for good: no match lasts for ever.</summary>
-	void Next( TideMatch m )
+	/// <summary>Wait, rise, wait... After the last step the lava rises for good: no match lasts for ever.</summary>
+	void Next( LavaMatch m )
 	{
 		m.Rising = !m.Rising;
 		m.Warned = false;
@@ -853,16 +853,16 @@ public class RisingTide : RustPlugin
 			return;
 		}
 		m.Step++;
-		if ( m.Step == 1 ) m.Room.NotifyAll( new PluginNotice { Id = "tide", Style = "banner", Place = "top", Title = "Fight", Text = "The sea is rising: be the last one dry", Icon = "waves", Color = Danger, Seconds = 4f, Sound = "plugin_horn" } );
+		if ( m.Step == 1 ) m.Room.NotifyAll( new PluginNotice { Id = "lava", Style = "banner", Place = "top", Title = "Fight", Text = "The lava is rising: be the last one alive", Icon = "volcano", Color = Danger, Seconds = 4f, Sound = "plugin_horn" } );
 		var sea = m.Room.SeaLevel;
 		var to = Endless( m ) ? sea + 400f : m.Levels[m.Step];
 		var seconds = Endless( m ) ? 400f / LastRise : Math.Max( _config.RiseSeconds, (to - sea) / FastestRise );
 		m.Until = RealTime.Now + seconds;
-		m.Room.SetSea( to, seconds );
+		m.Room.SetSea( to, seconds, lava: true );
 	}
 
 	/// <summary>The high ground, the field on the minimap, and the nearest crates there, on the compass and outlined.</summary>
-	void Guide( TideMatch m, RustPlayer p )
+	void Guide( LavaMatch m, RustPlayer p )
 	{
 		SetMinimap( p, new PluginMinimap { Meters = _config.Radius * 2.4f, Monuments = false, Beds = false } );
 		SetCompass( p, true );
@@ -891,10 +891,10 @@ public class RisingTide : RustPlugin
 		RemoveGlow( p, id );
 	}
 
-	void ShowCard( TideMatch m, RustPlayer p )
+	void ShowCard( LavaMatch m, RustPlayer p )
 	{
-		var title = m.Rising && Endless( m ) ? "<b>The sea no longer stops</b>" : m.Rising ? "<b>Sea rising</b>  {time}" : Truce( m ) ? "<b>Truce until it rises</b>  {time}" : "<b>Next rise</b>  {time}";
-		var rows = new List<string> { $"Still dry|<color={Accent}>{Left( m )}</color>" };
+		var title = m.Rising && Endless( m ) ? "<b>The lava no longer stops</b>" : m.Rising ? "<b>Lava rising</b>  {time}" : Truce( m ) ? "<b>Truce until it rises</b>  {time}" : "<b>Next rise</b>  {time}";
+		var rows = new List<string> { $"Still alive|<color={Accent}>{Left( m )}</color>" };
 		rows.Add( Endless( m ) ? "Next level|no end" : $"Next level|+{(int)Math.Ceiling( Safe( m ) - m.Room.SeaLevel )} m" );
 		if ( m.In.ContainsKey( p.SteamId ) )
 		{
@@ -926,7 +926,7 @@ public class RisingTide : RustPlugin
 	// ------------------------------------------------------------------ the end
 
 	/// <summary>Someone fell or left: one left has won (alone from the start, they practice until they fall). No player left: the bots won.</summary>
-	void CheckLeft( TideMatch m )
+	void CheckLeft( LavaMatch m )
 	{
 		if ( m.In.Count == 0 ) { Close( m ); return; }
 		if ( m.State != "play" ) return;
@@ -936,36 +936,36 @@ public class RisingTide : RustPlugin
 	}
 
 	/// <summary><paramref name="winner"/>: null for nobody.</summary>
-	void End( TideMatch m, TidePlayer winner )
+	void End( LavaMatch m, LavaPlayer winner )
 	{
 		m.State = "over";
-		m.Room.SetSea( m.Room.SeaLevel - 3f, 8f );   // off the winner's feet
+		m.Room.SetSea( m.Room.SeaLevel - 3f, 8f, lava: true );   // off the winner's feet
 		foreach ( var b in m.Bots.Values ) if ( b.Body != null && b.Body.IsValid() ) b.Body.HoldFire = true;
 		foreach ( var p in Audience( m ) )
 		{
 			ClearScreen( p );
 			var won = winner != null && winner.P == p;
 			var kills = m.In.ContainsKey( p.SteamId ) ? $"{KillsOf( m.In[p.SteamId] )}, back" : "Back";
-			Notify( p, new PluginNotice { Id = "tide", Style = "banner", Place = "top", Title = won ? "You are the last one dry" : winner != null ? $"{winner.P.DisplayName} is the last one dry" : m.Bots.Count > 0 && Standing( m ).Count == 0 ? "The bots win" : "The match is over", Text = kills + " home in {time}", Icon = "emoji_events", Color = won ? "#ffd200" : Accent, Seconds = 8f, Sound = won ? "plugin_win" : "plugin_lose" } );
+			Notify( p, new PluginNotice { Id = "lava", Style = "banner", Place = "top", Title = won ? "You are the last one alive" : winner != null ? $"{winner.P.DisplayName} is the last one alive" : m.Bots.Count > 0 && Standing( m ).Count == 0 ? "The bots win" : "The match is over", Text = kills + " home in {time}", Icon = "emoji_events", Color = won ? "#ffd200" : Accent, Seconds = 8f, Sound = won ? "plugin_win" : "plugin_lose" } );
 		}
-		if ( winner != null && m.In.Count > 1 && !m.Private ) Broadcast( $"<color=#ffd200><b>{winner.P.DisplayName}</b></color> is the last one dry, out of {m.Started} players." );
+		if ( winner != null && m.In.Count > 1 && !m.Private ) Broadcast( $"<color=#ffd200><b>{winner.P.DisplayName}</b></color> is the last one alive, out of {m.Started} players." );
 		if ( winner != null ) m.Scores[winner.P.SteamId] = 0;
 		if ( winner != null || Standing( m ).Count == 0 ) MatchOver( m.Id, m.Scores );   // not when an admin stops it
 		After( 8f, () => { if ( _matches.Contains( m ) ) Finish( m ); } );
 	}
 
-	void Finish( TideMatch m )
+	void Finish( LavaMatch m )
 	{
-		foreach ( var f in new List<TidePlayer>( m.In.Values ) )
+		foreach ( var f in new List<LavaPlayer>( m.In.Values ) )
 		{
 			Leave( m, f.P );
-			if ( !m.Private && Refusal( f.P ) == "" ) Notify( f.P, new PluginNotice { Id = "invite", Title = "Rising Tide", Text = "Play again?", Icon = "waves", Color = Accent, Seconds = 12f, Accept = "/games play tide", AcceptText = "Play again", RefuseText = "Not now" } );
+			if ( !m.Private && Refusal( f.P ) == "" ) Notify( f.P, new PluginNotice { Id = "invite", Title = "The Floor is Lava", Text = "Play again?", Icon = "volcano", Color = Accent, Seconds = 12f, Accept = "/games play lava", AcceptText = "Play again", RefuseText = "Not now" } );
 		}
 		Close( m );
 	}
 
-	/// <summary>The crates, the bots and the sea go with the room; who was watching goes back where they were.</summary>
-	void Close( TideMatch m )
+	/// <summary>The crates, the bots and the lava go with the room; who was watching goes back where they were.</summary>
+	void Close( LavaMatch m )
 	{
 		_matches.Remove( m );
 		m.State = "over";
@@ -973,14 +973,14 @@ public class RisingTide : RustPlugin
 	}
 
 	/// <summary>Out of the room, which puts them back where they were, with their own things.</summary>
-	void Leave( TideMatch m, RustPlayer p )
+	void Leave( LavaMatch m, RustPlayer p )
 	{
 		TakeOut( m, p );   // first: the room respawns the dead, who must not get the hooks of a player here
 		m.Room.Remove( p );
 	}
 
 	/// <summary>No more part of the match: their HUD goes.</summary>
-	void TakeOut( TideMatch m, RustPlayer p )
+	void TakeOut( LavaMatch m, RustPlayer p )
 	{
 		m.In.Remove( p.SteamId );
 		ClearScreen( p );
@@ -1001,7 +1001,7 @@ public class RisingTide : RustPlugin
 
 	/// <summary>No /home or /tpa out of the game.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		MatchOf( player ) != null && command != "tide" && !IsAdmin( player ) ? "Leave the game first: /tide leave" : null;
+		MatchOf( player ) != null && command != "lava" && !IsAdmin( player ) ? "Leave the game first: /lava leave" : null;
 
 	RustPlayer PlayerOf( GameObject attacker )
 	{
@@ -1009,7 +1009,7 @@ public class RisingTide : RustPlugin
 		return attacker.Components.GetInAncestorsOrSelf<RustPlayer>();
 	}
 
-	/// <summary>The fighters hurt each other whatever rl_pvp says, teammates or not; nobody is hurt once it is over, by the sea either.</summary>
+	/// <summary>The fighters hurt each other whatever rl_pvp says, teammates or not; nobody is hurt once it is over, by the lava either.</summary>
 	public override bool? CanTakeDamage( RustPlayer victim, RustLegacy.DamageInfo info )
 	{
 		var m = MatchOf( victim );
@@ -1030,7 +1030,7 @@ public class RisingTide : RustPlugin
 		RemoveStatus( player, "climb" );
 		Feed( m, player.DisplayName, info );
 		CheckLeft( m );
-		if ( m.Started > 1 ) Notify( player, new PluginNotice { Id = "place", Title = $"Place {place} of {m.Started}", Text = $"{KillsOf( fallen )}.{(m.State == "play" ? " Watch the end, or /tide leave: your things wait for you." : "")}", Icon = "military_tech", Color = Accent, Seconds = 9f, Sound = "plugin_lose" } );
+		if ( m.Started > 1 ) Notify( player, new PluginNotice { Id = "place", Title = $"Place {place} of {m.Started}", Text = $"{KillsOf( fallen )}.{(m.State == "play" ? " Watch the end, or /lava leave: your things wait for you." : "")}", Icon = "military_tech", Color = Accent, Seconds = 9f, Sound = "plugin_lose" } );
 	}
 
 	/// <summary>They pressed Respawn before the game made them watch.</summary>

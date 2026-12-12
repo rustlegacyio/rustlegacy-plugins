@@ -51,7 +51,7 @@ Your own inventory, health and place are put aside and given back. King of the H
 <a href="plugins/Arena.cs"><img src=".github/assets/screenshots/Arena.jpg" alt="Arena"></a>
 
 ### ⚔️ [Arena](plugins/Arena.cs)
-PvP training area, after Legacy's *ArenaMiniGames*. Free for all, random kits, gun game, teams, 2v2 rounds or point hunter, in a rad town without its radiation, with bots if you want; nothing lost, your own
+PvP training area, after Legacy's *ArenaMiniGames*. Free for all, random kits, gun game, Team Deathmatch, 2v2 Gunfight or Plunder, in a rad town without its radiation, with bots if you want; nothing lost, your own
 inventory back when you leave.<br>
 <code>/arena join</code> <code>/arena leave</code> <code>/arena top</code>
 </td>
@@ -72,10 +72,10 @@ Red against Blue over a hill, a valley, boulders or an open field, first to 3 fl
 <code>/ctf</code> <code>/ctf join</code> <code>/ctf leave</code> <code>/ctf top</code>
 </td>
 <td valign="top">
-<a href="plugins/LastStanding.cs"><img src=".github/assets/screenshots/LastStanding.jpg" alt="LastStanding"></a>
+<a href="plugins/BattleRoyale.cs"><img src=".github/assets/screenshots/BattleRoyale.jpg" alt="BattleRoyale"></a>
 
-### 🔥 [LastStanding](plugins/LastStanding.cs)
-A small battle royale: jump from the plane, find crates, get out of the green gas that closes in. One life, one winner.<br>
+### 🔥 [BattleRoyale](plugins/BattleRoyale.cs)
+Jump from the plane, find crates, get out of the green gas that closes in. One life, one winner.<br>
 <code>/br</code> <code>/br join</code> <code>/br leave</code> <code>/br top</code>
 </td>
 </tr>
@@ -115,12 +115,12 @@ enemy on the hill, nobody scores.<br>
 </tr>
 <tr>
 <td valign="top">
-<a href="plugins/RisingTide.cs"><img src=".github/assets/screenshots/RisingTide.jpg" alt="RisingTide"></a>
+<a href="plugins/FloorIsLava.cs"><img src=".github/assets/screenshots/FloorIsLava.jpg" alt="FloorIsLava"></a>
 
-### 🌊 [RisingTide](plugins/RisingTide.cs)
-The sea rises over the island, step by step, and touching it kills. Climb, find crates on the way, be the last one dry. Bots can
+### 🌋 [FloorIsLava](plugins/FloorIsLava.cs)
+The Floor is Lava: it rises over the island, step by step, and touching it kills. Climb, find crates on the way, be the last one alive. Bots can
 fill a match.<br>
-<code>/tide</code> <code>/tide join</code> <code>/tide leave</code>
+<code>/lava</code> <code>/lava join</code> <code>/lava leave</code>
 </td>
 <td valign="top">
 <a href="plugins/Infection.cs"><img src=".github/assets/screenshots/Infection.jpg" alt="Infection"></a>
@@ -149,22 +149,30 @@ reach. Best times and fewest explosives for each base, alone or as a team.<br>
 </tr>
 <tr>
 <td valign="top">
-<a href="plugins/Traitor.cs"><img src=".github/assets/screenshots/Traitor.jpg" alt="Traitor"></a>
+<a href="plugins/TTT.cs"><img src=".github/assets/screenshots/TTT.jpg" alt="TTT"></a>
 
-### 🎭 [Traitor](plugins/Traitor.cs)
-One of you is not what they say. Find a weapon, examine the bodies, and find the traitor before they kill everyone. From 4
+### 🎭 [TTT](plugins/TTT.cs)
+Trouble in Terrorist Town: one of you is not what they say. Find a weapon, examine the bodies, and find the traitor before they kill everyone. From 4
 real players.<br>
-<code>/traitor</code> <code>/traitor join</code> <code>/traitor role</code> <code>/traitor leave</code>
+<code>/ttt</code> <code>/ttt join</code> <code>/ttt role</code> <code>/ttt leave</code>
 </td>
 <td valign="top">
-<a href="plugins/CatamountBall.cs"><img src=".github/assets/screenshots/CatamountBall.jpg" alt="CatamountBall"></a>
+<a href="plugins/Murder.cs"><img src=".github/assets/screenshots/Murder.jpg" alt="Murder"></a>
 
-### ⚽ [CatamountBall](plugins/CatamountBall.cs)
-Football in cars, Red against Blue, 1v1 to 4v4: push the ball into the other goal, first to 5. Alone, a goal challenge: 90 seconds, your best score is kept.<br>
-<code>/ball</code> <code>/ball join</code> <code>/ball leave</code> <code>/ball top</code>
+### 🔪 [Murder](plugins/Murder.cs)
+One of you hides a hatchet, another has the only gun, and nobody knows who is who. Find 5 clues to get a gun, or stay alive.
+Bots fill the match, so you can play alone.<br>
+<code>/murder</code> <code>/murder join</code> <code>/murder role</code> <code>/murder leave</code>
 </td>
 </tr>
 <tr>
+<td valign="top">
+<a href="plugins/CatamountLeague.cs"><img src=".github/assets/screenshots/CatamountLeague.jpg" alt="CatamountLeague"></a>
+
+### ⚽ [CatamountLeague](plugins/CatamountLeague.cs)
+Football in cars, Red against Blue, 1v1 to 4v4: push the ball into the other goal, first to 5. Alone, a goal challenge: 90 seconds, your best score is kept.<br>
+<code>/ball</code> <code>/ball join</code> <code>/ball leave</code> <code>/ball top</code>
+</td>
 <td valign="top">
 <a href="plugins/Party.cs"><img src=".github/assets/screenshots/Party.jpg" alt="Party"></a>
 

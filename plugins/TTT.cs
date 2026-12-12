@@ -1,4 +1,4 @@
-// Traitor: one of you is not what they say. /traitor opens the Games window: create a match or join one; it starts with 4 real players (bots
+// TTT: Trouble in Terrorist Town, after the Garry's Mod gamemode. One of you is not what they say. /ttt opens the Games window: create a match or join one; it starts with 4 real players (bots
 // cannot keep a secret). Everyone looks for a weapon in a rad town, then one player in four, at random and told in secret, must kill the
 // others before the time runs out. Nobody announces a death: E on a body tells everyone who it was, what they were, and the weapon.
 // The innocents win when the traitors are dead or the time is out, the traitors when no innocent is left. Who falls watches, and only talks
@@ -6,8 +6,8 @@
 // Several matches run at once, each in its own room (PluginRoom): the island and the other matches never see, hear or touch it.
 // Your own inventory, health and position are put aside while you play and given back at the end, when you leave, when you disconnect and
 // after a crash.
-// Admins: /traitor start starts now, with fewer players too (alone: a practice, you are the traitor), /traitor stop.
-// Install: copy this file into the server's data folder, plugins/Traitor.cs. Settings: plugins/config/Traitor.json.
+// Admins: /ttt start starts now, with fewer players too (alone: a practice, you are the traitor), /ttt stop.
+// Install: copy this file into the server's data folder, plugins/TTT.cs. Settings: plugins/config/TTT.json.
 // Script engine rules: test objects with != null, no static fields that change, callbacks with one parameter at most.
 using RustLegacy;
 
@@ -117,13 +117,13 @@ public class TraitorMatch
 	public string Result { get; set; } = "";
 }
 
-public class Traitor : RustPlugin
+public class TTT : RustPlugin
 {
 	const string Accent = "#b98cff";
 	const string Red = "#ff5040";
 	const string Green = "#5be16b";
 
-	public override string Description => "A hidden traitor among you, weapons to find, bodies that talk: from 4 players. /traitor";
+	public override string Description => "Trouble in Terrorist Town: a hidden traitor among you, weapons to find, bodies that talk. From 4 players. /ttt";
 
 	TraitorConfig _config;
 	readonly List<TraitorMatch> _matches = new List<TraitorMatch>();
@@ -148,19 +148,19 @@ public class Traitor : RustPlugin
 		_config.MaxPlayers = Math.Clamp( _config.MaxPlayers, _config.MinPlayers, 30 );
 		_config.PlayersPerTraitor = Math.Max( 3, _config.PlayersPerTraitor );
 		_config.Radius = Math.Clamp( _config.Radius, 20f, 150f );
-		AddCommand( "traitor", OnCommand, "Find the traitor", false, "join | leave | role" );
-		AddTile( new PluginTile { Label = "Traitor", Command = "/traitor", Icon = "theater_comedy", Category = "Play", Description = "One of you is not what they say" } );
+		AddCommand( "ttt", OnCommand, "Trouble in Terrorist Town: find the traitor", false, "join | leave | role" );
+		AddTile( new PluginTile { Label = "TTT", Command = "/ttt", Icon = "theater_comedy", Category = "Play", Description = "One of you is not what they say" } );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Traitor", Command = "traitor", Icon = "theater_comedy", Color = Accent,
+			Title = "TTT", Command = "ttt", Icon = "theater_comedy", Color = Accent,
 			Description = $"One player in {_config.PlayersPerTraitor} is secretly a traitor and kills the others; find them first. <b>It needs {_config.MinPlayers} real players</b>: bots cannot keep a secret. You lose nothing.",
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, MinPlayers = _config.MinPlayers, MaxPlayers = _config.MaxPlayers,
 			Fields = new List<PluginMenuField> { PlaceField( PlaceNames, "", true ), new PluginMenuField { Id = "minutes", Label = "Minutes", Type = "slider", Min = 2f, Max = 10f, Value = _config.Minutes.ToString() } },
 			Pages = new List<PluginTile>
 			{
-				new PluginTile { Label = "Rules", Icon = "help", Command = "/traitor role", Description = "And your role, during a match" },
-				new PluginTile { Label = "Start now", Icon = "play_arrow", Command = "/traitor start", Description = "With fewer players too, or a practice alone", AdminOnly = true },
-				new PluginTile { Label = "Stop", Icon = "stop", Command = "/traitor stop", Description = "The match you are in, else all of them", AdminOnly = true },
+				new PluginTile { Label = "Rules", Icon = "help", Command = "/ttt role", Description = "And your role, during a match" },
+				new PluginTile { Label = "Start now", Icon = "play_arrow", Command = "/ttt start", Description = "With fewer players too, or a practice alone", AdminOnly = true },
+				new PluginTile { Label = "Stop", Icon = "stop", Command = "/ttt stop", Description = "The match you are in, else all of them", AdminOnly = true },
 			},
 		} );
 		Every( 1f, Tick );
@@ -290,7 +290,7 @@ public class Traitor : RustPlugin
 	void Role( RustPlayer p )
 	{
 		var m = MatchOf( p );
-		var menu = new PluginMenu { Title = "Traitor", Icon = "theater_comedy", Color = Accent };
+		var menu = new PluginMenu { Title = "TTT", Icon = "theater_comedy", Color = Accent };
 		if ( m != null )
 		{
 			var f = m.In[p.SteamId];
@@ -329,7 +329,7 @@ public class Traitor : RustPlugin
 	{
 		m.Waiting.Add( p.SteamId );
 		Lobby( m );
-		if ( m.Vote != null ) ShowVote( p, m.Vote, "/traitor vote", Accent );
+		if ( m.Vote != null ) ShowVote( p, m.Vote, "/ttt vote", Accent );
 		else if ( m.Waiting.Count < _config.MinPlayers ) Reply( p, $"It starts with {_config.MinPlayers} real players, {_config.MinPlayers - m.Waiting.Count} more needed. Go on with what you were doing: it takes you when it starts." );
 	}
 
@@ -339,8 +339,8 @@ public class Traitor : RustPlugin
 		var m = WaitingFor( p );
 		if ( m == null || m.Vote == null ) { Reply( p, "No vote now." ); return; }
 		var place = m.Vote.Cast( p.SteamId, number );
-		if ( place == "" ) ShowVote( p, m.Vote, "/traitor vote", Accent );
-		else Reply( p, $"Your vote: <b>{place}</b>. <b>/traitor vote</b> to change it." );
+		if ( place == "" ) ShowVote( p, m.Vote, "/ttt vote", Accent );
+		else Reply( p, $"Your vote: <b>{place}</b>. <b>/ttt vote</b> to change it." );
 	}
 
 	void Unregister( RustPlayer p, TraitorMatch m )
@@ -379,7 +379,7 @@ public class Traitor : RustPlugin
 			if ( !m.Waiting.Contains( p.SteamId ) ) continue;
 			StartCard( p, Held( m ) && m.Waiting[0] == p.SteamId ? m.Waiting.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "theater_comedy", IconSize = 20, Row = true, Color = Accent,
-				Text = Held( m ) ? $"Traitor, private game: {m.Waiting.Count} here" : enough ? "Traitor in <b>{time}</b>, " + $"{m.Waiting.Count} players" : $"Traitor: {m.Waiting.Count} / {_config.MinPlayers} players, <b>{_config.MinPlayers - m.Waiting.Count} more needed</b>",
+				Text = Held( m ) ? $"TTT, private game: {m.Waiting.Count} here" : enough ? "TTT in <b>{time}</b>, " + $"{m.Waiting.Count} players" : $"TTT: {m.Waiting.Count} / {_config.MinPlayers} players, <b>{_config.MinPlayers - m.Waiting.Count} more needed</b>",
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -389,10 +389,10 @@ public class Traitor : RustPlugin
 	{
 		if ( RealTime.Now - _saidAt < 60f ) return;
 		_saidAt = RealTime.Now;
-		var text = $"<b>{by.DisplayName}</b> wants to play <color={Accent}>Traitor</color>, from {_config.MinPlayers} players.";
-		Broadcast( $"{text} <b>/traitor join</b> to play." );
+		var text = $"<b>{by.DisplayName}</b> wants to play <color={Accent}>TTT</color>, from {_config.MinPlayers} players.";
+		Broadcast( $"{text} <b>/ttt join</b> to play." );
 		foreach ( var p in Players )
-			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = "Traitor", Text = text, Icon = "theater_comedy", Color = Accent, Seconds = 12f, Accept = $"/games join traitor {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = "TTT", Text = text, Icon = "theater_comedy", Color = Accent, Seconds = 12f, Accept = $"/games join ttt {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
 	}
 
 	/// <summary>Why this player cannot come in now; "" when they can.</summary>
@@ -416,7 +416,7 @@ public class Traitor : RustPlugin
 			var why = Refusal( p );
 			if ( why == "" ) { ready.Add( p ); continue; }
 			Unregister( p, m );
-			Reply( p, $"You are out of the Traitor match. {why}" );
+			Reply( p, $"You are out of the TTT match. {why}" );
 		}
 		if ( ready.Count < (forced ? 1 : _config.MinPlayers) )
 		{
@@ -430,7 +430,7 @@ public class Traitor : RustPlugin
 		foreach ( var p in ready ) Unregister( p, m );
 		m.Place = PickPlace( m.Place, PlaceNames );
 		var center = FindPlace( m.Place );
-		if ( center != null ) m.Room = CreateRoom( $"Traitor {m.Id}" );
+		if ( center != null ) m.Room = CreateRoom( $"TTT {m.Id}" );
 		if ( m.Room == null )
 		{
 			foreach ( var p in ready ) Reply( p, "The match could not start. Try again." );
@@ -467,7 +467,7 @@ public class Traitor : RustPlugin
 		foreach ( var f in m.All )
 		{
 			if ( f.Bad ) Arm( f.P );
-			SetButton( f.P, "role", "My role", "/traitor role", 4 );
+			SetButton( f.P, "role", "My role", "/ttt role", 4 );
 			foreach ( var bag in bags ) SetGlow( f.P, bag.Id.ToString(), bag.GameObject, new PluginGlow { Color = "#ffd200", Fill = 0.1f, Meters = 40f } );
 			Notify( f.P, new PluginNotice { Id = "role", Style = "banner", Place = "top", Title = f.Bad ? "You are a traitor" : "You are innocent", Text = f.Bad ? "Kill them all, unseen." + Mates( m, f ) : "Find a weapon, then find the traitor", Icon = f.Bad ? "skull" : "shield", Color = f.Bad ? Red : Green, Seconds = 10f, Sound = "plugin_start" } );
 		}
@@ -593,7 +593,7 @@ public class Traitor : RustPlugin
 		var menu = new PluginMenu { Title = m.Result, Icon = "theater_comedy", Color = Accent };
 		AddRoles( menu, m, true );
 		AddRoles( menu, m, false );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/traitor join" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/ttt join" } );
 		foreach ( var f in new List<TraitorPlayer>( m.In.Values ) )
 		{
 			TakeOut( m, f.P );
@@ -674,7 +674,7 @@ public class Traitor : RustPlugin
 
 	/// <summary>No /home or /tpa out of the game.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		MatchOf( player ) != null && command != "traitor" && !IsAdmin( player ) ? "Leave the game first: /traitor leave" : null;
+		MatchOf( player ) != null && command != "ttt" && !IsAdmin( player ) ? "Leave the game first: /ttt leave" : null;
 
 	/// <summary>Anyone may hurt anyone, once the search is over.</summary>
 	public override bool? CanTakeDamage( RustPlayer victim, RustLegacy.DamageInfo info )

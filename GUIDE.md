@@ -114,7 +114,7 @@ Each player can change these keys in the s&box key bindings. The chat commands b
 
 | | Plugins |
 | --- | --- |
-| **Mini-games** | [Arena](#arena), [Duel](#duel), [CaptureTheFlag](#capturetheflag), [LastStanding](#laststanding), [Horde](#horde), [PropHunt](#prophunt), [Race](#race), [KingOfTheHill](#kingofthehill), [RisingTide](#risingtide), [Infection](#infection), [AnimalHunt](#animalhunt), [RaidTraining](#raidtraining), [Traitor](#traitor), [CatamountBall](#catamountball), [Party](#party) |
+| **Mini-games** | [Arena](#arena), [Duel](#duel), [CaptureTheFlag](#capturetheflag), [BattleRoyale](#battleroyale), [Horde](#horde), [PropHunt](#prophunt), [Race](#race), [KingOfTheHill](#kingofthehill), [FloorIsLava](#floorislava), [Infection](#infection), [AnimalHunt](#animalhunt), [RaidTraining](#raidtraining), [TTT](#ttt), [CatamountLeague](#catamountleague), [Party](#party) |
 | **Money and rewards** | [Economy](#economy), [Casino](#casino), [Cases](#cases), [Quests](#quests), [Levels](#levels), [Bounty](#bounty), [ChatGames](#chatgames), [Kits](#kits), [Recycler](#recycler), [Outpost](#outpost) |
 | **PvP and raids** | [KillFeed](#killfeed), [Karma](#karma), [RaidBlock](#raidblock), [WipeBlock](#wipeblock), [SafeZones](#safezones) |
 | **Bases and community** | [Clans](#clans), [Home](#home), [Backpack](#backpack), [AutoDoors](#autodoors), [BaseLights](#baselights), [Teleporter](#teleporter), [Remover](#remover), [Votes](#votes), [AutoSplitter](#autosplitter), [Spray](#spray) |
@@ -142,9 +142,9 @@ another place for the next games. **Bots** fill the arena up to 6 fighters, or t
 | `ffa` (free for all) | Everyone gets the same kit. The first to 15 kills wins the round |
 | `randomkit` | The kit changes at each death (M4, MP5A4, shotgun, bolt action rifle, revolver...). The first to 15 kills wins |
 | `gungame` | Each kill gives the next weapon of the list and full health, in a flash of stars. Everyone also carries a Pick Axe: a kill with it takes a weapon from the victim. The first to get a kill with the last one (the Pick Axe) wins |
-| `teams` | Red against Blue, no friendly fire, each in their color. The first team to 30 kills wins |
-| `rounds` | Red against Blue, 2 against 2 unless the creator picks another size (1 to 8), one life each round. The fallen watch their own team until the next round. The last team standing wins the round; after 2 minutes, the one with more fighters left, then more health (level: the round is played again). Everyone gets a new kit, full health and another side each round. The first team to 5 rounds wins the match |
-| `points` (point hunter) | Nobody dies: each hit steals a point from its victim, whose score can go below 0. Everyone has 150 health; at 0 you start again somewhere else with all of it back. The best score wins when the time is up |
+| `teams` (Team Deathmatch) | Red against Blue, no friendly fire, each in their color. The first team to 30 kills wins |
+| `rounds` (Gunfight) | Red against Blue, 2 against 2 unless the creator picks another size (1 to 8), one life each round. The fallen watch their own team until the next round. The last team standing wins the round; after 2 minutes, the one with more fighters left, then more health (level: the round is played again). Everyone gets a new kit, full health and another side each round. The first team to 5 rounds wins the match |
+| `points` (Plunder) | Nobody dies: each hit steals a point from its victim, whose score can go below 0. Everyone has 150 health; at 0 you start again somewhere else with all of it back. The best score wins when the time is up |
 
 A round starts after a 3 second countdown, gun in hand. Ammo is endless, guns do not wear out, the grass is off. A kill gives a medkit, 5 in a
 row a Holo sight and 7 a Laser Sight, lost with your life (not in `gungame`). Killed, you come back as a ghost, unarmed, until the countdown ends.
@@ -474,9 +474,9 @@ Admins: `/ctf red` and `/ctf blue` put a base where they stand (40 to 300 m apar
 
 Settings in `plugins/config/CaptureTheFlag.json`: captures to win, minutes, players, distance between bases, kit, prize.
 
-### LastStanding
+### BattleRoyale
 
-[LastStanding.cs](https://rustlegacy.io/plugins/LastStanding.cs): a small battle royale on the island. A plane flies everyone over
+[BattleRoyale.cs](https://rustlegacy.io/plugins/BattleRoyale.cs): a battle royale on the island. A plane flies everyone over
 a circle of 350 m (down to 175 m when fewer than 20 fight) with a Rock: **Space** to jump, **Space** again for the parachute. Your own inventory, health and position are put
 aside while you play and given back however you leave.
 
@@ -498,31 +498,31 @@ aside while you play and given back however you leave.
 Admins: `/br here` adds a place where they stand, first choice of the next matches, `/br random` picks one each time, `/br start` (alone too:
 practice), `/br stop` (the match you are in or watch, else all of them).
 
-Settings in `plugins/config/LastStanding.json`: matches at once, players (2 at least), radius, minutes, steps, gas, crates and their contents, prize.
+Settings in `plugins/config/BattleRoyale.json`: matches at once, players (2 at least), radius, minutes, steps, gas, crates and their contents, prize.
 
-### RisingTide
+### FloorIsLava
 
-[RisingTide.cs](https://rustlegacy.io/plugins/RisingTide.cs): the sea rises over the island, step by step, and touching it kills. The last one dry
-wins. Your own inventory, health and position are put aside while you play and given back however you leave.
+[FloorIsLava.cs](https://rustlegacy.io/plugins/FloorIsLava.cs): The Floor is Lava, on the island: lava rises, step by step, and touching it
+kills. The last one alive wins. Your own inventory, health and position are put aside while you play and given back however you leave.
 
-- `/tide`: the [Games window](#the-games-window), to join a match, watch one or create yours. `/tide join`, `/tide leave`.
+- `/lava`: the [Games window](#the-games-window), to join a match, watch one or create yours. `/lava join`, `/lava leave`.
 - The match starts 45 seconds after the first player joins, 5 if nobody else is online. Without bots, it waits for a third player (a second one for a
   private match). You go on with your survival until then.
 - The creator picks the place: a rad town, whose roofs are the last refuge, a hill, or one at random.
 - Everyone starts low with a Rock, in a walled field of 120 m. Crates of weapons, ammo, armor and medkits lie on the way up, and more come
-  above the water after each rise. No crafting.
+  above the lava after each rise. No crafting.
 - Nobody can hurt anybody before the first rise, about 35 seconds in: time for everyone to open a crate and climb.
-- 7 rises, 25 seconds apart. Each takes the same share of the ground, and an alarm says 10 seconds before how many meters it goes up. Then the sea
+- 7 rises, 25 seconds apart. Each takes the same share of the ground, and an alarm says 10 seconds before how many meters it goes up. Then the lava
   never stops again.
 - The card shows the next level and how far above or under it you are. A marker, on the compass too, shows the highest
   ground one can walk to.
 - One life: the fallen drop a bag and watch. A win is for honor: no prize, no ranking.
 - Bots run uphill too, up to 8 fighters or the number the creator picks (`Bots`, `MaxBots`; 0: none): they loot the crates and fight.
-- Several matches run at once, each in its own [room](#rooms) with its own sea (`room.SetSea`): the rest of the island keeps its shore.
+- Several matches run at once, each in its own [room](#rooms) with its own lava (`room.SetSea`): the rest of the island keeps its shore.
 
-Admins: `/tide start` (alone too: practice), `/tide stop` (the match you are in or watch, else all of them).
+Admins: `/lava start` (alone too: practice), `/lava stop` (the match you are in or watch, else all of them).
 
-Settings in `plugins/config/RisingTide.json`: matches at once, players, bots, radius, rises and their times, crates and their contents.
+Settings in `plugins/config/FloorIsLava.json`: matches at once, players, bots, radius, rises and their times, crates and their contents.
 
 ### Horde
 
@@ -593,23 +593,45 @@ Admins: `/raidtraining stop` ends the raid they are in or watch, else all of the
 Settings in `plugins/config/RaidTraining.json`: raids and players at once, seconds before the clock, longest raid, `Explosives` each
 player gets (the best times of before no longer compare once they change).
 
-### Traitor
+### TTT
 
-[Traitor.cs](https://rustlegacy.io/plugins/Traitor.cs): one player in 4 is secretly a traitor, the others must find them. **It starts with 4
+[TTT.cs](https://rustlegacy.io/plugins/TTT.cs): Trouble in Terrorist Town, after the Garry's Mod gamemode. One player in 4 is secretly a traitor, the others must find them. **It starts with 4
 real players**: bots cannot keep a secret. Your own inventory, health and position are put aside while you play and given back at the end,
 when you leave, when you disconnect and after a crash.
 
-- `/traitor`: the [Games window](#the-games-window), to create a match or join one that waits, where you pick or vote for the place. Several run at once, each in its own [room](#rooms). `/traitor join`, `/traitor leave`.
+- `/ttt`: the [Games window](#the-games-window), to create a match or join one that waits, where you pick or vote for the place. Several run at once, each in its own [room](#rooms). `/ttt join`, `/ttt leave`.
 - 25 seconds to find a weapon in the outlined bags, while nobody can be hurt. Then 5 minutes.
-- Each player is told their role alone, and reads it again with plugin key 4 (**N**) or `/traitor role`. The traitors know each other.
+- Each player is told their role alone, and reads it again with plugin key 4 (**N**) or `/ttt role`. The traitors know each other.
 - The traitors start armed: a silenced P250, 2 grenades and 2 large medkits.
 - No death is announced. E on the bag of a body tells everyone who it was, their role, the weapon and how long ago.
 - The innocents win when no traitor is left or when the time runs out, the traitors when no innocent is left.
 - Who falls watches, and is only heard by the others who watch. Nobody can come and watch from outside: they could tell.
 
-Admins: `/traitor start` starts at once with fewer players (alone: a practice, as the traitor), `/traitor stop`.
+Admins: `/ttt start` starts at once with fewer players (alone: a practice, as the traitor), `/ttt stop`.
 
-Settings in `plugins/config/Traitor.json`: players, `PlayersPerTraitor`, radius, seconds to search, minutes, bags, `Weapons`, `TraitorKit`.
+Settings in `plugins/config/TTT.json`: players, `PlayersPerTraitor`, radius, seconds to search, minutes, bags, `Weapons`, `TraitorKit`.
+
+### Murder
+
+[Murder.cs](https://rustlegacy.io/plugins/Murder.cs): one of you is the murderer, one of the others has the only gun, and nobody knows who is who.
+After the Garry's Mod gamemode. **One player is enough**: bots fill the match. Your own inventory, health and position are put aside while you
+play and given back at the end, when you leave, when you disconnect and after a crash.
+
+- `/murder`: the [Games window](#the-games-window), to create a match or join one that waits, where you pick or vote for the place, the rounds and the bots. Several run at once, each in its own [room](#rooms). `/murder join`, `/murder leave`.
+- Everyone gets a made-up name and the clothes of its color for the round. The real names come back when it ends.
+- Each player is told their role alone, and reads it again with plugin key 4 (**N**) or `/murder role`. Nobody can be hurt for the first 8 seconds.
+- The murderer has a hatchet that kills in one blow. Plugin key 3 (**K**) throws it: they pick it up, or it comes back after 15 seconds.
+- One innocent has a revolver: one bullet kills, then it reloads. It falls when they die, and the murderer cannot take it.
+- Clues float around the place and keep coming. E takes them, and 5 of them make a gun.
+- Who shoots an innocent drops the gun, and is slow and nearly blind for 25 seconds.
+- After 90 seconds without a kill, the murderer leaves black smoke behind them until the next one.
+- The murderer wins when nobody else is left, the innocents when the murderer is dead or after 4 minutes. 4 rounds, then the ranking.
+- Alone with bots, you are the murderer in odd rounds, and a bot is in even ones.
+- Who falls watches, and is only heard by the others who watch. Nobody can come and watch from outside: they could tell.
+
+Admins: `/murder start` starts at once with fewer players (3 at least, bots included), `/murder stop`.
+
+Settings in `plugins/config/Murder.json`: players, bots and their aim, rounds, minutes, radius, `SmokeSeconds`, `PunishSeconds`, `CluesForGun`, `ClueSeconds`.
 
 ### Race
 
@@ -713,9 +735,9 @@ Admins: `/animalhunt stop`.
 
 Settings in `plugins/config/AnimalHunt.json`: players, bots, radius, rounds, minutes, kit, and the `Beasts`, given out in turn (`Creature`, `Health`, `Damage`, `Speed`).
 
-### CatamountBall
+### CatamountLeague
 
-[CatamountBall.cs](https://rustlegacy.io/plugins/CatamountBall.cs): football in cars, Red against Blue, from 1 against 1 to 4 against 4.
+[CatamountLeague.cs](https://rustlegacy.io/plugins/CatamountLeague.cs): football in cars, Red against Blue, from 1 against 1 to 4 against 4.
 Your own inventory, health and position are put aside while you play and given back at the end, when you leave, when you
 disconnect and after a crash.
 
@@ -738,7 +760,7 @@ disconnect and after a crash.
 There is no field to set up: the pitch, 84 m by 56, floats in the sky above the map, for those in the match only. No bots. `/ball stop` (admins)
 ends the match they are in or watch, else all of them.
 
-Settings in `plugins/config/CatamountBall.json`: matches at the same time, goals, minutes, players on each side, seconds before the kick-off, minutes of golden goal.
+Settings in `plugins/config/CatamountLeague.json`: matches at the same time, goals, minutes, players on each side, seconds before the kick-off, minutes of golden goal.
 
 ### Party
 
@@ -758,7 +780,7 @@ start again until the last round.
 The party takes nothing from its players: between two games they are on the island with their own things, where they were, and can be attacked there. Each game
 puts their things aside and gives them back itself.
 
-It plays Arena, CaptureTheFlag, LastStanding, Horde, PropHunt, Race, RisingTide, Infection, AnimalHunt, Traitor and CatamountBall, those that run on your server, and any plugin that
+It plays Arena, CaptureTheFlag, BattleRoyale, Horde, PropHunt, Race, FloorIsLava, Infection, AnimalHunt, TTT, Murder and CatamountLeague, those that run on your server, and any plugin that
 [says who won](#the-games-window). A game with bots in its settings needs fewer players.
 
 Settings in `plugins/config/Party.json`: parties at the same time, players, `Rounds`, seconds of the lobby, of the vote and between two rounds, `RoundMinutes` (25: a longer round stops without points).
@@ -1690,9 +1712,9 @@ void Fight( RustPlayer a, RustPlayer b, Vector3 place )
 }
 ```
 
-[Arena](#arena), [Duel](#duel), [CaptureTheFlag](#capturetheflag), [LastStanding](#laststanding), [Horde](#horde),
-[PropHunt](#prophunt), [Race](#race), [RisingTide](#risingtide), [Infection](#infection), [AnimalHunt](#animalhunt),
-[RaidTraining](#raidtraining), [Traitor](#traitor) and [CatamountBall](#catamountball) all work this way: their code is the best example.
+[Arena](#arena), [Duel](#duel), [CaptureTheFlag](#capturetheflag), [BattleRoyale](#battleroyale), [Horde](#horde),
+[PropHunt](#prophunt), [Race](#race), [FloorIsLava](#floorislava), [Infection](#infection), [AnimalHunt](#animalhunt),
+[RaidTraining](#raidtraining), [TTT](#ttt), [Murder](#murder) and [CatamountLeague](#catamountleague) all work this way: their code is the best example.
 
 #### Open, enter, leave
 
@@ -1732,7 +1754,7 @@ not for another plugin's. `public override bool HearsRooms => true;` hears them 
 | `PlaceField( places, value, vote )`, `PickPlace( options["place"], places )` | Let the creator pick the place: a field with `Random`, your `places` (a `List<string>`) and, if `vote`, `Vote`; `value`: the first choice. `PickPlace` gives the place picked, or one at random |
 | `new PlaceVote( places )`, `ShowVote( player, vote, "/mygame vote" )` | 3 of the places to vote for while a match waits. A click runs `/mygame vote 2`: pass the number to `vote.Cast( player.SteamId, number )`. `vote.Winner( steamIds )`: the place with the most votes of those players, a random one if tied |
 | `room.Dress( center, meters, scenes, props )` | Fills a place with small scenes of objects, their back to the walls, outdoors and in the buildings, up to that many objects (200). One scene: `"pallet 1.2 0; barrelred 0.8 0.4 30 0.19"`, for each object its model, meters from the wall, meters along it, degrees, and height on the one before it. Returns the props |
-| `room.SetSea( 12f, 20f )`, `room.ResetSea()`, `room.SeaLevel` | The room's own sea: it goes to 12 meters above the island's, evenly, in 20 seconds (0: at once) from where it is now, and its players see it move. Less than 0 dries the shore. Contact kills there too: players, animals and NPCs; cars stall, and nothing appears under it, `FreeSpot` included. `SeaLevel`: its height now. The height of a place in meters: `position.z / 39.37f` |
+| `room.SetSea( 12f, 20f, lava: false )`, `room.ResetSea()`, `room.SeaLevel` | The room's own sea: it goes to 12 meters above the island's, evenly, in 20 seconds (0: at once) from where it is now, and its players see it move. Less than 0 dries the shore. Contact kills there too: players, animals and NPCs; cars stall, and nothing appears under it, `FreeSpot` included. `lava: true`: molten lava instead of water, that burns to death (death cause `Lava` instead of `Sea`). `SeaLevel`: its height now. The height of a place in meters: `position.z / 39.37f` |
 | `room.SetGrass( false )` | No grass for anyone in the room, whatever their own options; `true`: everyone sees it; `null`: their option |
 | `room.NoWear = true` | Nothing its players carry wears out |
 | `room.EndlessAmmo = true` | Reloading and shooting arrows take nothing from the inventory. A player still needs at least one round of the right kind |
