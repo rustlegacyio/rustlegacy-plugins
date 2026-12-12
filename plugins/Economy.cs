@@ -231,7 +231,7 @@ public class Economy : RustPlugin
 
 	public override int? OnGather( RustPlayer player, ItemDefinition item, int amount )
 	{
-		if ( _config.GatherPer100 <= 0 || amount <= 0 ) return null;
+		if ( _config.GatherPer100 <= 0 || amount <= 0 || Playing( player ) != "" ) return null;   // a mini-game's trees cost nothing to fell
 		var key = player.SteamId;
 		var total = (_gathered.ContainsKey( key ) ? _gathered[key] : 0) + amount;
 		if ( total >= 100 )

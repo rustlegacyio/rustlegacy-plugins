@@ -14,7 +14,8 @@ public class RaidBlockConfig
 	public int BlockMinutes { get; set; } = 5;
 	/// <summary>Meters around each explosion.</summary>
 	public float Radius { get; set; } = 150f;
-	/// <summary>Commands refused to a blocked player, without the /. With a second word, only that use of it ("arena join").</summary>
+	/// <summary>Commands refused to a blocked player, without the /. With a second word, only that use of it ("karma claim"). Joining any
+	/// mini-game ("/arena join") is refused without being here.</summary>
 	public List<string> Commands { get; set; } = new List<string>
 	{
 		"home", "sethome", "tp", "tpr", "tpa", "tpaccept", "warp", "kit", "outpost", "shop", "sell", "backpack", "trade", "remove", "karma claim",
@@ -118,7 +119,8 @@ public class RaidBlock : RustPlugin
 		var use = args.Length > 0 ? $"{command} {args[0].ToLowerInvariant()}" : command;
 		foreach ( var refused in _config.Commands )
 			if ( refused == command || refused == use ) return $"<color={Red}>Raid block</color>: /{refused} in {Clock( left )}.";
-		return null;
+		// the Games window asks with the same word: a game added later is a way out too
+		return use == $"{command} join" ? $"<color={Red}>Raid block</color>: mini-games in {Clock( left )}." : null;
 	}
 
 	// ------------------------------------------------------------------ explosions

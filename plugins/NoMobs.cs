@@ -1,7 +1,7 @@
 // NoMobs: no zombies and no mutants on the island (and, if you want, no wildlife or only some species). Those already
 // there are removed when the plugin starts; their spawn points stay idle while it runs. Remove NoMobs.cs and they come
 // back by themselves (rl_mob_respawn, 5 minutes by default).
-// Admins: /mobs shows what is blocked; /mobs zombie|mutant|animal on|off changes it (kept in plugins/config/NoMobs.json).
+// Admins: /mobs opens a window with the three kinds, a click changes one; /mobs zombie|mutant|animal on|off changes it (kept in plugins/config/NoMobs.json).
 // The AI survivors (bots) are not mobs: turn them off with the server setting rl_bots 0.
 // Install: copy this file into the server's data folder, plugins/NoMobs.cs.
 // Script engine rules: test objects with != null, no static fields that change, callbacks with one parameter at most.
@@ -66,11 +66,15 @@ public class NoMobs : RustPlugin
 			SaveConfig( _config );
 			var removed = RemoveBlocked();
 			Reply( p, state == "on" ? $"<b>{kind}s</b> spawn again (at their next respawn)." : $"<b>{kind}s</b> blocked, {removed} removed." );
-			return;
 		}
-		Reply( p, $"Zombies {Show( _config.Zombies )}, mutants {Show( _config.Mutants )}, animals {Show( _config.Animals )}"
-			+ (_config.BlockedSpecies.Count > 0 ? $", blocked species: {string.Join( ", ", _config.BlockedSpecies )}" : "") + ". <b>/mobs zombie off</b> to change." );
+		var menu = new PluginMenu { Title = "Mobs", Icon = "pest_control", Text = "Which mobs spawn. Those of a kind you turn off leave the island at once.", KeepOpen = true };
+		menu.Buttons.Add( Switch( "Zombies", "zombie", _config.Zombies ) );
+		menu.Buttons.Add( Switch( "Mutants", "mutant", _config.Mutants ) );
+		menu.Buttons.Add( Switch( "Wildlife", "animal", _config.Animals ) );
+		if ( _config.BlockedSpecies.Count > 0 ) menu.Footer = $"Blocked whatever their kind: {string.Join( ", ", _config.BlockedSpecies )} (plugins/config/NoMobs.json).";
+		ShowMenu( p, menu );
 	}
 
-	static string Show( bool on ) => on ? "<color=#ccff00>on</color>" : "<color=#ff6a4d>off</color>";
+	static PluginMenuButton Switch( string label, string kind, bool on ) =>
+		new PluginMenuButton { Label = label, Icon = on ? "check_box" : "check_box_outline_blank", Note = on ? "On" : "Off", Command = $"/mobs {kind} {(on ? "off" : "on")}", Selected = on };
 }

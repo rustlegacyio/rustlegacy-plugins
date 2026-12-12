@@ -605,6 +605,7 @@ public class Duel : RustPlugin
 			return false;
 		}
 		After( _config.CountdownSeconds, () => Go( match ) );
+		if ( _config.FightSeconds > 20f ) After( _config.CountdownSeconds + _config.FightSeconds - 10f, () => LastSeconds( match ) );
 		After( _config.CountdownSeconds + _config.FightSeconds, () => TimeUp( match ) );
 
 		var zone = room.AddZone( "wall", (spot.A + spot.B) * 0.5f, Math.Max( _config.Radius, Meters( spot.A, spot.B ) * 0.5f + 8f ), 60f );
@@ -706,6 +707,14 @@ public class Duel : RustPlugin
 			if ( match.Phase != "over" && (!Present( match, match.A ) || !Present( match, match.B )) ) Over( match, "", "The duel was interrupted" );
 	}
 
+	/// <summary>Who is behind has to come out of their cover: the rule of the time up is told while it can still change something.</summary>
+	void LastSeconds( DuelMatch match )
+	{
+		if ( match.Phase != "fight" ) return;
+		foreach ( var id in new string[] { match.A, match.B } )
+			if ( Online( id ) != null ) Notify( Online( id ), new PluginNotice { Id = "late", Style = "banner", Place = "top", Title = "10 seconds left", Text = "Then the most health wins", Icon = "timer", Color = Accent, Seconds = 4f, Sound = "plugin_alarm" } );
+	}
+
 	void TimeUp( DuelMatch match )
 	{
 		var a = Online( match.A );
@@ -714,6 +723,7 @@ public class Duel : RustPlugin
 		var b = Online( match.B );
 		var healthB = match.B == Bot ? (int)(_bots[match.Id].Health / _bots[match.Id].MaxHealth * 100f) : (int)(b.Health / b.MaxHealth * 100f);
 		Over( match, healthA == healthB ? "" : healthA > healthB ? match.A : match.B, healthA == healthB ? "Time up, same health" : $"Time up: {(healthA > healthB ? match.NameA : match.NameB)} had more health" );
+		match.Again = true;   // a draw too
 	}
 
 	/// <summary>The result, written down at once; "" is a draw. They go home 3 seconds later: this also runs inside damage and death

@@ -444,7 +444,7 @@ public class Clans : RustPlugin
 				if ( from != null && from.Invites.Remove( id ) ) _dirty = true;
 				Start( p, "" );
 			}
-			else Start( p, "", what == "new" );
+			else Start( p, what == "invite" ? "You have no clan yet: create it, then invite them." : "", what == "new" );
 			return;
 		}
 		// rights and state are checked again here: a button may be old, and anything can be typed
@@ -512,7 +512,11 @@ public class Clans : RustPlugin
 			if ( arg == "fire" ) Tell( clan, clan.FriendlyFire ? "Friendly fire is <color=#ff5a4d>on</color>: members can hurt each other." : "Friendly fire is off." );
 			Members( p, clan );
 		}
-		else Members( p, clan );
+		else
+		{
+			if ( !officer && (what == "invite" || what == "cancel" || what == "ally" || what == "kick" || what == "set") ) Notify( p, "Only the officers of your clan can do that." );
+			Members( p, clan );
+		}
 	}
 
 	void Create( RustPlayer p, string typed, string tag, string color )
@@ -600,7 +604,7 @@ public class Clans : RustPlugin
 		var target = FindPlayer( id );
 		var wrong = "";
 		if ( target != null ) id = target.SteamId;   // a name typed in the chat
-		if ( target == null ) wrong = "They just left.";
+		if ( target == null ) wrong = "No such player online.";
 		else if ( _clanOf.ContainsKey( id ) ) wrong = "They already have a clan.";
 		else if ( clan.Members.Count >= _config.MaxMembers ) wrong = "Your clan is full.";
 		else if ( clan.Invites.Count >= 20 ) wrong = "Too many invitations waiting: cancel some.";

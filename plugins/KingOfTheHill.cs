@@ -1,7 +1,7 @@
 // KingOfTheHill: a hill to hold. Stand on it alone, or with your teammates only, and your seconds add up; the first to
-// SecondsToWin gets the prize. With an enemy on the hill, nobody scores. Everyone sees the score, a marker to the hill and,
-// up close, its red wall. Nothing else changes: weapons, deaths and bags are the server's.
-// Admins: stand where the hill should be and type /koth here, then /koth start (/koth stop ends it). Everyone: /koth.
+// SecondsToWin gets the prize, or whoever held it the longest when the time is up. With an enemy on the hill, nobody scores. Everyone
+// sees the score, a marker to the hill and, up close, its red wall. Nothing else changes: weapons, deaths and bags are the server's.
+// Admins: stand where the hill should be, type /koth and press Start here; or /koth here, /koth start, /koth stop. Everyone: /koth.
 // It shows the zones of the plugin API: AddZone, its wall, the players inside.
 // Install: copy this file into the server's data folder, plugins/KingOfTheHill.cs. Settings: plugins/config/KingOfTheHill.json.
 // Script engine rules: test objects with != null, no static fields that change, callbacks with one parameter at most.
@@ -19,7 +19,7 @@ public class HillConfig
 	public float Radius { get; set; } = 12f;
 	/// <summary>Seconds to hold the hill, in one or several goes.</summary>
 	public int SecondsToWin { get; set; } = 60;
-	/// <summary>A match nobody wins ends after this many minutes.</summary>
+	/// <summary>After this many minutes, whoever held it the longest wins.</summary>
 	public int MatchMinutes { get; set; } = 15;
 	/// <summary>A match starts by itself every this many minutes; 0: only with /koth start.</summary>
 	public int EveryMinutes { get; set; } = 0;
@@ -47,6 +47,10 @@ public class KingOfTheHill : RustPlugin
 	int _secondsLeft;
 	/// <summary>SteamID → seconds held in this match.</summary>
 	Dictionary<string, int> _held = new Dictionary<string, int>();
+	/// <summary>SteamID of who holds it now, for how many seconds in a row, and the last one announced.</summary>
+	string _holder = "";
+	int _row;
+	string _announced = "";
 
 	public override string TileNote( RustPlayer player ) => _running ? "On now" : "";
 
@@ -64,21 +68,18 @@ public class KingOfTheHill : RustPlugin
 	void OnCommand( ChatCommand cmd )
 	{
 		var what = cmd.Arg( 0 );
-		if ( what == "" ) { Tell( cmd.Player ); return; }
+		if ( what == "" ) { if ( IsAdmin( cmd.Player ) ) Menu( cmd.Player ); else Reply( cmd.Player, Where( cmd.Player ) ); return; }
 		if ( !IsAdmin( cmd.Player ) ) { Reply( cmd.Player, "Admins only." ); return; }
 		if ( what == "here" )
 		{
-			_data.Hill = cmd.Player.WorldPosition;
-			_data.Placed = true;
-			SaveData( _data );
-			if ( _running ) PlaceHill();
-			Reply( cmd.Player, "The hill is here. Start a match with /koth start." );
+			Move( cmd.Player );
+			Reply( cmd.Player, _running ? "The hill is here now." : "The hill is here. Start a match with /koth start." );
 		}
 		else if ( what == "start" )
 		{
-			if ( !_data.Placed ) Reply( cmd.Player, "No hill yet: stand where it should be and type /koth here." );
-			else if ( _running ) Reply( cmd.Player, "A match is on already." );
-			else StartMatch();
+			if ( _running ) { Reply( cmd.Player, "A match is on already." ); return; }
+			if ( !_data.Placed || cmd.Arg( 1 ) == "here" ) Move( cmd.Player );
+			StartMatch();
 		}
 		else if ( what == "stop" )
 		{
@@ -89,11 +90,36 @@ public class KingOfTheHill : RustPlugin
 		else Reply( cmd.Player, "/koth, /koth here, /koth start, /koth stop" );
 	}
 
-	void Tell( RustPlayer player )
+	/// <summary>The hill is where this admin stands.</summary>
+	void Move( RustPlayer admin )
 	{
-		if ( !_running ) { Reply( player, "No match now." ); return; }
-		Reply( player, $"The hill is {Meters( player.WorldPosition, _data.Hill )} m {Compass( player.WorldPosition, _data.Hill )} of you, in {MapCell( _data.Hill )}. "
-			+ $"Hold it {_config.SecondsToWin} seconds to win." );
+		_data.Hill = admin.WorldPosition;
+		_data.Placed = true;
+		SaveData( _data );
+		if ( _running ) PlaceHill();
+	}
+
+	void Menu( RustPlayer admin )
+	{
+		var menu = new PluginMenu { Title = "King of the Hill", Icon = "flag", Color = "#ff5050", Text = Where( admin ) };
+		if ( _running )
+		{
+			menu.Buttons.Add( new PluginMenuButton { Label = "Move the hill here", Command = "/koth here", Icon = "place" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = "Stop the match", Command = "/koth stop", Icon = "stop" } );
+		}
+		else
+		{
+			menu.Buttons.Add( new PluginMenuButton { Label = "Start here", Description = "The hill is where you stand", Command = "/koth start here", Icon = "place" } );
+			if ( _data.Placed ) menu.Buttons.Add( new PluginMenuButton { Label = "Start on the last hill", Description = $"In {MapCell( _data.Hill )}", Command = "/koth start", Icon = "flag" } );
+		}
+		ShowMenu( admin, menu );
+	}
+
+	string Where( RustPlayer player )
+	{
+		if ( !_running ) return "No match now.";
+		return $"The hill is {Meters( player.WorldPosition, _data.Hill )} m {Compass( player.WorldPosition, _data.Hill )} of you, in {MapCell( _data.Hill )}. "
+			+ $"Hold it {_config.SecondsToWin} seconds to win.";
 	}
 
 	void StartAlone()
@@ -104,10 +130,20 @@ public class KingOfTheHill : RustPlugin
 	void StartMatch()
 	{
 		_held.Clear();
+		_holder = "";
+		_row = 0;
+		_announced = "";
 		_running = true;
 		_secondsLeft = _config.MatchMinutes * 60;
 		PlaceHill();
 		NotifyAll( new PluginNotice { Style = "banner", Place = "top", Title = "King of the Hill", Text = $"Hold the hill in {MapCell( _data.Hill )} for {_config.SecondsToWin} seconds", Icon = "flag", Color = "#ff5050", Seconds = 8f, Sound = "plugin_horn" } );
+	}
+
+	/// <summary>To everyone who is not in another game.</summary>
+	void Announce( string title, string text, string icon, string sound )
+	{
+		foreach ( var p in Players )
+			if ( Playing( p ) == "" ) Notify( p, new PluginNotice { Id = "hill", Title = title, Text = text, Icon = icon, Color = "#ff5050", Seconds = 5f, Sound = sound } );
 	}
 
 	void PlaceHill()
@@ -144,28 +180,44 @@ public class KingOfTheHill : RustPlugin
 		var state = contested ? "<color=#ff5050>Contested</color>" : "Nobody on the hill";
 		var won = false;
 		var best = 0;
+		var first = "";
 		if ( holders.Count > 0 && !contested )
 		{
 			foreach ( var p in holders )
 			{
 				var seconds = Held( p ) + 1;
 				_held[p.SteamId] = seconds;
-				if ( seconds > best ) best = seconds;
+				if ( seconds <= best ) continue;
+				best = seconds;
+				first = p.DisplayName;
 			}
 			state = $"{holders[0].DisplayName}{(holders.Count > 1 ? $" +{holders.Count - 1}" : "")} holds it";
 			won = best >= _config.SecondsToWin;
+			_row = holders[0].SteamId == _holder ? _row + 1 : 1;
+			_holder = holders[0].SteamId;
+			if ( !won && _config.SecondsToWin >= 20 && best == _config.SecondsToWin - 10 ) Announce( $"{first} wins in 10 seconds", "Get on the hill to stop it", "warning", "plugin_alarm" );
+			// 3 seconds in a row, and not the same one twice: two who jump in and out do not fill the screens
+			else if ( _row == 3 && _holder != _announced )
+			{
+				_announced = _holder;
+				Announce( $"{holders[0].DisplayName} took the hill", $"In {MapCell( _data.Hill )}, {best} / {_config.SecondsToWin} s", "flag", "plugin_whistle" );
+			}
 		}
-		if ( won ) { Won( holders ); return; }
-		_secondsLeft--;
-		if ( _secondsLeft <= 0 )
-		{
-			Broadcast( "Time is up, nobody held the hill long enough." );
-			StopMatch();
-			return;
-		}
+		else _row = 0;
+		if ( won ) { Won( holders, "held the hill and won" ); return; }
 		var lead = 0;
 		var leader = "";
 		foreach ( var p in Players ) if ( Held( p ) > lead ) { lead = Held( p ); leader = p.DisplayName; }
+		_secondsLeft--;
+		if ( _secondsLeft <= 0 )
+		{
+			var longest = new List<RustPlayer>();
+			foreach ( var p in Players ) if ( lead > 0 && Held( p ) == lead ) longest.Add( p );
+			if ( longest.Count > 0 ) { Won( longest, $"held the hill the longest, {lead} s" ); return; }
+			Broadcast( "Time is up, nobody held the hill." );
+			StopMatch();
+			return;
+		}
 		foreach ( var p in Players )
 		{
 			if ( Playing( p ) != "" ) { RemoveHud( p, "score" ); RemoveMarker( p, "hill" ); continue; }   // in another game
@@ -177,19 +229,23 @@ public class KingOfTheHill : RustPlugin
 
 	int Held( RustPlayer p ) => _held.ContainsKey( p.SteamId ) ? _held[p.SteamId] : 0;
 
-	void Won( List<RustPlayer> winners )
+	void Won( List<RustPlayer> winners, string how )
 	{
 		var names = "";
 		foreach ( var p in winners ) names += (names == "" ? "" : ", ") + p.DisplayName;
-		NotifyAll( new PluginNotice { Style = "banner", Place = "top", Title = names, Text = "held the hill and won", Icon = "emoji_events", Color = "#ffd200", Seconds = 8f, Sound = "plugin_cheer" } );
+		NotifyAll( new PluginNotice { Style = "banner", Place = "top", Title = names, Text = how, Icon = "emoji_events", Color = "#ffd200", Seconds = 8f, Sound = "plugin_cheer" } );
 		foreach ( var p in winners )
+		{
+			// the time can run out while they are dead or in another game: their prize waits on the hill
+			var away = p.IsDead || Playing( p ) != "";
 			foreach ( var prize in _config.Prize )
 			{
-				var left = Give( p, prize.Item, prize.Amount );
+				var left = away ? prize.Amount : Give( p, prize.Item, prize.Amount );
 				if ( left < 1 ) continue;
-				Give( SpawnLootBag( p.WorldPosition, "Your prize", "", 600f ), prize.Item, left );
-				Reply( p, $"Your inventory is full: {left} x {prize.Item} in a bag at your feet." );
+				Give( SpawnLootBag( away ? _data.Hill : p.WorldPosition, "Your prize", "", 600f ), prize.Item, left );
+				Reply( p, away ? $"Your prize is on the hill: {left} x {prize.Item}." : $"Your inventory is full: {left} x {prize.Item} in a bag at your feet." );
 			}
+		}
 		StopMatch();
 	}
 }

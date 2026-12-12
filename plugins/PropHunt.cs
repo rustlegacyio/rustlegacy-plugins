@@ -24,7 +24,7 @@ public class PropHuntConfig
 	public int MinPlayers { get; set; } = 3;
 	public int MaxPlayers { get; set; } = 20;
 	/// <summary>Bots fill a match up to this many players; who creates one can change it. 0: no bots.</summary>
-	public int Bots { get; set; } = 0;
+	public int Bots { get; set; } = 8;
 	/// <summary>Bots in all the matches together.</summary>
 	public int MaxBots { get; set; } = 24;
 	/// <summary>A bot hunter's aim, 0 (poor) to 1 (deadly), and its chances to see through a prop it looks at.</summary>
@@ -126,6 +126,8 @@ public class PropHuntMatch
 	public Dictionary<string, string> Sky { get; set; }
 	public string Id { get; set; } = "";
 	public bool Private { get; set; }
+	/// <summary>An evening of Party plays it: they are all there.</summary>
+	public bool Together { get; set; }
 	public int Rounds { get; set; }
 	public float RoundMinutes { get; set; }
 	/// <summary>"Random" until it starts; Vote: those who wait choose.</summary>
@@ -258,7 +260,7 @@ public class PropHunt : RustPlugin
 		fields.AddRange( SkyFields() );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Prop Hunt", Command = "prophunt", Icon = "inventory_2", Color = Accent, Description = $"Hide as an object, or find the ones that are not. It starts by itself with {_config.MinPlayers} players. You lose nothing.",
+			Title = "Prop Hunt", Command = "prophunt", Icon = "inventory_2", Color = Accent, Description = $"Hide as an object, or find the ones that are not. {(_config.Bots > 1 ? "Bots fill the match." : $"It starts by itself with {_config.MinPlayers} players.")} You lose nothing.",
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = _config.Bots > 1 ? 1 : _config.MinPlayers, MaxPlayers = _config.MaxPlayers,
 			Pages = new List<PluginTile> { new PluginTile { Label = "Settings", Icon = "settings", Command = "/prophunt settings", AdminOnly = true } },
 		} );
@@ -271,7 +273,7 @@ public class PropHunt : RustPlugin
 		{
 			var waits = m.State == "";
 			list.Add( new PluginMatch { Id = m.Id, Place = m.Vote != null ? "Vote" : m.Place, State = waits ? $"waiting {m.Waiting.Count} / {Needed( m )}" : $"round {m.Round} / {m.Rounds}" + (m.Bots.Count == 0 ? "" : m.Bots.Count == 1 ? ", 1 bot" : $", {m.Bots.Count} bots"),
-				Players = waits ? m.Waiting.Count : m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = !waits, Private = m.Private,
+				Players = waits ? m.Waiting.Count : m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Waiting[0] == player.SteamId,
 				Inside = m.Waiting.Contains( player.SteamId ) || m.In.ContainsKey( player.SteamId ), Room = m.Room } );
 		}
 		return list;
@@ -430,19 +432,39 @@ public class PropHunt : RustPlugin
 	{
 		m.Waiting.Remove( p.SteamId );
 		RemoveHud( p, "lobby" );
+		StartCard( p, 0 );
 	}
+
+	/// <summary>"together": a party is all there in this match, nobody else to wait for. "start": who opened it does not wait any more.</summary>
+	public override string OnPluginCall( string method, string[] args )
+	{
+		foreach ( var m in _matches )
+		{
+			if ( args.Length == 0 || m.Id != args[0] ) continue;
+			if ( method == "start" ) m.StartsAt = RealTime.Now;
+			if ( method != "together" ) continue;
+			m.Together = true;
+			m.StartsAt = 0f;
+			Lobby( m );
+		}
+		return null;
+	}
+
+	/// <summary>A private match waits for its friends: who opened it starts it, or 3 minutes do.</summary>
+	bool Held( PropHuntMatch m ) => m.Private && !m.Together && m.StartsAt > RealTime.Now + 5f;
 
 	/// <summary>Who waits changed: the countdown, and what they see of it.</summary>
 	void Lobby( PropHuntMatch m )
 	{
 		var enough = m.Waiting.Count >= Needed( m );
 		if ( !enough ) m.StartsAt = 0f;
-		else if ( m.StartsAt == 0f ) m.StartsAt = RealTime.Now + (OnlyBots( m ) ? 5f : _config.LobbySeconds);
+		else if ( m.StartsAt == 0f ) m.StartsAt = RealTime.Now + (OnlyBots( m ) ? 5f : m.Together ? 10f : m.Private ? 180f : _config.LobbySeconds);
 		foreach ( var p in Players )
 		{
 			if ( !m.Waiting.Contains( p.SteamId ) ) continue;
+			StartCard( p, Held( m ) && m.Waiting[0] == p.SteamId ? m.Waiting.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "inventory_2", IconSize = 20, Row = true, Color = Accent,
-				Text = enough ? "Prop Hunt in <b>{time}</b>, " + (m.Waiting.Count == 1 ? "1 player" : $"{m.Waiting.Count} players") : $"Prop Hunt: {m.Waiting.Count} / {Needed( m )} players",
+				Text = Held( m ) ? $"Prop Hunt, private game: {m.Waiting.Count} here" : enough ? "Prop Hunt in <b>{time}</b>, " + (m.Waiting.Count == 1 ? "1 player" : $"{m.Waiting.Count} players") : $"Prop Hunt: {m.Waiting.Count} / {Needed( m )} players, {Needed( m ) - m.Waiting.Count} more needed",
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -938,6 +960,7 @@ public class PropHunt : RustPlugin
 		var scores = new Dictionary<string, int>();
 		foreach ( var f in m.In.Values ) scores[f.P.SteamId] = f.Points;
 		MatchOver( m.Id, scores );
+		menu.Buttons.Add( new PluginMenuButton { Label = "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/prophunt join" } );
 		foreach ( var f in new List<PropHuntPlayer>( m.In.Values ) ) { TakeOut( f.P, m ); ShowMenu( f.P, menu ); }
 		Close( m );
 	}

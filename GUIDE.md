@@ -135,7 +135,7 @@ and bots. Several games run at once, even in the same place, each in its own [ro
 outside sees or hears a fight. A private game counts for no ranking.
 
 The fights are in the **Factory Radtown**, without its radiation, behind a red grid wall nobody walks through. An admin can pick
-another place for the next games, or add **bots**: they fill the arena up to the number you choose and leave as players come in.
+another place for the next games. **Bots** fill the arena up to 6 fighters, or the number you choose (0: none), and leave as players come in.
 
 | Mode | Rules |
 | --- | --- |
@@ -150,7 +150,7 @@ A round starts after a 3 second countdown, gun in hand. Ammo is endless, guns do
 row a Holo sight and 7 a Laser Sight, lost with your life (not in `gungame`). Killed, you come back as a ghost, unarmed, until the countdown ends.
 
 The scores stay on the right of the screen, each kill shows its weapon, and 3, 5 or 10 kills in a row are announced with a
-sound. A round also ends after 10 minutes (2 in `rounds`), and the best score wins. Kills against bots count for the round, not for `/arena top`.
+sound. So are the last 30 seconds, and a fighter or a team one kill from winning. A round also ends after 10 minutes (2 in `rounds`), and the best score wins. Kills against bots count for the round, not for `/arena top`.
 
 When a round ends, everyone sees the winner live for 3 seconds, with the weapon and the distance of their last kill; nobody can act or be hurt meanwhile.
 In teams, it is the one of the winning team still standing who killed last. If a bot won, the scores come at once.
@@ -196,8 +196,8 @@ gives the item. `/give <item> [amount]` gives directly (`/give Wood 500`). Admin
 
 [Airdrop.cs](https://rustlegacy.io/plugins/Airdrop.cs) shows where the supply drops are. When a plane drops a crate,
 every player gets a chat line with its distance, direction and map square; a marker follows each crate on screen and
-on the map (G), and the top right corner of the HUD shows the nearest one. `/airdrop` lists the crates. Each player
-chooses what they see, kept across visits: `/airdrop settings` opens a menu of switches, `/airdrop chat|hud|marker on|off`
+on the map (G), and the top right corner of the HUD shows the nearest one. `/airdrop` opens a window with the crates and
+what each player wants to see, kept across visits; `/airdrop chat|hud|marker on|off`
 changes one part, `/airdrop off` and `/airdrop on` all of them. A part switched off in `plugins/config/Airdrop.json` is
 off for everyone. In Legacy players found drops by watching the plane and the smoke:
 this plugin makes that race shorter, so it is up to each server.
@@ -207,7 +207,7 @@ this plugin makes that race shorter, so it is up to each server.
 [NoMobs.cs](https://rustlegacy.io/plugins/NoMobs.cs): no zombies and no mutants (and, if you want, no wildlife or only
 some species, in `BlockedSpecies`: `"Wolf"`, `"Bear"`...). Those already on the island are removed when it starts; their
 spawn points stay idle while it runs. Remove the file and they come back by themselves within `rl_mob_respawn` (5
-minutes by default). Admins: `/mobs` shows what is blocked, `/mobs zombie|mutant|animal on|off` changes it. The AI
+minutes by default). Admins: `/mobs` opens a window where a click turns a kind on or off, like `/mobs zombie|mutant|animal on|off`. The AI
 survivors are not mobs: `rl_bots 0` turns them off.
 
 ### ClearSky
@@ -344,7 +344,7 @@ server's owner changes the `admin` group.
 
 [Chat.cs](https://rustlegacy.io/plugins/Chat.cs): a tag before the name of admins (`[Admin]`) and of the `vip` group
 (`[VIP]`, with a star) in the public chat, a word filter (the words of `BannedWords` in `plugins/config/Chat.json` become stars)
-and a mute: admins type `/mute <player> [minutes]` (60 by default) and `/unmute <player>`. Add a tag for any group in
+and a mute: admins type `/mute <player> [minutes]` (60 by default) and `/unmute <player>` (the SteamID of one who left; `/unmute` alone lists them). Add a tag for any group in
 the settings, with an icon: a Material icon name or an image address (`Icon`), and its tooltip (`Tooltip`).
 
 ### Remover
@@ -384,7 +384,7 @@ the server's gathering, hunger, health, recipes and loot go back to normal.
 they stand, facing where they look: a trader in a pilot's suit, a soldier 3 m on each side and a lantern 1.5 m in front
 that lights the counter at night. A sign over the trader carries what the first offer gives. Press E on the trader (**Trade**) to swap resources for supplies: 100 Wood for a
 Bandage, 50 Metal Fragments for 30 556 Ammo, 20 Leather for a Small Medkit, one click per trade, greyed when you cannot
-pay (nothing is taken if your inventory is full). The trader cannot be hurt; the guards (kevlar, M4) both shoot whoever
+pay (nothing is taken if your inventory is full). Its tile in the menu (P), or `/trade`, says where he is. The trader cannot be hurt; the guards (kevlar, M4) both shoot whoever
 hits one of them, then walk back to their post; killed, they drop their bag and come back when the plugins restart.
 `/outpost remove` takes it all away. The position and the offers are in `plugins/config/Outpost.json`. It shows human
 NPCs (`DefineBot` with the Soldier and Pilot bodies, `OnBotUse`) and a prop from the s&box cloud (`facepunch.lantern`)
@@ -409,16 +409,16 @@ options, so nobody hides in it. Trees and bushes stay. Remove the file and the g
 ### KingOfTheHill
 
 [KingOfTheHill.cs](https://rustlegacy.io/plugins/KingOfTheHill.cs): a hill to hold. Stand on it alone, or with your
-teammates only (`rl_team_size`), and your seconds add up; the first to 60 wins the prize. With an enemy on the hill,
-nobody scores. Everyone sees the score, a marker to the hill and, up close, its red wall. Weapons, deaths and bags stay
+teammates only (`rl_team_size`), and your seconds add up; the first to 60 wins the prize. After 15 minutes it goes to whoever held it the
+longest. With an enemy on the hill, nobody scores. Everyone is told who takes the hill and who is 10 seconds from winning, and sees the score, a marker to the hill and, up close, its red wall. Weapons, deaths and bags stay
 the server's. The prize, the size of the hill and matches that start by themselves (`EveryMinutes`) are in
 `plugins/config/KingOfTheHill.json`. It shows the [zones](#zones) of the API.
 
 | Command | Who | Does |
 | --- | --- | --- |
-| `/koth` | everyone | Where the hill is |
+| `/koth` | everyone | Where the hill is; for admins, buttons to start a match where they stand, move the hill or stop |
 | `/koth here` | admins | The hill is where they stand (saved) |
-| `/koth start`, `/koth stop` | admins | Start or end a match |
+| `/koth start`, `/koth stop` | admins | Start or end a match. Without a hill yet, it is where they stand |
 
 ### Duel
 
@@ -427,7 +427,7 @@ through. `/duel` opens the [Games window](#the-games-window): open a duel for wh
 Hatchet or Rock) and, with [Economy](#economy), a stake each puts in. The other player has 30 seconds to answer:
 **Y** or **U**, `/duel accept` or `/duel decline`, or the buttons in `/duel`. **E** held on a player challenges them too.
 
-Both are taken to the duel spot with full health, frozen for 5 seconds, then have 90 seconds. Time up: the most health
+Both are taken to the duel spot with full health, frozen for 5 seconds, then have 90 seconds, the last 10 announced. Time up: the most health
 wins; a draw gives the stakes back. The last hit ends the duel without a death: no bag, no kill for the other plugins.
 Both go back where they were with their own inventory, health and hunger, also after a disconnect or a restart.
 Leaving during the fight loses it. On open ground, wooden barricades (`Barricades`, 7) give cover. Back home, **Y** asks for a rematch.
@@ -451,15 +451,17 @@ when you leave, when you disconnect and after a crash.
 
 - `/ctf`: the [Games window](#the-games-window), to join a match, watch one or create yours. `/ctf join`, `/ctf leave`, `/ctf top`.
 - Several matches run at once, each in its own [room](#rooms), and you go on with your survival until yours starts.
-- A match starts by itself 30 seconds after the second player joins. Who joins later goes to the smaller team.
+- A match starts by itself 30 seconds after the first player joins, 5 when nobody else is on the server; without bots, after the second player joins. Who joins later goes to the smaller team.
 - The creator picks the field: a hill to climb from both sides, a valley, boulders, an open field, pine woods, anywhere on the island, one of
   them at random, or a vote. With a vote, those who wait choose between 3 of them (`/ctf vote`).
-- First to 3 captures, or the best score after 10 minutes.
+- First to 3 captures, or the best score after 10 minutes. After a draw the next capture wins; none in 2 minutes: it stays a draw.
+- A banner tells each player what to do when a flag moves: bring it home, protect who has it, or get yours back.
+- At the end, **Y** plays the same match again (`/ctf again`).
 - Blue wears denim, Red wears red. Teammates see each other as on a server team, and do not hurt each other.
 - Wooden barricades stand between the bases (`Barricades`, 26), and nobody has grass to hide in.
 - Two smoke grenades in the kit: bots do not see through the smoke, unless you shoot at them.
 - The dead come back at once as unarmed ghosts, with a countdown to their weapons (`RespawnSeconds`, 5).
-- Bots fill the teams up to the number the creator picks (`Bots`, `MaxBots`) and leave as players join. They do not count for the prize.
+- Bots fill the teams up to the number the creator picks (`Bots`, 8, `MaxBots`) and leave as players join. They do not count for the prize.
 - The enemy flag has its marker only when you have it in plain sight; the compass always shows it.
 - Everyone sees who carries a flag (outline and compass) and where a fallen one lies. A teammate who touches it sends it
   home, otherwise it goes back after 30 seconds.
@@ -475,21 +477,22 @@ Settings in `plugins/config/CaptureTheFlag.json`: captures to win, minutes, play
 ### LastStanding
 
 [LastStanding.cs](https://rustlegacy.io/plugins/LastStanding.cs): a small battle royale on the island. A plane flies everyone over
-a 350 m circle with a Rock: **Space** to jump, **Space** again for the parachute. Your own inventory, health and position are put
+a circle of 350 m (down to 175 m when fewer than 20 fight) with a Rock: **Space** to jump, **Space** again for the parachute. Your own inventory, health and position are put
 aside while you play and given back however you leave.
 
 - `/br`: the [Games window](#the-games-window), to join a match, watch one or create yours. `/br join`, `/br leave`, `/br top`.
-- The match starts 45 seconds after the fourth player joins (the second one for a private match). You go on with your survival until then.
+- The match starts 45 seconds after the first player joins, 5 if nobody else is online. Without bots, it waits for a fourth player (a second one for a
+  private match). You go on with your survival until then.
 - The creator picks the place: a rad town, the open country, one at random, or a vote of those who wait (`/br vote`).
 - Crates of weapons, ammo, armor and medkits lie in the circle, with the loot and the animals of that part of the island. Two
   airdrops fall during the match, marked for everyone. No crafting.
-- A thick green gas covers the rest of the island. Its edge closes in 6 steps down to 10 m over 10 minutes, then for good, and it hurts
+- A thick green gas covers the rest of the island. Its edge closes in 6 steps down to 10 m over 10 minutes (as much less as the circle is smaller), then for good, and it hurts
   more at each step.
 - One life: the fallen drop a bag and watch. The last one standing wins, with a prize when 4 players or more started a public match.
 - The compass and the minimap show the circles, the airdrops and the nearest crates, the G map the circles. Nobody has grass to hide in.
 - Crates are outlined, and marked, in the color of their first item: red for guns, orange for bows and tools, blue for armor, green for medical, yellow for
   the rest.
-- Bots jump too, up to the number the creator picks (`Bots`, `MaxBots`): they loot the crates, fight each other and run from the gas. They do not count for the prize.
+- Bots jump too, up to 12 fighters or the number the creator picks (`Bots`, `MaxBots`; 0: none): they loot the crates, fight each other and run from the gas. They do not count for the prize.
 - Several matches run at once, each in its own [room](#rooms): the rest of the island plays on.
 
 Admins: `/br here` adds a place where they stand, first choice of the next matches, `/br random` picks one each time, `/br start` (alone too:
@@ -503,15 +506,17 @@ Settings in `plugins/config/LastStanding.json`: matches at once, players (2 at l
 wins. Your own inventory, health and position are put aside while you play and given back however you leave.
 
 - `/tide`: the [Games window](#the-games-window), to join a match, watch one or create yours. `/tide join`, `/tide leave`.
-- The match starts 45 seconds after the third player joins (the second one for a private match). You go on with your survival until then.
+- The match starts 45 seconds after the first player joins, 5 if nobody else is online. Without bots, it waits for a third player (a second one for a
+  private match). You go on with your survival until then.
 - The creator picks the place: a rad town, whose roofs are the last refuge, a hill, or one at random.
 - Everyone starts low with a Rock, in a walled field of 120 m. Crates of weapons, ammo, armor and medkits lie on the way up, and more come
   above the water after each rise. No crafting.
 - 7 rises, 25 seconds apart. Each takes the same share of the ground, and an alarm says 10 seconds before how many meters it goes up. Then the sea
   never stops again.
-- The card shows the next level and how far above or under it you are. A marker, on the compass too, shows the highest ground.
+- The card shows the next level and how far above or under it you are. A marker, on the compass too, shows the highest
+  ground one can walk to.
 - One life: the fallen drop a bag and watch. A win is for honor: no prize, no ranking.
-- Bots run uphill too, up to the number the creator picks (`Bots`, `MaxBots`): they loot the crates and fight. With them, one player is enough.
+- Bots run uphill too, up to 8 fighters or the number the creator picks (`Bots`, `MaxBots`; 0: none): they loot the crates and fight.
 - Several matches run at once, each in its own [room](#rooms) with its own sea (`room.SetSea`): the rest of the island keeps its shore.
 
 Admins: `/tide start` (alone too: practice), `/tide stop` (the match you are in or watch, else all of them).
@@ -524,13 +529,14 @@ Settings in `plugins/config/RisingTide.json`: matches at once, players, bots, ra
 inventory, health and position are put aside while you play and given back at the end, when you leave, when you disconnect
 and after a crash.
 
-- `/horde`: the [Games window](#the-games-window), to join a game, watch one or create yours. Several run at once, each in its own [room](#rooms). `/horde join`, `/horde leave`, `/horde shop`, `/horde top`.
+- `/horde`: the [Games window](#the-games-window), to join a game, watch one or create yours. Several run at once, each in its own [room](#rooms). `/horde join`, `/horde leave`, `/horde shop`, `/horde ready`, `/horde again`, `/horde top`.
 - The creator picks the place: a rad town, an open field, or one at random.
-- The first wave comes 25 seconds after the first player. Others join between two waves, 10 players at most.
+- The first wave comes 25 seconds after the first player. 10 players at most; who joins during a wave watches it, then plays.
+- Between two waves, the button "Ready" (Server plugin key 4, N) in the inventory or in the shop: once everyone is ready, the next wave comes in 3 seconds.
 - Each wave is bigger: runners from wave 3, brutes from wave 4, a giant bear every 5 waves with its health on screen.
   25 alive at once at most, the rest of the wave waits. The last 3 are outlined through walls.
 - Kills and cleared waves earn points, spent in the shop during the 30 second break: ammo, medkits, grenades, guns, kevlar.
-- Who falls watches the others until the end of the wave and comes back with the first kit. Everyone down: it is over.
+- Who falls watches the others until the end of the wave and comes back with the first kit. Everyone down: it is over. The results have a button to play again, with the same options and the same friends.
 - Bots help you, up to the number the creator picks (`Bots`, `MaxBots`).
 - Rewards go into your own inventory at the end, by waves cleared (3, 5, 8, 10, 15), once an hour per player.
 - The zombies exist only for the players of the game, leave no loot and go at the end.
@@ -546,8 +552,8 @@ Your own inventory, health and position are put aside while you play and given b
 disconnect and after a crash.
 
 - `/prophunt`: the [Games window](#the-games-window), to join a match, watch one or create yours. Several run at once, each in its own [room](#rooms). `/prophunt join`, `/prophunt leave`, `/prophunt change`.
-- The match starts 30 seconds after the third player joins: 4 rounds of 3 minutes, one hunter for four players. Who has
-  hunted least is next.
+- The match starts 30 seconds after the first player joins, 5 when nobody else is on the server: 4 rounds of 3 minutes, one hunter for four
+  players. Who has hunted least is next. With `Bots` at 0, it waits for `MinPlayers` (3).
 - The creator picks the place: a rad town, an open field, one at random, or a vote of those who wait (`/prophunt vote`).
 - Small scenes fill it, indoors too: oil drums on a pallet, a workshop, a delivery, a camp. They change every match, and you hide as
   one of the things they are made of.
@@ -555,7 +561,7 @@ disconnect and after a crash.
 - Hidden players can change prop 3 times a round (a button in the inventory too), and make a noise every 30 seconds.
 - A hidden player hears their heart when a hunter comes within 12 m, twice as fast within 6 m. Nobody else hears it.
 - Each shot costs a hunter 3 health, a hit gives 12 back. A hunter at 0 is out of the round.
-- Bots hide and hunt too, up to the number the creator picks (`Bots`, `MaxBots`). Everyone sees the grass, whatever their options.
+- Bots hide and hunt too, up to the number the creator picks (`Bots`, 8 by default, `MaxBots`). Everyone sees the grass, whatever their options.
 - Between two rounds, whoever was not found is outlined for everyone.
 - 1 point for each player found, 2 for each round survived. The scoreboard opens at the end.
 
@@ -617,17 +623,19 @@ and after a crash.
   the server.
 - In a minicopter, each checkpoint is an upright ring in the air, 16 m wide. Fly through them in order: a ring you missed must be
   flown through before the next one counts.
-- It starts after 90 seconds, or when who opened it types `/race start`.
+- It starts after 30 seconds (5 when nobody else is on the server), or at once when who opened it presses **Y** (`/race start`).
 - You start at the wheel on the grid, each in a car of their own color, then 3, 2, 1, GO.
 - Pass the checkpoints in order. A marker, a sign and a light show them, a card shows places, laps and gaps, and the minimap the other cars.
 - `/race reset`, or **Server plugin key 4** (N), puts your car back at the last checkpoint (every 5 seconds at most), `/race leave` ends your race.
 - After 3 seconds on its roof or its side, or off an assembled track, your vehicle goes back there by itself.
 - The best lap of each player is kept for each circuit and each vehicle.
-- Bots drive the cars or the motorbikes left, up to the number the creator picks (`Bots`, `MaxBots`). They keep no record, and do not fly.
+- Bots drive the cars or the motorbikes left, up to the number the creator picks (`Bots`, 4, `MaxBots`). They wait a little for the best player or catch them up, keep no record, and do not fly.
+- The last lap is announced, and the winner at the end. Then **Y** runs the same race again (`/race again`).
 - Racers are not hurt and hurt nobody, race cars take no damage, and they are removed at the end.
 
 Admins make the circuits: `/race new <name>`, then `/race point` at the start line and at each checkpoint (25 m apart at
-least, 60 at most), then `/race save`. Leave free road behind the start line for the grid. Saving a name again replaces that
+least, 60 at most), then `/race save`. Leave 30 m of free, flat ground behind the start line for the grid, on a [MapMaker](#mapmaker) track too: cars go only where they fit and
+can drive to the line, beside a rock or water rather than in it. When some do not fit, they start ahead of the line, bots stay away, and the admins in the race read it in the chat. Saving a name again replaces that
 circuit and its records. `/race delete <number>`, `/race stop`. A checkpoint marked more than 10 m up (from a minicopter) has its
 ring there; the other rings are `RingHeight` over the ground.
 
@@ -661,19 +669,23 @@ first finish.
 
 ### Infection
 
-[Infection.cs](https://rustlegacy.io/plugins/Infection.cs): everyone runs, then one player turns into a Fast Zombie, and whoever it kills becomes one too.
+[Infection.cs](https://rustlegacy.io/plugins/Infection.cs): everyone runs, then one of them turns into a Fast Zombie (two from 7 players and bots, three from 12, four from 17), and whoever it kills becomes one too.
 Your own inventory, health and position are put aside while you play and given back at the end, when you leave, when you
 disconnect and after a crash.
 
 - `/infection`: the [Games window](#the-games-window), to join a match, watch one or create yours: the place, the minutes and the bots. Several run at once, each in its own [room](#rooms). `/infection join`, `/infection leave`.
-- The match starts 30 seconds after the third player joins. Everyone has 15 seconds to run before one of them turns.
+- The match starts 30 seconds after the first player joins, 5 when nobody else is on the server: bots fill it up to 9. With `Bots` at 0, it waits for `MinPlayers` (3).
+  Everyone has 15 seconds to run before the first zombies turn.
 - The survivors have a P250 that never runs out of ammo, a hatchet and two medkits. Whoever is still alive after 5 minutes wins.
-- A zombie sees itself in third person, runs at 10 m/s, has 60 health and attacks with **left click**. Killed, it is back 3 seconds later, far
+- A zombie sees itself in third person, runs at 10 m/s and attacks with **left click**. Killed, it is back 3 seconds later, far
   from the survivors. Zombies do not hurt each other, neither do survivors.
+- The fewer zombies, the stronger they come back: 250 health and 55 damage against 3 survivors or more for each zombie, 150 and 45 against 1.5 or more,
+  else the creature's own (60 health, 30 to 40 damage). `ZombieHealth` and `ZombieDamage` set one strength for all of them. Only a Zombie or a Fast Zombie grows.
 - The last survivor is outlined for everyone, through the walls, in a match of three or more. The zombies win when nobody is left. If the last zombie leaves the game, another
   survivor turns.
-- Bots fill a match up to the number the creator picks (`Bots`, `MaxBots`), and one player is then enough. They move around and shoot as
+- Bots fill a match up to the number the creator picks (`Bots`, 9 by default, `MaxBots`), and one player is then enough. They move around and shoot as
   survivors; one that falls comes back as a zombie of the game.
+- The console says who turned, who killed them and how each match ended.
 
 Admins: `/infection stop`.
 
@@ -686,17 +698,19 @@ Your own inventory, health and position are put aside while you play and given b
 disconnect and after a crash.
 
 - `/animalhunt`: the [Games window](#the-games-window), to join a match, watch one or create yours: the place, the rounds and their length. Several run at once, each in its own [room](#rooms). `/animalhunt join`, `/animalhunt leave`.
-- The match starts 30 seconds after the second player joins: 4 rounds of 3 minutes. The two sides start across the field from each other.
+- The match starts 30 seconds after the first player joins, 5 when nobody else is on the server: 4 rounds of 3 minutes. The two sides start across the field from each other.
 - The beasts see themselves in third person and bite with **left click**: the wolf runs 1.2 times as fast as a person and takes 25 health a
   bite, the bear has twice its health, takes 40 and is a little slower than a person. Everyone sees the grass they hide in.
 - The hunters have a Bolt Action Rifle that never runs out of ammo, a hatchet and two medkits.
 - One life a round: who falls watches the others until the next one. The hunters win a round when no beast is left, the beasts when no hunter is
   left or when the time runs out.
+- Who is still alone at the start is the beast of every round, a wolf then a bear, against 3 bots (`Bots`; 0: the match waits for a second player). From two
+  players up there are no bots.
 - The side with the most rounds wins. The scoreboard shows the kills.
 
 Admins: `/animalhunt stop`.
 
-Settings in `plugins/config/AnimalHunt.json`: players, radius, rounds, minutes, kit, and the `Beasts`, given out in turn (`Creature`, `Health`, `Damage`, `Speed`).
+Settings in `plugins/config/AnimalHunt.json`: players, bots, radius, rounds, minutes, kit, and the `Beasts`, given out in turn (`Creature`, `Health`, `Damage`, `Speed`).
 
 ### CatamountBall
 
@@ -706,8 +720,10 @@ disconnect and after a crash.
 
 - `/ball`: the [Games window](#the-games-window), to join a match, watch one or create yours: players on each side (1 to 4), goals to win (5), minutes (5),
   time of day. Several run at once, each in its own [room](#rooms).
-- You are at the wheel at once. Alone, you practice: goals do not count, the card shows the speed of your last hit and of the ball
-  after it, and `/ball corner` puts the ball in a corner.
+- You are at the wheel at once. Alone, it is a goal challenge: as many goals as you can in 90 seconds, from your first touch of the ball. The next ball waits in
+  another place each time, always in the same order. Your best score is kept, in a private match too; hit the ball again for another try.
+- The card shows the speed of your last hit and of the ball after it. `/ball corner` puts the ball in a corner, without the clock.
+- The goal to shoot in is marked **Score here**.
 - The match starts 20 seconds after there is a player on each side (5 when it is full). Others can still join the smaller side.
 - At the kick-off everyone is on their side, then 3, 2, 1, GO: the engines start at GO.
 - The whole ball in a goal scores. The last player who touched it is announced, an own goal too, then cars and ball go back to their places.
@@ -715,7 +731,8 @@ disconnect and after a crash.
 - A car on its roof or stuck for 3 seconds is put back on its wheels, a car or a ball that leaves the pitch comes back to it.
 - The foot of the walls is sloped, so the ball rolls back to the field.
 - Nobody is hurt, the cars take no damage and need no fuel, and nobody gets out: `/ball leave` ends your match. When a side is empty, the other wins.
-- The card shows the score, the clock and the goals, the minimap the cars and the ball. Best scorers: `/ball top`; private matches do not count there.
+- The card shows the score, the clock and the goals, the minimap the cars and the ball. Best scorers, in matches and in the challenge: `/ball top`; goals of private matches do not count there.
+- At the end of a public match, **Y** plays the same one again (`/ball again`).
 
 There is no field to set up: the pitch, 84 m by 56, floats in the sky above the map, for those in the match only. No bots. `/ball stop` (admins)
 ends the match they are in or watch, else all of them.
@@ -728,12 +745,13 @@ Settings in `plugins/config/CatamountBall.json`: matches at the same time, goals
 start again until the last round.
 
 - `/party`: the [Games window](#the-games-window), to open a party (1 to 10 rounds, public or private) or join one, also while it runs. Once in one: the vote or the scores.
-- The first vote comes 60 seconds after the second player; who opened the party starts sooner with `/party start`.
-- The vote: one card for each mini-game of your server that fits the players who are free now, for 20 seconds, or until all have voted. Level: one of them at random.
-- The game is played in a private match with the server's settings: nobody else comes in, and no prize or ranking of that game. Its own rules say how long it waits before it starts. Not started after 3 minutes (too few are left for it): the round is over, without points.
+- The first vote comes 60 seconds after the second player; who opened the party starts sooner with **Start now**, also alone when a game of your server can be played alone.
+- The vote: one card for each mini-game of your server that fits the players who are free now, for 20 seconds, or until all have voted. Level: one of them at random. The game just played is
+  left out when there are two others or more, and there is no vote when only one fits.
+- The game is played in a private match with the server's settings: nobody else comes in, and no prize or ranking of that game. It starts within 10 seconds once everyone is in. Not started after 3 minutes (too few are left for it): the round is over, without points.
 - Who is dead, in a fight or in another game is told why they stay out, and can join as long as the match is open.
-- Points: one for each player of the party you finished ahead of. A team that wins scores as many as the other side has players, a traitor who wins alone as many as they fooled. Who leaves before the end is behind everyone. A draw gives nothing.
-- The scores stay on the right of the screen between two games, and the final ranking comes after the last round.
+- Points: one for each player of the party you finished ahead of. A team that wins scores as many as the other side has players, a traitor who wins alone as many as they fooled. Who leaves before the end is behind everyone. A draw gives nothing. The last round counts double.
+- The scores stay on the right of the screen between two games. After the last round the final ranking stays there for 25 seconds (no window to close), and **Y** starts another party with the same players.
 - Who leaves the server leaves the party. It goes on with the others, and ends early when no game fits them any more.
 
 The party takes nothing from its players: between two games they are on the island with their own things, where they were, and can be attacked there. Each game
@@ -759,7 +777,7 @@ Economy the window says so and bets are in Dollars, bills an admin or another pl
 | Slots | Three of a kind pays x3 to x400, exactly two Wood give the bet back | 93.9 % |
 | Wheel | 40 segments: x0, x1.5, x2, x3, x5, x10 | 95 % |
 | Blackjack | A fresh deck each hand, dealer stands on 17, blackjack pays 3:2, Hit / Stand / Double | Depends on play |
-| Coin flip | Two players, same stake, 60 seconds to accept | 100 %, the house takes nothing |
+| Coin flip | Two players, same stake, 30 seconds to accept; the loser can ask for a rematch with **Y** | 100 %, the house takes nothing |
 
 - The strips turn inside the window and hold exactly the symbols the server draws from. Spin waits until they stop.
 - A stake is written before it is taken. Whoever leaves is still paid, and their blackjack hand stands; a hand cut by a restart of
@@ -794,10 +812,10 @@ Steam's and s&box's rules, and against the law in many countries.
 ### Quests
 
 [Quests.cs](https://rustlegacy.io/plugins/Quests.cs): ten quests, two at a time: wolves, bears, zombies, AI survivors, wood,
-metal ore, sulfur ore, ammo to craft, crates and players. A notice comes halfway and at the end, the reward is taken in the window, and the
-quest is back after 3 hours. Rewards are items, plus money with Economy.
+metal ore, sulfur ore, ammo to craft, crates and players. A notice counts each kill (each quarter of a long quest); at the end, **Y** takes the
+reward without opening the window. The quest is back after 3 hours. Rewards are items, plus money with Economy.
 
-The Daily tab gives one reward a day, from midnight UTC, better each day up to an Explosive Charge on day 7. A missed day
+The Daily tab, or **Y** on the notice when you join, gives one reward a day, from midnight UTC, better each day up to an Explosive Charge on day 7. A missed day
 starts over at day 1.
 
 What a full inventory cannot hold falls in a bag at the player's feet. Nothing counts, and no reward can be taken, in a
@@ -852,8 +870,9 @@ seconds between two. All of it is in `plugins/config/Bounty.json`: `Hours`, `Min
 
 ### ChatGames
 
-[ChatGames.cs](https://rustlegacy.io/plugins/ChatGames.cs): every 15 minutes, from 5 players online, a question shows on a card
-at the right for 45 seconds. The first to write the answer in the chat wins money with Economy, or an item.
+[ChatGames.cs](https://rustlegacy.io/plugins/ChatGames.cs): every 15 minutes, from 3 players online, a question shows on a card
+at the right for 45 seconds, with what there is to win: money with Economy, or an item. The first to write the answer in the chat gets it. Halfway through, a word to find
+shows its first letter.
 
 Five games: mental arithmetic, an item's name with its letters mixed up, a number from 1 to 100 (the card narrows down as
 players guess), a sentence to write first, and a quiz about recipes, read from the server's own.
@@ -925,7 +944,7 @@ Killing who hit you first costs nothing. The same victim counts once per 30 minu
 
 `/karma` opens your rank with a bar to the next one and what changes it, the top heroes and the top bandits. Admins:
 `/karma set <player> <karma>`. The points, the ranks, their colors and icons are in `plugins/config/Karma.json`. With
-`DailyKits` on, a rank with a `Kit` gives it once a day through `/karma claim` (off by default).
+`DailyKits` on, a rank with a `Kit` gives it once a day through `/karma claim` (off by default); what does not fit is in a bag at their feet.
 
 ### RaidBlock
 
@@ -1078,7 +1097,7 @@ It shows `SetLight`, on placed objects and on an invisible prop for building pie
 ### Votes
 
 [Votes.cs](https://rustlegacy.io/plugins/Votes.cs): `/vote` opens the votes. Players can ask to skip the night, stop the rain or
-kick someone, with a reason from a list. Admins ask any question with 2 to 4 answers. A vote lasts 60 seconds: one vote each,
+kick someone, with a reason from a list. Admins ask any question with 2 to 4 answers. A vote lasts 60 seconds, or until everyone online has voted: one vote each,
 changeable, with the question, the counts and the time left on a card at the right of the screen.
 
 - **Night and rain** pass with more Yes than No, and 5 Yes or half of the players.
@@ -1136,13 +1155,13 @@ Settings, in `plugins/config/Spray.json`:
 - `Width` (1.2 meters), `PerPlayer` (3: one more takes the oldest away), `CooldownSeconds` (20), `Minutes` (60; 0: until the plugins
   restart), `Reach` (4 meters), `Key` (1; 0: no key).
 
-Tags are not saved with the world, and go away with the wall they are on.
-It shows `SpawnPoster`, `AimedPoster`, `PosterAuthor`, `RemovePosters` and `PlayEffect`.
+Tags go away with the wall they are on, and with a wipe. A plugin reload or a server restart puts them back for the time they had left,
+except those on a car or in a mini-game. It shows `SpawnPoster`, `AimedPoster` and `PlayEffect`.
 
 ### Meteor
 
 [Meteor.cs](https://rustlegacy.io/plugins/Meteor.cs): every 45 to 75 minutes a meteor falls on open ground near a town. Everyone gets
-a minute's warning, with the map cell and an icon on the map; within 150 m it also shows on the screen and the compass. For its last
+a minute's warning, with the map cell and an icon on the map; within 150 m it also shows on the screen and the compass, and says when it can be mined. For its last
 14 seconds it crosses the sky on fire, with a roar heard from far away.
 
 | Command | Who | Does |
@@ -1179,9 +1198,9 @@ announced and on everyone's map. Inside, three waves of mobs and a boss, in a [r
 | `/dungeon here` | Admins | Opens one close to you |
 | `/dungeon stop` | Admins | Closes it and sends everyone out |
 
-- E on the portal takes you in. Whoever presses E in the next 20 seconds comes with you, 6 players at most; after that, they start their own.
+- The portal is a glowing door under a pillar of light. E on it takes you in. Whoever presses E in the next 20 seconds comes with you, 6 players at most; after that, they start their own. With nobody else on the server, the first wave comes after 5 seconds.
 - You fight with your own things. Players cannot hurt each other inside, drop anything or craft.
-- Three waves, with runners from the second and brutes in the third, then the Warden, with its health on screen. 12 minutes for all of it.
+- Three waves, with runners from the second and brutes in the third, then the Warden, with its health on screen; at half of it, it calls its guards. 12 minutes for all of it.
 - **Dying inside drops nothing**: you wake up at the portal with everything you had, at half health and without reward. You can go in again.
 - When the Warden is dead, a chest gives each survivor their own share and takes them back to the portal. What does not fit lies in a bag at their feet. One share per player and per portal.
 - The way out is open at any time. A disconnection, a reload of the plugins or a crash bring you back to the portal with your things, and a share already won waits for you. The portal itself opens again after a reload.
@@ -1272,7 +1291,7 @@ bases are not. Their own things wait for them, and nothing hurts them.
 | Tab | What it does |
 | --- | --- |
 | **Objects** | Barrels, walls, containers, whole buildings, furniture, with a picture of each. Click one: it follows the view, see-through. Click to place it, as many times as you want |
-| **Building** | Foundations, walls, doorways, ceilings, pillars, stairs and ramps, in wood and metal. Start with a foundation: the other pieces line up with it |
+| **Building** | Foundations, walls, doorways, ceilings, pillars, stairs and ramps, in wood and metal. Start with a foundation: the other pieces line up with it. A ceiling aimed at the floor goes on top of the walls |
 | **Places** | What the games look for: spawn points (anyone, Red, Blue), a flag base and a goal for each team, the start line and the checkpoints in their order, the middle and the edge of an arena or a flag map. The slider sets the radius of the next one |
 | **Map** | Its name, the game it is made for, what it still needs |
 
@@ -1286,6 +1305,9 @@ The keys are written on the screen while placing:
 | **F** | Grid off or on: every 50 cm for objects, the cells of a base for building pieces |
 | **X** | Takes back the last action, then the ones before |
 | **Q** | Opens the window again |
+
+Two of the same object never stack at the same spot. A checkpoint placed right after you removed one takes its number: that is how to move a start line.
+With the Race plugin running, the map maker tells you when fewer than 6 cars fit behind the start line of a race: a rock, a wall, a steep slope, water.
 
 **Save** writes the map; the first page lists the saved ones, to change, copy or delete. Who leaves without saving, disconnects or sees the
 server restart finds their map again under **Not saved yet**.
@@ -1807,12 +1829,17 @@ public override void OnMatchLeave( RustPlayer player ) { /* take them out */ }
 | `ShowGames( player )` | Opens the window on your game |
 | `PlayGame( player )` | Into the fullest public match, or a new one |
 | `CannotPlay( player )` | Why they cannot come in now (dead, in a vehicle, in another game, in a fight less than 30 seconds ago, raid blocked), `""` when they can. Ask it before you bring someone in |
-| `PluginMatch` | `Id` (one word, never used twice), `Mode`, `Place`, `State`, `Players`, `MaxPlayers`, `Closed`, `Private`, `Inside`, `Ask` (a question before joining: a stake), `Room` (for the Watch button) |
+| `PluginMatch` | `Id` (one word, never used twice), `Mode`, `Place`, `State`, `Players`, `MaxPlayers`, `Closed`, `Private`, `Inside`, `Ask` (a question before joining: a stake), `Room` (for the Watch button), `MayStart` (this player opened this private match, which waits: a Start now button) |
+| `StartCard( player, here, seconds )` | The card of who opened a private match that waits: how many are there, and **Y** starts it. Send it again when someone comes or goes; 0 here takes it away |
+| `OnPluginCall( "start", [id] )` | Hook, in your game. Who may start (`MayStart`) pressed **Y** or the button: start this match |
 | `void OnMatchWatch( RustPlayer player, PluginMatch match )` | Hook. Someone wants to watch; by default they do |
 | `MatchOver( id, scores )` | To call as a match ends, its players still in it: SteamID → score, higher is better, the same for a whole team. A match that ends without a call has no winner: an admin stopped it, everyone left |
 | `MinPlayers`, `MaxPlayers` of `ListGame` | What a private match needs and takes with the server's settings. With them and `MatchOver`, an evening of [Party](#party) can play your game; 0: it leaves it out |
 
 A private match should give no prize and no ranking: friends could farm them.
+
+In the games of this guide that gather players first, a private match does not start while friends are still coming: who opened it starts it with **Y** or
+**Start now** in the window, and it starts by itself after 3 minutes, if there are enough players. Alone on the server, it takes 5 seconds; in a [Party](#party), 10.
 
 **A team goes together.** When the leader of a game team creates a match or joins a public one from this window, by its command or by `PlayGame`, the game asks
 each teammate who could come: **Y** takes them out of the match they are in, if any, and into the leader's. Nobody is moved without saying yes, and nobody is asked twice for the same
@@ -1823,6 +1850,7 @@ match. Your plugin has nothing to do, but to let `OnMatchLeave` take a player ou
 | | |
 | --- | --- |
 | `OtherGames( player )` | The other mini-games this player may use, as their plugins gave them to `ListGame` |
+| `OnPluginCall( "together", [id] )` | Hook, in the game. `PlayTogether` has brought everyone into this match: no need to wait for others in its lobby |
 | `PlayTogether( game, players )` | Brings them together in a new private match with the server's settings, its `Id`; `""` when nobody could come in. The first creates it, the others join; each one the game refuses (dead, in a fight) is told why, and may join later while it is open |
 | `MatchIn( game, player )` | The match they are in or wait for, `null`: none. Once it is over or they left it |
 | `void OnMatchOver( string game, string id, Dictionary<string, int> scores )` | Hook. A match ended: what its plugin gave to `MatchOver`. Its players are still in it: note the scores, move nobody from here |
@@ -2104,7 +2132,7 @@ markers do not move.
 | `Style` | `toast` (a card, the default), `banner` (a band across the screen), `big` (large text without a background), `kill` (title, icon and text in one line: a kill feed), or the game's own: `popup` ("Door is now locked") and `gain` ("3 x Wood") |
 | `Place` | `topleft`, `top`, `topright` (default), `left`, `center`, `right`, `bottomleft`, `bottom`, `bottomright`. Notices of one place stack. Not for `popup` and `gain` |
 | `Icon`, `Color` | Its icon, and the colour of its edge, icon, title and bar |
-| `Seconds` | 1 to 60, 5 by default |
+| `Seconds` | 1 to 180, 5 by default |
 | `Animation` | `slide` (default), `fade`, `pop` or `none` |
 | `Progress` | A bar that empties with the time left |
 | `Accept`, `Refuse` | A question answered with a key, toasts only: the commands **Y** and **U** run (`"/duel accept"`). Without `Refuse`, U only closes it. Several questions: the oldest has the keys. Set `Seconds` to the time they have |
@@ -3101,7 +3129,7 @@ public override void OnPlaced( RustPlayer player, Vector3 position, float yaw, f
 | `Model`, `Label`, `Color` | What is shown, its name over the keys, the color of the see-through model (`"#33ff33"`) |
 | `Reach`, `Grid` | How far it can be placed (40 m, 100 at most), and meters between two places of the grid (0.5) |
 | `Upright` | `true`: a place for someone. It looks where the player looks, turns, but neither tilts nor rises |
-| `Piece`, `Sunk`, `Floor` | For the game's building pieces: `"center"` (foundation, ceiling, stairs, ramp), `"edge"` (wall, doorway, window) or `"corner"` (pillar) of cells of 5 m. `Sunk = 4` for a foundation and a ceiling, whose top is aimed at; `Floor`, the height of the first piece, lines the others up with it, whole floors of 4 m away |
+| `Piece`, `Sunk`, `Over`, `Floor` | For the game's building pieces: `"center"` (foundation, ceiling, stairs, ramp), `"edge"` (wall, doorway, window) or `"corner"` (pillar) of cells of 5 m. `Sunk = 4` for a foundation and a ceiling, whose top is aimed at; `Over = true` for a ceiling: aimed at a floor or at the side of a wall, it goes on top of the walls; `Floor`, the height of the first piece, lines the others up with it, whole floors of 4 m away |
 
 The host only checks that the place is within reach of the player: your plugin decides who may place, what and how many.
 

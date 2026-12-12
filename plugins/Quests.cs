@@ -104,7 +104,12 @@ public class Quests : RustPlugin
 	/// <summary>"SteamID crate" → the crate, once opened.</summary>
 	readonly Dictionary<string, GameObject> _crates = new Dictionary<string, GameObject>();
 
-	public override string TileNote( RustPlayer player ) => DailyReady( Of( player ) ) ? "Daily reward" : "";
+	public override string TileNote( RustPlayer player )
+	{
+		var d = Of( player );
+		foreach ( var quest in _config.Quests ) if ( d.Active.ContainsKey( quest.Id ) && d.Active[quest.Id] >= quest.Count ) return "Reward ready";
+		return DailyReady( d ) ? "Daily reward" : "";
+	}
 
 	public override void OnLoaded()
 	{
@@ -138,7 +143,7 @@ public class Quests : RustPlugin
 	void Remind( RustPlayer p )
 	{
 		if ( !p.IsValid() || !DailyReady( Of( p ) ) ) return;
-		Notify( p, new PluginNotice { Title = "Daily reward", Text = $"Day {NextDay( Of( p ) )} is waiting", Accept = "/quests daily", AcceptText = "See it", RefuseText = "Not now", Icon = "redeem", Color = Gold, Seconds = 12, Sound = "plugin_coin" } );
+		Notify( p, new PluginNotice { Title = "Daily reward", Text = $"Day {NextDay( Of( p ) )}: {Line( _config.Daily[NextDay( Of( p ) ) - 1] )}", Accept = "/quests gift quiet", AcceptText = "Take it", RefuseText = "Not now", Icon = "redeem", Color = Gold, Seconds = 12, Sound = "plugin_coin" } );
 	}
 
 	QuestsPlayer Of( RustPlayer p )
@@ -184,9 +189,9 @@ public class Quests : RustPlugin
 			d.Active[quest.Id] = now;
 			_dirty = true;
 			if ( now >= quest.Count )
-				Notify( p, new PluginNotice { Id = quest.Id, Title = quest.Title, Text = "Done, a reward is waiting", Accept = "/quests", AcceptText = "See it", RefuseText = "Not now", Icon = "check_circle", Color = Green, Seconds = 8, Sound = "plugin_level" } );
-			else if ( before * 2 < quest.Count && now * 2 >= quest.Count )
-				Notify( p, new PluginNotice { Id = quest.Id, Title = quest.Title, Text = $"Halfway: {now:#,0} / {quest.Count:#,0}", Icon = quest.Icon, Color = Gold, Seconds = 4 } );
+				Notify( p, new PluginNotice { Id = quest.Id, Title = quest.Title, Text = "Done, a reward is waiting", Accept = $"/quests claim {quest.Id} quiet", AcceptText = "Take it", RefuseText = "Later", Icon = "check_circle", Color = Green, Seconds = 15, Sound = "plugin_level" } );
+			else if ( quest.Count <= 20 || before * 4L / quest.Count != now * 4L / quest.Count )   // each kill, each quarter of a long one
+				Notify( p, new PluginNotice { Id = quest.Id, Title = quest.Title, Text = $"{now:#,0} / {quest.Count:#,0}", Icon = quest.Icon, Color = Gold, Seconds = 4 } );
 		}
 	}
 
@@ -227,7 +232,7 @@ public class Quests : RustPlugin
 	public override bool? CanLoot( RustPlayer player, GameObject container )
 	{
 		// a crate of the world, not a bag nor someone's box
-		if ( Of( player ).Active.Count == 0 || !container.Tags.Has( "lootable" ) || container.Components.Get<LootSack>() != null ) return null;
+		if ( Of( player ).Active.Count == 0 || Playing( player ) != "" || !container.Tags.Has( "lootable" ) || container.Components.Get<LootSack>() != null ) return null;
 		var key = $"{player.SteamId} {container.Id}";
 		if ( _crates.ContainsKey( key ) ) return null;
 		_crates[key] = container;
@@ -254,9 +259,9 @@ public class Quests : RustPlugin
 		var what = cmd.Arg( 0 );
 		var quest = Find( cmd.Arg( 1 ) );
 		if ( what == "daily" ) Daily( p );
-		else if ( what == "gift" ) ClaimDaily( p );
+		else if ( what == "gift" ) ClaimDaily( p, cmd.Arg( 1 ) == "quiet" );
 		else if ( what == "take" && quest != null ) Take( p, quest );
-		else if ( what == "claim" && quest != null ) Claim( p, quest );
+		else if ( what == "claim" && quest != null ) Claim( p, quest, cmd.Arg( 2 ) == "quiet" );
 		else if ( what == "stop" && quest != null ) AskDrop( p, quest );
 		else if ( what == "drop" && quest != null )
 		{
@@ -278,10 +283,12 @@ public class Quests : RustPlugin
 		return menu;
 	}
 
+	string Line( QuestsItem r ) => $"{r.Amount:#,0} x {r.Item}";
+
 	string RewardText( QuestsQuest quest )
 	{
 		var text = "";
-		foreach ( var r in quest.Reward ) text += (text == "" ? "" : ", ") + $"{r.Amount} x {r.Item}";
+		foreach ( var r in quest.Reward ) text += (text == "" ? "" : ", ") + Line( r );
 		var money = quest.Money > 0 ? CallPlugin( "Economy", "format", quest.Money.ToString() ) : null;
 		return money == null ? text : text == "" ? money : $"{text}, {money}";
 	}
@@ -356,18 +363,24 @@ public class Quests : RustPlugin
 		return false;
 	}
 
-	void Claim( RustPlayer p, QuestsQuest quest )
+	/// <summary><paramref name="quiet"/>: from the notice, with no window after it.</summary>
+	void Claim( RustPlayer p, QuestsQuest quest, bool quiet )
 	{
 		var d = Of( p );
-		if ( !d.Active.ContainsKey( quest.Id ) || d.Active[quest.Id] < quest.Count || !CanReceive( p ) ) { ShowQuests( p ); return; }
+		if ( !d.Active.ContainsKey( quest.Id ) || d.Active[quest.Id] < quest.Count || !CanReceive( p ) )
+		{
+			if ( !quiet ) ShowQuests( p );
+			return;
+		}
 		d.Active.Remove( quest.Id );
 		d.Done[quest.Id] = Now();
 		d.Finished++;
 		SaveData( _data );   // written first: a crash never pays twice
 		if ( quest.Money > 0 ) CallPlugin( "Economy", "give", p.SteamId, quest.Money.ToString() );
 		Deliver( p, quest.Reward );
-		Notify( p, new PluginNotice { Id = quest.Id, Title = quest.Title, Text = RewardText( quest ), Icon = "emoji_events", Color = Green, Seconds = 6, Sound = "plugin_win" } );
-		ShowQuests( p );
+		Notify( p, new PluginNotice { Id = quest.Id, Title = quest.Title, Text = RewardText( quest ), Icon = "emoji_events", Color = Green, Seconds = quiet ? 10 : 6, Sound = "plugin_win",
+			Accept = quiet ? "/quests" : "", AcceptText = "More quests", RefuseText = "Not now" } );
+		if ( !quiet ) ShowQuests( p );
 	}
 
 	/// <summary>Into the inventory; what does not fit falls in a bag at their feet.</summary>
@@ -407,9 +420,9 @@ public class Quests : RustPlugin
 			var mine = day == next && day > received;
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Label = $"<b>Day {day}</b>", Item = reward.Item, Note = day <= received ? "<color=#9be15d>Received</color>" : $"{reward.Amount:#,0} x {reward.Item}",
+				Label = $"<b>Day {day}</b>", Item = reward.Item, Note = day <= received ? "<color=#9be15d>Received</color>" : Line( reward ),
 				Command = "/quests gift", Selected = ready && mine, Disabled = !mine, Wait = !ready && mine ? 86400 - Now() % 86400 : 0,
-				Color = day <= received ? Green : mine ? Gold : "", Tooltip = $"{reward.Amount:#,0} x {reward.Item}",
+				Color = day <= received ? Green : mine ? Gold : "", Tooltip = Line( reward ),
 			} );
 		}
 		menu.Text = ready ? $"Day {next} is ready: click it." : "Come back tomorrow for the next one.";
@@ -417,17 +430,21 @@ public class Quests : RustPlugin
 		ShowMenu( p, menu );
 	}
 
-	void ClaimDaily( RustPlayer p )
+	void ClaimDaily( RustPlayer p, bool quiet )
 	{
 		var d = Of( p );
-		if ( !DailyReady( d ) || !CanReceive( p ) ) { Daily( p ); return; }
+		if ( !DailyReady( d ) || !CanReceive( p ) )
+		{
+			if ( !quiet ) Daily( p );
+			return;
+		}
 		var day = NextDay( d );
 		d.Streak = d.LastDay < Today() - 1 ? 1 : d.Streak + 1;
 		d.LastDay = Today();
 		SaveData( _data );   // written first: a crash never pays twice
 		var reward = _config.Daily[day - 1];
 		Deliver( p, new List<QuestsItem> { reward } );
-		Notify( p, new PluginNotice { Title = $"Day {day}", Text = $"{reward.Amount:#,0} x {reward.Item}", Icon = reward.Item, Color = Gold, Seconds = 6, Sound = day == _config.Daily.Count ? "plugin_win" : "plugin_coin" } );
-		Daily( p );
+		Notify( p, new PluginNotice { Title = $"Day {day}: {Line( reward )}", Text = $"Tomorrow: {Line( _config.Daily[NextDay( d ) - 1] )}", Icon = reward.Item, Color = Gold, Seconds = 6, Sound = day == _config.Daily.Count ? "plugin_win" : "plugin_coin" } );
+		if ( !quiet ) Daily( p );
 	}
 }

@@ -152,7 +152,7 @@ public class Recycler : RustPlugin
 	string Where( RustPlayer p )
 	{
 		var near = Nearest( p.WorldPosition, 100000f );
-		if ( near < 0 ) return "No recycler on the island yet.";
+		if ( near < 0 ) return "No recycler on the island yet." + (IsAdmin( p ) ? " <b>/recycler add</b> puts one on the ground you look at." : "");
 		var at = _data.Places[near].Position;
 		return $"Stand next to a recycler. The nearest is {Meters( p.WorldPosition, at ):#,0} m {Compass( p.WorldPosition, at )}, map {MapCell( at )}.";
 	}

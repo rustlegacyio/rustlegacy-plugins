@@ -1,6 +1,7 @@
 // Party: an evening of mini-games. /party opens the Games window: open a party, or join one. Everyone votes among the mini-games of this server that
 // fit how many you are, and the party plays the winner together, in a private match. Then come the points: one for each player of the party you finished
-// ahead of, so a team that wins scores as many as the other has players. After the last round, the final ranking.
+// ahead of, so a team that wins scores as many as the other has players, and twice that in the last round. Then the final ranking, and Y
+// starts another evening with the same players.
 // The party holds nothing of its players: between two games they are on the island with their own things, and each game puts those aside and gives them
 // back itself. Who leaves the server leaves the party, which goes on with the others.
 //   /party          your party: the vote or the scores; the Games window without one
@@ -25,7 +26,7 @@ public class PartyConfig
 	public int LobbySeconds { get; set; } = 60;
 	public int VoteSeconds { get; set; } = 20;
 	/// <summary>Between a round and the next vote.</summary>
-	public int BreakSeconds { get; set; } = 12;
+	public int BreakSeconds { get; set; } = 8;
 	/// <summary>A round longer than this stops without points: everyone is taken out of the game.</summary>
 	public float RoundMinutes { get; set; } = 25f;
 }
@@ -47,6 +48,8 @@ public class PartyEvening
 	public int Round { get; set; }
 	/// <summary>In order of arrival: the first may start it.</summary>
 	public List<PartyGuest> In { get; set; } = new List<PartyGuest>();
+	/// <summary>Another party of the same players: the SteamIDs of those who may say yes to it.</summary>
+	public List<string> Guests { get; set; } = new List<string>();
 	/// <summary>"wait" (for players), "vote", "play" or "break" (the scores).</summary>
 	public string State { get; set; } = "wait";
 	/// <summary>End of the state (RealTime); 0: not before someone comes.</summary>
@@ -78,6 +81,9 @@ public class Party : RustPlugin
 
 	PartyConfig _config;
 	readonly List<PartyEvening> _evenings = new List<PartyEvening>();
+	/// <summary>Id → an evening proposed to the players of one that just ended, not open before the first yes.</summary>
+	readonly Dictionary<string, PartyEvening> _again = new Dictionary<string, PartyEvening>();
+	const float AgainSeconds = 25f;
 	int _lastId;
 	/// <summary>Seconds a game has to start: too few may be left in its lobby. The longest lobby of the games is 90.</summary>
 	const float StartSeconds = 180f;
@@ -100,7 +106,7 @@ public class Party : RustPlugin
 		AddTile( new PluginTile { Label = "Party", Command = "/party", Icon = "celebration", Category = "Play", Description = "An evening of mini-games, with friends" } );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Party", Command = "party", Icon = "celebration", Color = Accent, Description = "An evening of mini-games: vote for each round, play it together, score a point for each player you beat. You lose nothing.",
+			Title = "Party", Command = "party", Icon = "celebration", Color = Accent, Description = "An evening of mini-games: vote for each round, play it together, score a point for each player you beat, two in the last round. You lose nothing.",
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches,
 			Fields = new List<PluginMenuField> { new PluginMenuField { Id = "rounds", Label = "Rounds", Type = "slider", Min = 1f, Max = 10f, Value = _config.Rounds.ToString() } },
 		} );
@@ -129,6 +135,8 @@ public class Party : RustPlugin
 	bool Busy( PartyEvening e, RustPlayer p ) => Playing( p ) != "" || (e.State == "play" && InRound( e, p ));
 
 	string Short( string name ) => (name.Length > 16 ? name.Substring( 0, 16 ) : name).Replace( "|", " " );
+	/// <summary>The round under way or voted for is the last one: its points count double, so nobody has won before it.</summary>
+	bool LastRound( PartyEvening e ) => e.Rounds > 1 && e.Round == e.Rounds - 1;
 	string Points( int points ) => points == 1 ? "1 point" : $"{points} points";
 
 	// ------------------------------------------------------------------ the Games window
@@ -151,6 +159,7 @@ public class Party : RustPlugin
 		if ( int.TryParse( picked, out rounds ) ) e.Rounds = rounds;
 		_evenings.Add( e );
 		Join( player, e );
+		ScoreMenu( e, player, false );   // alone there, they would wait without knowing how to start
 		if ( !isPrivate ) Invite( player, e );
 	}
 
@@ -202,12 +211,26 @@ public class Party : RustPlugin
 		else Changed( e );
 	}
 
+	/// <summary>Yes to another party with the same players: the first one opens it.</summary>
+	void Again( RustPlayer p, string id )
+	{
+		if ( EveningOf( p ) != null ) { Reply( p, "You are already in a party." ); return; }   // or it would open with nobody in it
+		if ( !_again.ContainsKey( id ) || !_again[id].Guests.Contains( p.SteamId ) ) { Reply( p, "Too late for that one. <b>/party</b> opens a new party." ); return; }
+		var e = _again[id];
+		var open = _evenings.Contains( e );
+		if ( open ? e.In.Count >= _config.MaxPlayers : _evenings.Count >= _config.MaxMatches ) { Reply( p, open ? "That party is full." : "Too many parties are running." ); return; }
+		if ( !open ) _evenings.Add( e );
+		Join( p, e );
+	}
+
 	/// <summary>Someone came or left: from 2 players on, the first vote is on its way.</summary>
 	void Changed( PartyEvening e )
 	{
 		if ( e.State == "wait" && e.In.Count < 2 ) e.Until = 0f;
-		else if ( e.State == "wait" && e.Until == 0f ) e.Until = RealTime.Now + _config.LobbySeconds;
+		else if ( e.State == "wait" && e.Until == 0f ) e.Until = RealTime.Now + (e.Guests.Count > 0 ? AgainSeconds : _config.LobbySeconds);
+		if ( e.State == "wait" && e.Guests.Count > 0 && e.In.Count >= e.Guests.Count ) e.Until = RealTime.Now + 5f;   // everyone came back
 		Show( e );
+		foreach ( var g in e.In ) ScoreMenu( e, g.P, true );
 	}
 
 	// ------------------------------------------------------------------ commands
@@ -218,17 +241,19 @@ public class Party : RustPlugin
 		var e = EveningOf( p );
 		var what = cmd.Arg( 0 );
 		if ( what == "leave" ) OnMatchLeave( p );
+		else if ( what == "again" ) Again( p, cmd.Arg( 1 ) );
 		else if ( e == null && what == "join" ) PlayGame( p );
 		else if ( e == null ) ShowGames( p );
 		else if ( what == "vote" ) Ballot( e, p, cmd.Arg( 1 ) );
 		else if ( what == "start" && e.State == "wait" )
 		{
 			if ( e.In[0].P != p ) { Reply( p, $"{e.In[0].P.DisplayName} opened this party, and starts it." ); return; }
+			if ( e.In.Count == 1 && Refusal( p ) != "" ) { Reply( p, Refusal( p ) ); return; }
 			Next( e );
-			if ( e.State == "wait" ) ScoreMenu( e, p );   // it says why
+			if ( e.State == "wait" ) ScoreMenu( e, p, false );   // it says why
 		}
 		else if ( e.State == "vote" ) VoteMenu( e, p, false );
-		else ScoreMenu( e, p );
+		else ScoreMenu( e, p, false );
 	}
 
 	void Ballot( PartyEvening e, RustPlayer p, string command )
@@ -276,7 +301,7 @@ public class Party : RustPlugin
 		return ready;
 	}
 
-	/// <summary>The games that all of these may play, and that take this many.</summary>
+	/// <summary>The games that all of these may play, and that take this many; not the one just played when there are enough others.</summary>
 	List<PluginGameInfo> Fit( PartyEvening e, List<RustPlayer> ready )
 	{
 		var fit = new List<PluginGameInfo>();
@@ -288,6 +313,7 @@ public class Party : RustPlugin
 			foreach ( var p in ready ) if ( !OtherGames( p ).Contains( game ) ) all = false;
 			if ( all ) fit.Add( game );
 		}
+		if ( fit.Count > 2 ) fit.Remove( e.Current );
 		return fit;
 	}
 
@@ -309,11 +335,12 @@ public class Party : RustPlugin
 			return;
 		}
 		e.State = "vote";
-		e.Until = RealTime.Now + _config.VoteSeconds;
+		var one = e.Choices.Count == 1;   // nothing to choose: no window, no wait
+		e.Until = RealTime.Now + (one ? 3f : _config.VoteSeconds);
 		foreach ( var g in e.In )
 		{
 			g.Vote = "";
-			if ( ready.Contains( g.P ) ) VoteMenu( e, g.P, false );   // no window in the face of who fights
+			if ( !one && ready.Contains( g.P ) ) VoteMenu( e, g.P, false );   // no window in the face of who fights
 		}
 		Show( e );
 	}
@@ -361,7 +388,7 @@ public class Party : RustPlugin
 		if ( e.Current.Command == "race" ) foreach ( var p in players ) if ( InRound( e, p ) ) { RunCommand( p, "/race start" ); break; }
 		foreach ( var g in e.In )
 		{
-			var notice = new PluginNotice { Id = "party", Title = $"Round {e.Round + 1} of {e.Rounds}: {e.Current.Title}", Text = most == 0 ? "Nobody voted: drawn at random" : most == 1 ? "1 vote" : $"{most} votes", Icon = e.Current.Icon, Color = Accent, Seconds = 6f, Sound = "plugin_gong" };
+			var notice = new PluginNotice { Id = "party", Title = LastRound( e ) ? $"Last round: {e.Current.Title}" : $"Round {e.Round + 1} of {e.Rounds}: {e.Current.Title}", Text = LastRound( e ) ? "Points count double" : e.Choices.Count == 1 ? "The only game here for this many players" : most == 0 ? "Nobody voted: drawn at random" : most == 1 ? "1 vote" : $"{most} votes", Icon = e.Current.Icon, Color = Accent, Seconds = 6f, Sound = "plugin_gong" };
 			if ( !InRound( e, g.P ) )
 			{
 				notice.Text = "You could not come in. It may still be open:";
@@ -415,15 +442,16 @@ public class Party : RustPlugin
 	/// <summary>Everyone is back from the round.</summary>
 	void Score( PartyEvening e )
 	{
+		var twice = LastRound( e );
 		e.Round++;
 		e.State = "break";
 		e.Until = RealTime.Now + _config.BreakSeconds;
 		foreach ( var g in e.In )
 		{
-			var points = Beaten( e, g.P.SteamId );
+			var points = Beaten( e, g.P.SteamId ) * (twice ? 2 : 1);
 			g.Points += points;
 			// the game shows its own scoreboard now: no window over it
-			Notify( g.P, new PluginNotice { Id = "party", Title = $"Round {e.Round} of {e.Rounds}", Text = e.Scores == null ? $"{e.Current.Title} ended without a winner: no points" : points == 0 ? "No points this time" : $"You score {Points( points )}",
+			Notify( g.P, new PluginNotice { Id = "party", Title = $"Round {e.Round} of {e.Rounds}", Text = e.Scores == null ? $"{e.Current.Title} ended without a winner: no points" : e.Played.Count < 2 ? "No points: there was nobody to beat" : points == 0 ? "No points this time" : $"You score {Points( points )}{(twice ? ", double for the last round" : "")}",
 				Icon = "celebration", Color = points > 0 ? Gold : Accent, Seconds = 8f, Sound = points > 0 ? "plugin_coin" : "" } );
 		}
 		Show( e );
@@ -437,15 +465,24 @@ public class Party : RustPlugin
 		var top = ranked[0].Points;
 		var winners = new List<string>();
 		foreach ( var g in ranked ) if ( top > 0 && g.Points == top ) winners.Add( g.P.DisplayName );
+		PartyEvening next = null;
+		if ( why == "" && _config.PlayersCreate )
+		{
+			_lastId++;
+			next = new PartyEvening { Id = _lastId.ToString(), Private = e.Private, Rounds = e.Rounds };
+			foreach ( var g in e.In ) next.Guests.Add( g.P.SteamId );
+			var id = next.Id;
+			_again[id] = next;
+			After( AgainSeconds, () => _again.Remove( id ) );
+		}
 		foreach ( var g in e.In )
 		{
-			RemoveHud( g.P, "card" );
-			Notify( g.P, new PluginNotice { Id = "party", Style = "banner", Place = "top", Title = winners.Count == 0 ? "The party is over" : winners.Count > 1 ? "The party ends in a draw" : $"{winners[0]} wins the party", Text = winners.Count > 1 ? string.Join( ", ", winners ) : why,
+			Notify( g.P, new PluginNotice { Id = "party", Style = "banner", Place = "top", Title = winners.Count == 0 ? "The party is over" : winners.Count > 1 ? "The party ends in a draw" : $"{winners[0]} wins the party", Text = winners.Count > 1 ? string.Join( ", ", winners ) : winners.Count == 1 && why == "" ? Points( top ) : why,
 				Icon = "emoji_events", Color = Gold, Seconds = 8f, Sound = g.Points == top && top > 0 ? "plugin_win" : "plugin_lose" } );
-			var menu = new PluginMenu { Title = "Party", Icon = "emoji_events", Color = Accent, Text = why != "" ? why + "." : "The final ranking." };
-			AddRanks( menu, e, g.P );
-			menu.Buttons.Add( new PluginMenuButton { Label = "Another party", Icon = "replay", Color = Accent, Bottom = true, Command = "/games show party" } );
-			ShowMenu( g.P, menu );
+			// on the HUD, not in a window: an open window keeps every tool and weapon from working
+			if ( Busy( e, g.P ) ) RemoveHud( g.P, "card" );
+			else SetHud( g.P, "card", new PluginHudBlock { X = 100, Y = 50, Look = "card", Color = Gold, Text = "<b>Party</b>  Final ranking", Rows = Rows( e, g.P ), Countdown = AgainSeconds } );
+			if ( next != null ) Notify( g.P, new PluginNotice { Id = "again", Title = "Another party?", Text = e.Rounds == 1 ? "1 round" : $"{e.Rounds} rounds", Icon = "replay", Color = Accent, Seconds = AgainSeconds, Accept = $"/party again {next.Id}", AcceptText = "Play again", RefuseText = "Enough" } );
 		}
 	}
 
@@ -485,7 +522,8 @@ public class Party : RustPlugin
 
 	void VoteMenu( PartyEvening e, RustPlayer p, bool refresh )
 	{
-		var menu = new PluginMenu { Title = $"Round {e.Round + 1} of {e.Rounds}: your vote", Icon = "how_to_vote", Color = Accent, Wide = true, Grid = true, KeepOpen = true, Refresh = refresh };
+		var menu = new PluginMenu { Title = LastRound( e ) ? "Last round, points count double: your vote" : $"Round {e.Round + 1} of {e.Rounds}: your vote", Icon = "how_to_vote", Color = Accent, Wide = true, Grid = true, KeepOpen = true, Refresh = refresh,
+			Footer = $"{(int)Math.Max( 1f, e.Until - RealTime.Now )} seconds left, less once everyone has voted." };
 		foreach ( var g in Ranked( e ) ) menu.Text += (menu.Text == "" ? "" : "   ") + $"{PlaceOf( e, g )}. {Short( g.P.DisplayName )} <b>{g.Points}</b>";
 		foreach ( var game in e.Choices )
 		{
@@ -496,11 +534,18 @@ public class Party : RustPlugin
 		ShowMenu( p, menu );
 	}
 
-	void ScoreMenu( PartyEvening e, RustPlayer p )
+	/// <summary><paramref name="refresh"/>: only for who still looks at it.</summary>
+	void ScoreMenu( PartyEvening e, RustPlayer p, bool refresh )
 	{
-		var menu = new PluginMenu { Title = "Party", Icon = "celebration", Color = Accent, Text = Plain( e ) };
+		var menu = new PluginMenu { Title = "Party", Icon = "celebration", Color = Accent, Text = Plain( e ), Refresh = refresh };
 		AddRanks( menu, e, p );
-		if ( e.State == "wait" && e.In[0].P == p ) menu.Buttons.Add( new PluginMenuButton { Label = "Start now", Icon = "play_arrow", Color = Accent, Bottom = true, Command = "/party start" } );
+		if ( e.State == "wait" && e.In[0].P == p )
+		{
+			var alone = e.In.Count == 1 && e.Note == "";
+			var fits = !alone || Fit( e, new List<RustPlayer> { p } ).Count > 0;
+			if ( alone ) menu.Text += fits ? " Invite others, or start now and play alone." : " Invite others: no mini-game here is played alone.";
+			menu.Buttons.Add( new PluginMenuButton { Label = "Start now", Icon = "play_arrow", Color = Accent, Bottom = true, Command = "/party start", Disabled = !fits } );
+		}
 		menu.Buttons.Add( new PluginMenuButton { Label = "Invite", Icon = "person_add", Bottom = true, Command = $"/games invite party {e.Id}" } );
 		menu.Buttons.Add( new PluginMenuButton { Label = "Leave", Icon = "logout", Bottom = true, Command = "/party leave" } );
 		ShowMenu( p, menu );
@@ -514,17 +559,27 @@ public class Party : RustPlugin
 		return e.State == "wait" ? $"{e.Rounds} rounds. Waiting for players." : $"{e.Round} of {e.Rounds} rounds played.";
 	}
 
+	/// <summary>The ranking for a card: the first 8 and the player's own line, in the party's color.</summary>
+	List<string> Rows( PartyEvening e, RustPlayer p )
+	{
+		var rows = new List<string>();
+		foreach ( var g in Ranked( e ) )
+		{
+			var name = $"{PlaceOf( e, g )}. {Short( g.P.DisplayName )}";
+			if ( rows.Count < 8 || g.P == p ) rows.Add( (g.P == p ? $"<color={Accent}>{name}</color>" : name) + $"|<b>{g.Points}</b>" );
+		}
+		return rows;
+	}
+
 	/// <summary>The scores on the right of the screen, until a game puts its own card there.</summary>
 	void Show( PartyEvening e )
 	{
-		var rows = new List<string>();
-		foreach ( var g in Ranked( e ) ) if ( rows.Count < 8 ) rows.Add( $"{Short( g.P.DisplayName )}|<b>{g.Points}</b>" );
-		var text = e.Note != "" ? e.Note : e.State == "play" ? e.Current.Title : e.State == "vote" ? "Vote: <b>{time}</b>" : e.State == "wait" ? (e.Until == 0f ? "Waiting for players" : "First vote in <b>{time}</b>") : e.Round >= e.Rounds ? "Final ranking in <b>{time}</b>" : "Next vote in <b>{time}</b>";
+		var text = e.Note != "" ? e.Note : e.State == "play" ? $"{e.Current.Title}, {e.Busy} playing" : e.State == "vote" ? "Vote: <b>{time}</b>" : e.State == "wait" ? (e.Until == 0f ? "Waiting for players" : "First vote in <b>{time}</b>") : e.Round >= e.Rounds ? "Final ranking in <b>{time}</b>" : "Next vote in <b>{time}</b>";
 		var round = Math.Min( e.Rounds, e.State == "break" ? e.Round : e.Round + 1 );
 		foreach ( var g in e.In )
 		{
 			if ( Busy( e, g.P ) ) { RemoveHud( g.P, "card" ); continue; }
-			SetHud( g.P, "card", new PluginHudBlock { X = 100, Y = 50, Look = "card", Color = Accent, Text = $"<b>Party</b>  {round} / {e.Rounds}\n{text}", Rows = rows, Countdown = e.State == "play" || e.Until == 0f ? 0f : Math.Max( 1f, e.Until - RealTime.Now ) } );
+			SetHud( g.P, "card", new PluginHudBlock { X = 100, Y = 50, Look = "card", Color = Accent, Text = $"<b>Party</b>  {round} / {e.Rounds}\n{text}", Rows = Rows( e, g.P ), Countdown = e.State == "play" || e.Until == 0f ? 0f : Math.Max( 1f, e.Until - RealTime.Now ) } );
 		}
 	}
 }

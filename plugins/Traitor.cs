@@ -88,6 +88,8 @@ public class TraitorMatch
 {
 	public string Id { get; set; } = "";
 	public bool Private { get; set; }
+	/// <summary>An evening of Party plays it: they are all there.</summary>
+	public bool Together { get; set; }
 	public float Minutes { get; set; }
 	/// <summary>"Random" until it starts; Vote: those who wait choose.</summary>
 	public string Place { get; set; } = "Random";
@@ -195,7 +197,7 @@ public class Traitor : RustPlugin
 		{
 			var waits = m.State == "";
 			list.Add( new PluginMatch { Id = m.Id, Place = m.Vote != null ? "Vote" : m.Place, State = waits ? $"{m.Waiting.Count} of the {_config.MinPlayers} players it needs" : "playing",
-				Players = waits ? m.Waiting.Count : m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = !waits, Private = m.Private, Inside = m.Waiting.Contains( player.SteamId ) || MatchOf( player ) == m } );
+				Players = waits ? m.Waiting.Count : m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Waiting[0] == player.SteamId, Inside = m.Waiting.Contains( player.SteamId ) || MatchOf( player ) == m } );
 		}
 		return list;
 	}
@@ -328,7 +330,7 @@ public class Traitor : RustPlugin
 		m.Waiting.Add( p.SteamId );
 		Lobby( m );
 		if ( m.Vote != null ) ShowVote( p, m.Vote, "/traitor vote", Accent );
-		else if ( m.Waiting.Count < _config.MinPlayers ) Reply( p, $"It starts with {_config.MinPlayers} players. Go on with what you were doing: it takes you when it starts." );
+		else if ( m.Waiting.Count < _config.MinPlayers ) Reply( p, $"It starts with {_config.MinPlayers} real players, {_config.MinPlayers - m.Waiting.Count} more needed. Go on with what you were doing: it takes you when it starts." );
 	}
 
 	/// <summary>With a number: their choice. Without: the choices again.</summary>
@@ -345,19 +347,39 @@ public class Traitor : RustPlugin
 	{
 		m.Waiting.Remove( p.SteamId );
 		RemoveHud( p, "lobby" );
+		StartCard( p, 0 );
 	}
+
+	/// <summary>"together": a party is all there in this match, nobody else to wait for. "start": who opened it does not wait any more.</summary>
+	public override string OnPluginCall( string method, string[] args )
+	{
+		foreach ( var m in _matches )
+		{
+			if ( args.Length == 0 || m.Id != args[0] ) continue;
+			if ( method == "start" ) m.StartsAt = RealTime.Now;
+			if ( method != "together" ) continue;
+			m.Together = true;
+			m.StartsAt = 0f;
+			Lobby( m );
+		}
+		return null;
+	}
+
+	/// <summary>A private match waits for its friends: who opened it starts it, or 3 minutes do.</summary>
+	bool Held( TraitorMatch m ) => m.Private && !m.Together && m.StartsAt > RealTime.Now + 5f;
 
 	/// <summary>Who waits changed: the countdown, and what they see of it.</summary>
 	void Lobby( TraitorMatch m )
 	{
 		var enough = m.Waiting.Count >= _config.MinPlayers;
 		if ( !enough ) m.StartsAt = 0f;
-		else if ( m.StartsAt == 0f ) m.StartsAt = RealTime.Now + _config.LobbySeconds;
+		else if ( m.StartsAt == 0f ) m.StartsAt = RealTime.Now + (m.Together ? 10f : m.Private ? 180f : _config.LobbySeconds);
 		foreach ( var p in Players )
 		{
 			if ( !m.Waiting.Contains( p.SteamId ) ) continue;
+			StartCard( p, Held( m ) && m.Waiting[0] == p.SteamId ? m.Waiting.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "theater_comedy", IconSize = 20, Row = true, Color = Accent,
-				Text = enough ? "Traitor in <b>{time}</b>, " + $"{m.Waiting.Count} players" : $"Traitor: {m.Waiting.Count} / {_config.MinPlayers} players",
+				Text = Held( m ) ? $"Traitor, private game: {m.Waiting.Count} here" : enough ? "Traitor in <b>{time}</b>, " + $"{m.Waiting.Count} players" : $"Traitor: {m.Waiting.Count} / {_config.MinPlayers} players, <b>{_config.MinPlayers - m.Waiting.Count} more needed</b>",
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}

@@ -1,6 +1,7 @@
 // AnimalHunt: half of you are bears and wolves, seen from behind, the others hunt them with a rifle. /animalhunt to play.
 // One life a round: who falls watches until the next one, then the two sides swap. The hunters win a round when no beast is left, the beasts
 // when no hunter is left or when the time runs out.
+// Who plays alone is the beast of every round, against bots. They only ever hunt: as soon as there are two players, the match is theirs alone.
 // Several matches run at once, even in the same place: each has its own room (PluginRoom), that the island and the other matches
 // never see, hear or touch. The game keeps your own inventory, health and position while you play, and gives them back however you leave.
 // Admins: /animalhunt stop ends the match they are in or watch, else all of them.
@@ -34,6 +35,8 @@ public class AnimalHuntConfig
 	/// <summary>The match starts by itself with this many players (2 at least).</summary>
 	public int MinPlayers { get; set; } = 2;
 	public int MaxPlayers { get; set; } = 20;
+	/// <summary>Bots that hunt someone who plays alone, 6 at most. 0: they wait for another player.</summary>
+	public int Bots { get; set; } = 3;
 	public float LobbySeconds { get; set; } = 30f;
 	/// <summary>Meters from the middle of the field to its wall.</summary>
 	public float Radius { get; set; } = 60f;
@@ -69,6 +72,8 @@ public class AnimalHuntMatch
 {
 	public string Id { get; set; } = "";
 	public bool Private { get; set; }
+	/// <summary>An evening of Party plays it: they are all there.</summary>
+	public bool Together { get; set; }
 	public string Place { get; set; } = "Random";
 	public int Rounds { get; set; }
 	public float Length { get; set; }
@@ -84,6 +89,12 @@ public class AnimalHuntMatch
 	public PluginTeam Beasts { get; set; }
 	/// <summary>SteamID → who plays.</summary>
 	public Dictionary<string, AnimalHuntPlayer> In { get; set; } = new Dictionary<string, AnimalHuntPlayer>();
+	/// <summary>One player, always the beast, against bots.</summary>
+	public bool Solo { get; set; }
+	/// <summary>The bots that still hunt, by name.</summary>
+	public Dictionary<string, HostileBot> Bots { get; set; } = new Dictionary<string, HostileBot>();
+	/// <summary>RealTime the bots look somewhere else.</summary>
+	public float SearchAt { get; set; }
 	/// <summary>Rounds won by side 0 and by side 1.</summary>
 	public List<int> Score { get; set; } = new List<int> { 0, 0 };
 	/// <summary>"" (waits for players), "play" or "break" (a round is over).</summary>
@@ -109,6 +120,7 @@ public class AnimalHunt : RustPlugin
 	readonly Dictionary<string, string> _shown = new Dictionary<string, string>();
 	/// <summary>RealTime of the last call for players.</summary>
 	float _saidAt = -1000f;
+	readonly List<string> _names = new List<string> { "Bones", "Rusty", "Viper", "Gravel", "Moose", "Ghost" };
 
 	public override string TileNote( RustPlayer player )
 	{
@@ -123,6 +135,7 @@ public class AnimalHunt : RustPlugin
 		_config = LoadConfig<AnimalHuntConfig>();
 		_config.MinPlayers = Math.Max( 2, _config.MinPlayers );
 		_config.MaxPlayers = Math.Max( _config.MinPlayers, _config.MaxPlayers );
+		_config.Bots = Math.Clamp( _config.Bots, 0, _names.Count );
 		_config.Radius = Math.Clamp( _config.Radius, 20f, 150f );
 		if ( _config.Beasts.Count == 0 ) _config.Beasts.Add( new AnimalHuntBeast() );
 		AddCommand( "animalhunt", OnCommand, "Animal hunt", false, "join | leave" );
@@ -135,6 +148,12 @@ public class AnimalHunt : RustPlugin
 	AnimalHuntMatch MatchOf( RustPlayer p )
 	{
 		if ( p != null ) foreach ( var m in _matches ) if ( m.In.ContainsKey( p.SteamId ) ) return m;
+		return null;
+	}
+
+	AnimalHuntMatch MatchOf( HostileBot bot )
+	{
+		foreach ( var m in _matches ) if ( bot != null && bot.PluginName != null && m.Bots.ContainsKey( bot.PluginName ) && m.Bots[bot.PluginName] == bot ) return m;
 		return null;
 	}
 
@@ -152,12 +171,16 @@ public class AnimalHunt : RustPlugin
 		return list;
 	}
 
-	/// <summary>The sides swap every round.</summary>
-	bool IsBeast( AnimalHuntMatch m, AnimalHuntPlayer f ) => f.Side == (m.Round + 1) % 2;
+	/// <summary>With bots, one player is enough.</summary>
+	int Needed() => _config.Bots > 0 ? 1 : _config.MinPlayers;
+
+	/// <summary>The sides swap every round; against bots they stay.</summary>
+	int BeastSide( AnimalHuntMatch m ) => m.Solo ? 0 : (m.Round + 1) % 2;
+	bool IsBeast( AnimalHuntMatch m, AnimalHuntPlayer f ) => f.Side == BeastSide( m );
 
 	int Left( AnimalHuntMatch m, bool beasts )
 	{
-		var n = 0;
+		var n = beasts ? 0 : m.Bots.Count;
 		foreach ( var f in m.In.Values ) if ( IsBeast( m, f ) == beasts && !f.Out ) n++;
 		return n;
 	}
@@ -187,8 +210,8 @@ public class AnimalHunt : RustPlugin
 		fields.Add( new PluginMenuField { Id = "minutes", Label = "Minutes a round", Type = "slider", Min = 1f, Max = Math.Max( 10f, _config.RoundMinutes ), Step = 0.5f, Value = _config.RoundMinutes.ToString() } );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Animal Hunt", Command = "animalhunt", Icon = "pets", Color = Accent, Description = $"Bears and wolves against hunters, then you swap. It starts by itself with {_config.MinPlayers} players. You lose nothing.",
-			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = _config.MinPlayers, MaxPlayers = _config.MaxPlayers,
+			Title = "Animal Hunt", Command = "animalhunt", Icon = "pets", Color = Accent, Description = $"Bears and wolves against hunters, then you swap. {(_config.Bots > 0 ? "Alone, you are the beast and bots hunt you." : $"It starts by itself with {_config.MinPlayers} players.")} You lose nothing.",
+			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = Needed(), MaxPlayers = _config.MaxPlayers,
 		} );
 	}
 
@@ -198,8 +221,8 @@ public class AnimalHunt : RustPlugin
 		foreach ( var m in _matches )
 		{
 			var waits = m.State == "";
-			list.Add( new PluginMatch { Id = m.Id, Place = m.Place, State = waits ? $"waiting {m.Waiting.Count} / {_config.MinPlayers}" : $"round {m.Round} / {m.Rounds}, {m.Score[0]} : {m.Score[1]}",
-				Players = waits ? m.Waiting.Count : m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = !waits, Private = m.Private,
+			list.Add( new PluginMatch { Id = m.Id, Place = m.Place, State = waits ? $"waiting {m.Waiting.Count} / {Needed()}" : $"round {m.Round} / {m.Rounds}, {m.Score[0]} : {m.Score[1]}",
+				Players = waits ? m.Waiting.Count : m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Waiting[0] == player.SteamId,
 				Inside = m.Waiting.Contains( player.SteamId ) || m.In.ContainsKey( player.SteamId ), Room = m.Room } );
 		}
 		return list;
@@ -286,19 +309,40 @@ public class AnimalHunt : RustPlugin
 	{
 		m.Waiting.Remove( p.SteamId );
 		RemoveHud( p, "lobby" );
+		StartCard( p, 0 );
 	}
+
+	/// <summary>"together": a party is all there in this match, nobody else to wait for. "start": who opened it does not wait any more.</summary>
+	public override string OnPluginCall( string method, string[] args )
+	{
+		foreach ( var m in _matches )
+		{
+			if ( args.Length == 0 || m.Id != args[0] ) continue;
+			if ( method == "start" ) m.StartsAt = RealTime.Now;
+			if ( method != "together" ) continue;
+			m.Together = true;
+			m.StartsAt = 0f;
+			Lobby( m );
+		}
+		return null;
+	}
+
+	/// <summary>A private match waits for its friends: who opened it starts it, or 3 minutes do.</summary>
+	bool Held( AnimalHuntMatch m ) => m.Private && !m.Together && m.StartsAt > RealTime.Now + 5f;
 
 	/// <summary>Who waits changed: the countdown, and what they see of it.</summary>
 	void Lobby( AnimalHuntMatch m )
 	{
-		var enough = m.Waiting.Count >= _config.MinPlayers;
+		var enough = m.Waiting.Count >= Needed();
+		var onlyBots = m.Waiting.Count == 1 && Players.Count() == 1;   // nobody else to wait for
 		if ( !enough ) m.StartsAt = 0f;
-		else if ( m.StartsAt == 0f ) m.StartsAt = RealTime.Now + _config.LobbySeconds;
+		else if ( m.StartsAt == 0f ) m.StartsAt = RealTime.Now + (onlyBots ? 5f : m.Together ? 10f : m.Private ? 180f : _config.LobbySeconds);
 		foreach ( var p in Players )
 		{
 			if ( !m.Waiting.Contains( p.SteamId ) ) continue;
+			StartCard( p, Held( m ) && m.Waiting[0] == p.SteamId ? m.Waiting.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "pets", IconSize = 20, Row = true, Color = Accent,
-				Text = enough ? $"Animal Hunt in <b>{{time}}</b>, {m.Waiting.Count} players" : $"Animal Hunt: {m.Waiting.Count} / {_config.MinPlayers} players",
+				Text = Held( m ) ? $"Animal Hunt, private game: {m.Waiting.Count} here" : enough ? $"Animal Hunt in <b>{{time}}</b>, {(m.Waiting.Count == 1 ? $"alone against {_config.Bots} bots" : $"{m.Waiting.Count} players")}" : $"Animal Hunt: {m.Waiting.Count} / {Needed()} players, {Needed() - m.Waiting.Count} more needed",
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -337,7 +381,7 @@ public class AnimalHunt : RustPlugin
 			Unregister( p, m );
 			Reply( p, $"You are out of the Animal Hunt match. {why}" );
 		}
-		if ( ready.Count < _config.MinPlayers )
+		if ( ready.Count < Needed() )
 		{
 			foreach ( var p in ready ) Reply( p, "Not enough players any more." );
 			if ( ready.Count == 0 ) Close( m );
@@ -373,6 +417,7 @@ public class AnimalHunt : RustPlugin
 			CloseMenu( p );
 			m.In[p.SteamId] = new AnimalHuntPlayer { P = p, Side = m.In.Count % 2 };
 		}
+		m.Solo = m.In.Count == 1 && Needed() == 1;
 		StartRound( m );
 		Check( m );
 	}
@@ -398,18 +443,19 @@ public class AnimalHunt : RustPlugin
 		m.State = "play";
 		m.Until = RealTime.Now + m.Length * 60f;
 		m.Yaw = Game.Random.Float( 0f, 360f );
+		if ( m.Solo ) PutBots( m );
 		var beasts = 0;
 		foreach ( var f in new List<AnimalHuntPlayer>( m.In.Values ) )
 		{
 			f.Out = false;
 			// in turn, and another one the next time they are a beast
-			if ( IsBeast( m, f ) ) { f.Beast = (beasts + (m.Round - 1) / 2) % _config.Beasts.Count; beasts++; }
+			if ( IsBeast( m, f ) ) { f.Beast = (beasts + (m.Solo ? m.Round - 1 : (m.Round - 1) / 2)) % _config.Beasts.Count; beasts++; }
 			if ( f.P.IsDead ) Respawn( f.P );   // OnPlayerRespawned gives the role
 			else
 			{
 				m.Room.Unwatch( f.P );
 				SetRole( m, f );
-				f.P.Teleport( Spot( m, f ) );
+				f.P.Teleport( Spot( m, IsBeast( m, f ) ) );
 			}
 			var beast = _config.Beasts[f.Beast].Creature.ToLower();
 			Notify( f.P, new PluginNotice { Id = "hunt", Style = "banner", Place = "top", Title = IsBeast( m, f ) ? $"You are a {beast}" : "You are a hunter", Text = IsBeast( m, f ) ? "Left click to bite. Kill the hunters, or outlast them" : "Kill every beast before the time runs out", Icon = IsBeast( m, f ) ? "pets" : "my_location", Color = Accent, Seconds = 7f, Sound = "plugin_start" } );
@@ -417,9 +463,9 @@ public class AnimalHunt : RustPlugin
 	}
 
 	/// <summary>The two sides start across the field from each other.</summary>
-	Vector3 Spot( AnimalHuntMatch m, AnimalHuntPlayer f )
+	Vector3 Spot( AnimalHuntMatch m, bool beast )
 	{
-		var way = Rotation.FromYaw( m.Yaw + (IsBeast( m, f ) ? 180f : 0f) ).Forward;
+		var way = Rotation.FromYaw( m.Yaw + (beast ? 180f : 0f) ).Forward;
 		var spot = m.Room.FreeSpot( m.Center + way * _config.Radius * 0.7f * 39.37f, _config.Radius * 0.2f );
 		if ( spot == null ) spot = m.Room.FreeSpot( m.Center, _config.Radius * 0.8f );
 		return (spot == null ? m.Center : spot.Value) + Vector3.Up * 10f;
@@ -447,6 +493,63 @@ public class AnimalHunt : RustPlugin
 			else Give( p, item.Item, item.Amount );
 		}
 		HoldSlot( p, 1 );
+	}
+
+	// ------------------------------------------------------------------ the bots of who plays alone
+
+	/// <summary>A round's hunters. Half a person's health: two bites each, as they are several with a rifle.</summary>
+	void PutBots( AnimalHuntMatch m )
+	{
+		foreach ( var old in m.Bots.Values ) RemoveBot( old );
+		m.Bots.Clear();
+		m.SearchAt = 0f;
+		var kit = new Dictionary<string, int>();
+		foreach ( var item in _config.Kit ) kit[item.Item] = item.Amount;
+		for ( var i = 0; i < _config.Bots; i++ )
+		{
+			DefineBot( new PluginBot { Name = _names[i], Behavior = "fighter", Kit = kit, Health = 50f, Range = _config.Radius, Accuracy = 0.25f, Team = "hunt" } );
+			var bot = m.Room.SpawnBot( _names[i], Spot( m, false ), m.Yaw + 180f );
+			if ( bot == null ) continue;
+			bot.Home = m.Center;
+			bot.Field = m.Field;
+			m.Hunters.Add( bot );
+			m.Bots[_names[i]] = bot;
+		}
+	}
+
+	/// <summary>Every 10 seconds each bot searches another place, one time in two around the beast: lying low is not enough.</summary>
+	void LeadBots( AnimalHuntMatch m )
+	{
+		if ( RealTime.Now < m.SearchAt ) return;
+		m.SearchAt = RealTime.Now + 10f;
+		foreach ( var bot in m.Bots.Values )
+			foreach ( var f in m.In.Values )
+				bot.GoTo = Game.Random.Int( 0, 1 ) == 0 ? m.Room.FreeSpot( f.P.WorldPosition, 20f ) : m.Room.FreeSpot( m.Center, _config.Radius * 0.8f );
+	}
+
+	public override bool? CanBotTarget( HostileBot bot, RustPlayer player )
+	{
+		var m = MatchOf( bot );
+		return m == null ? null : m.State == "play" && MatchOf( player ) == m;
+	}
+
+	public override bool? CanDamageBot( HostileBot bot, RustLegacy.DamageInfo info )
+	{
+		var m = MatchOf( bot );
+		return m == null ? null : m.State == "play" && HunterOf( m, info.Attacker ) != null;
+	}
+
+	public override void OnBotKilled( HostileBot bot, RustPlayer killer, RustLegacy.DamageInfo info )
+	{
+		var m = MatchOf( bot );
+		if ( m == null ) return;
+		bot.Inventory.Clear();   // no bag
+		m.Bots.Remove( bot.PluginName );
+		var by = HunterOf( m, info.Attacker );
+		if ( by != null ) by.Kills++;
+		foreach ( var p in Audience( m ) )
+			Notify( p, new PluginNotice { Title = by != null ? $"{by.P.DisplayName} killed {bot.PluginName}" : $"{bot.PluginName} is out", Icon = "my_location", Color = Accent, Seconds = 5f } );
+		After( 0f, () => { if ( _matches.Contains( m ) ) Check( m ); } );
 	}
 
 	// ------------------------------------------------------------------ the clock
@@ -483,8 +586,9 @@ public class AnimalHunt : RustPlugin
 			if ( !m.Room.Has( f.P ) ) { OnMatchLeave( f.P ); return; }   // something else took them out of the room
 			// another plugin's teleport, asked for before the start: back to the match (3 s: a teleport takes a moment to show here)
 			f.Outside = f.Out || f.P.IsDead || m.Field.Contains( f.P.WorldPosition ) ? 0 : f.Outside + 1;
-			if ( f.Outside >= 3 ) { f.Outside = 0; f.P.Teleport( Spot( m, f ) ); }
+			if ( f.Outside >= 3 ) { f.Outside = 0; f.P.Teleport( Spot( m, IsBeast( m, f ) ) ); }
 		}
+		if ( m.Solo && m.State == "play" ) LeadBots( m );
 		foreach ( var p in Audience( m ) ) ShowCard( m, p );
 	}
 
@@ -509,7 +613,7 @@ public class AnimalHunt : RustPlugin
 	void Check( AnimalHuntMatch m )
 	{
 		if ( m.In.Count == 0 ) { Close( m ); return; }
-		if ( CountOf( m, 0 ) == 0 || CountOf( m, 1 ) == 0 ) { Finish( m ); return; }
+		if ( !m.Solo && (CountOf( m, 0 ) == 0 || CountOf( m, 1 ) == 0) ) { Finish( m ); return; }
 		if ( m.State != "play" ) return;
 		if ( Left( m, true ) == 0 ) EndRound( m, false );
 		else if ( Left( m, false ) == 0 ) EndRound( m, true );
@@ -519,7 +623,7 @@ public class AnimalHunt : RustPlugin
 	{
 		m.State = "break";
 		m.Until = RealTime.Now + 6f;
-		var winner = beastsWin ? (m.Round + 1) % 2 : m.Round % 2;
+		var winner = beastsWin ? BeastSide( m ) : 1 - BeastSide( m );
 		m.Score[winner] = m.Score[winner] + 1;
 		foreach ( var p in Audience( m ) )
 		{
@@ -542,6 +646,7 @@ public class AnimalHunt : RustPlugin
 			left.Remove( best );
 			buttons.Add( new PluginMenuButton { Label = $"{rank}. {best.P.DisplayName}", Description = best.Kills == 1 ? "1 kill" : $"{best.Kills} kills", Icon = rank == 1 ? "emoji_events" : "military_tech", Color = rank == 1 ? "#ffd200" : "" } );
 		}
+		buttons.Add( new PluginMenuButton { Label = "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/animalhunt join" } );
 		var scores = new Dictionary<string, int>();
 		foreach ( var f in all ) scores[f.P.SteamId] = m.Score[f.Side];
 		MatchOver( m.Id, scores );
@@ -555,7 +660,7 @@ public class AnimalHunt : RustPlugin
 		Close( m );
 	}
 
-	/// <summary>The wall goes with the room; who was watching goes back where they were.</summary>
+	/// <summary>The bots and the wall go with the room; who was watching goes back where they were.</summary>
 	void Close( AnimalHuntMatch m )
 	{
 		_matches.Remove( m );
@@ -616,14 +721,14 @@ public class AnimalHunt : RustPlugin
 		var killed = by != null && by != f;
 		if ( killed ) by.Kills++;
 		foreach ( var p in Audience( m ) )
-			Notify( p, new PluginNotice { Title = p == player ? "You are out" : killed ? $"{by.P.DisplayName} killed {player.DisplayName}" : $"{player.DisplayName} is out", Text = p == player ? "Watch the others until the next round" : "", Icon = IsBeast( m, f ) ? "pets" : "my_location", Color = Accent, Seconds = 5f } );
+			Notify( p, new PluginNotice { Title = p == player ? "You are out" : killed ? $"{by.P.DisplayName} killed {player.DisplayName}" : $"{player.DisplayName} is out", Text = p != player ? "" : m.Solo ? "Another beast in a few seconds" : "Watch the others until the next round", Icon = IsBeast( m, f ) ? "pets" : "my_location", Color = Accent, Seconds = 5f } );
 		After( 0f, () => { if ( _matches.Contains( m ) ) Check( m ); } );
 	}
 
 	public override Vector3? OnPlayerRespawn( RustPlayer player )
 	{
 		var m = MatchOf( player );
-		return m == null ? null : Spot( m, m.In[player.SteamId] );
+		return m == null ? null : Spot( m, IsBeast( m, m.In[player.SteamId] ) );
 	}
 
 	/// <summary>A new round, or a wipe of the island: who is out goes on watching.</summary>

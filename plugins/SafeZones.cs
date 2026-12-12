@@ -182,7 +182,7 @@ public class SafeZones : RustPlugin
 			Reply( p, "Safe zone removed." );
 			return;
 		}
-		if ( _config.Places.Count == 0 ) { Reply( p, "No safe zone on this server." ); return; }
+		if ( _config.Places.Count == 0 ) { Reply( p, "No safe zone on this server." + (IsAdmin( p ) ? " <b>/safezone add 30 Market</b> makes one of 30 meters around you." : "") ); return; }
 		foreach ( var place in _config.Places )
 			Reply( p, $"<color={Green}>{place.Name}</color>: <b>{MapCell( place.Position )}</b>, {(Meters( p.WorldPosition, place.Position ) <= place.Meters ? "you are in it" : $"{Meters( p.WorldPosition, place.Position ):#,0} m {Compass( p.WorldPosition, place.Position )}")}" );
 	}

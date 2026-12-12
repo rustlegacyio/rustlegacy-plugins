@@ -60,7 +60,7 @@ public class ArenaConfig
 	public float Radius { get; set; } = 55f;
 	public string WallColor { get; set; } = "#ff4030";
 	/// <summary>Bots join until there are this many fighters, and leave as players come in. 0: no bots.</summary>
-	public int Bots { get; set; } = 0;
+	public int Bots { get; set; } = 6;
 	/// <summary>How well they aim, 0 to 1.</summary>
 	public float BotAccuracy { get; set; } = 0.5f;
 	public List<string> BotNames { get; set; } = new List<string> { "Bones", "Rusty", "Viper", "Gravel", "Moose", "Ghost", "Dagger", "Tank", "Pixel", "Scrap", "Wolf", "Nails" };
@@ -216,6 +216,8 @@ public class ArenaMatch
 	public bool Break { get; set; }
 	/// <summary>The countdown of a round: nobody moves nor is hurt.</summary>
 	public bool Ready { get; set; }
+	/// <summary>The last 30 seconds of this round were announced.</summary>
+	public bool Warned { get; set; }
 	/// <summary>Round counter: a break that ends after the match closed starts nothing.</summary>
 	public int Round { get; set; }
 	/// <summary>Who won the round that ended: a SteamID, a bot's name, a team, or "" for a draw; and how the screen says it.</summary>
@@ -423,7 +425,7 @@ public class Arena : RustPlugin
 			{
 				var other = _config.Place != "" && _config.Place != "off";
 				_data.Spawns.Add( p.WorldPosition );
-				Reply( p, $"Spawn point {_data.Spawns.Count} added here.{(other ? " Type /arena place off to use your spawn points." : "")}" );
+				Reply( p, $"Spawn point {_data.Spawns.Count} added here.{(_data.Spawns.Count < 2 ? " Add at least one more." : other ? " Type /arena place off to use your spawn points." : "")}" );
 			}
 			else
 			{
@@ -475,7 +477,7 @@ public class Arena : RustPlugin
 
 	// ------------------------------------------------------------------ the place
 
-	string DefaultPlace() => _config.Place != "" ? _config.Place : _data.Spawns.Count > 0 ? "off" : "factory";
+	string DefaultPlace() => _config.Place != "" ? _config.Place : _data.Spawns.Count > 1 ? "off" : "factory";
 
 	string PlaceTitle( string place )
 	{
@@ -496,7 +498,7 @@ public class Arena : RustPlugin
 			if ( RoomOf( p ) != null ) { Reply( p, "Leave the game first, then type it where the arena should be." ); return; }
 			_data.Here = p.WorldPosition;
 		}
-		else if ( place == "off" ) { if ( _data.Spawns.Count == 0 ) { Reply( p, "Place the spawn points first, where you stand: /arena addspawn" ); return; } }
+		else if ( place == "off" ) { if ( _data.Spawns.Count < 2 ) { Reply( p, "Place at least 2 spawn points first, where you stand: /arena addspawn" ); return; } }
 		else if ( !Places.Contains( place ) || CenterOf( place ) == null ) { Reply( p, "/arena place random | factory | big | small | tanks | hangar | here (where you stand) | off (your own spawn points)" ); return; }
 		_config.Place = place;
 		SaveConfig( _config );
@@ -508,7 +510,7 @@ public class Arena : RustPlugin
 	{
 		if ( place == "off" )
 		{
-			if ( _data.Spawns.Count == 0 ) return null;
+			if ( _data.Spawns.Count < 2 ) return null;   // everyone would start on the same spot
 			var middle = Vector3.Zero;
 			foreach ( var spawn in _data.Spawns ) middle += spawn / _data.Spawns.Count;
 			return middle;
@@ -710,6 +712,7 @@ public class Arena : RustPlugin
 		_fighters.Remove( p.SteamId );
 		RemoveHud( p, "score" );
 		RemoveHud( p, "ghost" );
+		foreach ( var id in new string[] { "round", "late", "streak", "last", "out" } ) CloseNotice( p, id );   // big ones, left on the island
 		SetFrozen( p, false );
 		SetGhost( p, false );
 		_shown.Remove( p.SteamId );
@@ -904,7 +907,11 @@ public class Arena : RustPlugin
 				FillBots( m );
 				if ( m.Waiting ) { if ( Members( m, "Red" ) > 0 && Members( m, "Blue" ) > 0 ) NewRound( m ); }
 				else if ( RoundTime( m ) > 0f && RealTime.Now >= m.RoundEnds ) EndRound( m, Leader( m ) );
-				else CheckRound( m );   // who left or was taken out of the room
+				else
+				{
+					if ( !m.Warned && !m.Ready && RoundTime( m ) > 60f && m.RoundEnds - RealTime.Now <= 30f ) WarnEnd( m );
+					CheckRound( m );   // who left or was taken out of the room
+				}
 			}
 			foreach ( var p in Audience( m ) ) ShowScore( m, p );
 		}
@@ -964,6 +971,23 @@ public class Arena : RustPlugin
 			kills = k;
 		}
 		return best;
+	}
+
+	/// <summary>30 seconds before the time is up: who wins if nothing changes. rounds: not who, the teams do not see each other's numbers.</summary>
+	void WarnEnd( ArenaMatch m )
+	{
+		m.Warned = true;
+		var leader = Leader( m );
+		var text = m.Mode == "rounds" ? "Then the team with more fighters standing wins" : leader == "" ? "Nobody leads" : m.Teams ? $"{leader} team leads" : $"{NameOf( leader )} leads, {Score( m, FighterOf( m, leader ) )}";
+		foreach ( var p in Audience( m ) )
+			Notify( p, new PluginNotice { Id = "late", Style = "banner", Place = "top", Title = "30 seconds left", Text = text, Icon = "timer", Color = "#ff9030", Seconds = 4f, Sound = "plugin_alarm" } );
+	}
+
+	/// <summary>One more kill and the round is theirs: everyone knows who to stop.</summary>
+	void OneKillLeft( ArenaMatch m, string who, string color )
+	{
+		foreach ( var p in Audience( m ) )
+			Notify( p, new PluginNotice { Id = "late", Style = "banner", Place = "top", Title = $"{who} needs 1 more kill", Text = "To win the round", Icon = "warning", Color = color, Seconds = 4f, Sound = "plugin_alarm" } );
 	}
 
 	/// <summary>The scoreboard on the right, sent only when it changed: the player's own game counts the time down.</summary>
@@ -1033,6 +1057,7 @@ public class Arena : RustPlugin
 		m.Break = false;
 		m.Waiting = false;
 		m.Ready = true;
+		m.Warned = false;
 		m.RoundEnds = RealTime.Now + _config.ReadySeconds + RoundTime( m );
 		if ( rounds )
 		{
@@ -1256,7 +1281,9 @@ public class Arena : RustPlugin
 			var side = f.Team == "Red" ? m.Red : m.Blue;
 			side.Score++;
 			won = _config.TeamKillsToWin > 0 && side.Score >= _config.TeamKillsToWin;
+			if ( _config.TeamKillsToWin > 1 && side.Score == _config.TeamKillsToWin - 1 ) OneKillLeft( m, $"{f.Team} team", TeamColor( f.Team ) );
 		}
+		else if ( m.Mode != "gungame" && _config.KillsToWin > 1 && f.Kills == _config.KillsToWin - 1 ) OneKillLeft( m, NameOf( killer ), "#ff9030" );
 		if ( m.Mode == "gungame" )
 		{
 			f.Step++;

@@ -76,7 +76,7 @@ public class Casino : RustPlugin
 	const float SlotSeconds = 3.5f;
 	const float WheelSeconds = 5f;
 	const float FlipSeconds = 4f;
-	const float OfferSeconds = 60f;
+	const float OfferSeconds = 30f;
 	const string Gold = "#ffcc00";
 	const string Green = "#9be15d";
 	const string Red = "#ff5a4d";
@@ -618,7 +618,7 @@ public class Casino : RustPlugin
 			if ( OfferTo( id ) != null && _offers[id].From == p.SteamId ) { Notify( p, "Your last challenge is still open" ); return; }
 		if ( OfferTo( target.SteamId ) != null ) { Notify( p, $"{target.DisplayName} already has a challenge" ); return; }
 		_offers[target.SteamId] = new CasinoOffer { From = p.SteamId, Amount = bet, Money = Rich(), Until = RealTime.Now + OfferSeconds };
-		Notify( target, new PluginNotice { Id = "offer", Title = $"Coin flip: {Sum( bet, Rich() )}", Text = $"{p.DisplayName} challenges you", Icon = "toll", Color = Gold, Seconds = 20, Accept = $"/casino flip accept {bet}", Refuse = "/casino flip refuse quiet", Sound = "plugin_coin" } );
+		Notify( target, new PluginNotice { Id = "offer", Title = $"Coin flip: {Sum( bet, Rich() )}", Text = $"{p.DisplayName} challenges you", Icon = "toll", Color = Gold, Seconds = OfferSeconds, Accept = $"/casino flip accept {bet}", Refuse = "/casino flip refuse quiet", Sound = "plugin_coin" } );
 		Notify( p, $"Challenge sent to {target.DisplayName}" );
 	}
 
@@ -656,6 +656,11 @@ public class Casino : RustPlugin
 			Finish( p, id, mine );
 			if ( p != null && p.IsValid && !p.IsDead ) Flip( p, true );
 			if ( from != null && from.IsValid && !from.IsDead ) Flip( from, true );
+			var loser = heads ? p : from;
+			var winner = heads ? from : p;
+			if ( loser == null || !loser.IsValid || winner == null || !winner.IsValid ) return;
+			Notify( loser, new PluginNotice { Id = "result", Title = $"-{Sum( offer.Amount, offer.Money )}", Text = $"{winner.DisplayName} takes it", Icon = "toll", Color = Red, Seconds = 12,
+				Accept = $"/casino flip {SeatOf( winner.SteamId )} {offer.Amount}", AcceptText = "Rematch", RefuseText = "Enough" } );
 		} );
 	}
 }

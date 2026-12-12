@@ -81,6 +81,7 @@ public class MapMakerSession
 public class MapMaker : RustPlugin
 {
 	const string Accent = "#ccff00";
+	const string Red = "#ff5a50";
 	const string MayBuild = "mapmaker.use";
 	const float M = 39.37f;
 	/// <summary>Race refuses two checkpoints closer than this.</summary>
@@ -234,6 +235,8 @@ public class MapMaker : RustPlugin
 		Window( s );
 		var missing = s.Map.Missing();
 		Reply( s.P, missing == "" ? $"<color={Accent}>{name}</color> is saved." : $"<color={Accent}>{name}</color> is saved. The games will list it once it has {missing}." );
+		var trouble = GridTrouble( s );
+		if ( trouble != "" ) Reply( s.P, $"<color={Red}>{trouble}.</color> To move the start line, remove it, then place it again." );
 	}
 
 	void Duplicate( RustPlayer p, string name )
@@ -378,7 +381,7 @@ public class MapMaker : RustPlugin
 		StartPlacing( s.P, new PluginPlacing
 		{
 			Model = o.Model, Label = o.Name, Reach = 60f, Piece = o.Piece, Floor = o.Piece != "" ? FloorOf( s.Map ) : null,
-			Sunk = o.Piece == "center" && (o.Name.EndsWith( "foundation" ) || o.Name.EndsWith( "ceiling" )) ? 4f : 0f,
+			Sunk = o.Piece == "center" && (o.Name.EndsWith( "foundation" ) || o.Name.EndsWith( "ceiling" )) ? 4f : 0f, Over = o.Name.EndsWith( "ceiling" ),
 		} );
 	}
 
@@ -390,6 +393,7 @@ public class MapMaker : RustPlugin
 		{
 			var most = Math.Min( _config.MaxProps, PluginMap.MostProps );
 			if ( s.Map.Props >= most ) { Notify( player, $"{most} objects is the most in a map" ); return; }
+			if ( Twice( s, position, yaw, pitch, roll ) ) { Notify( player, "There is already one exactly there" ); return; }
 			var first = s.Held.Piece != "" && FloorOf( s.Map ) == null;
 			Add( s, new PluginMapThing { Model = s.Held.Model, X = position.x, Y = position.y, Z = position.z, Yaw = yaw, Pitch = pitch, Roll = roll }, false );
 			if ( first ) Take( s, s.Held );
@@ -397,25 +401,64 @@ public class MapMaker : RustPlugin
 		else if ( s.Place != null ) Settle( s, position, yaw );
 	}
 
+	/// <summary>The same object at the same place: nobody would see it, and it would count. A wall or a floor turned around is still the same, not stairs nor a ramp.</summary>
+	bool Twice( MapMakerSession s, Vector3 position, float yaw, float pitch, float roll )
+	{
+		var turned = s.Held.Piece != "" && !s.Held.Name.EndsWith( "stairs" ) && !s.Held.Name.EndsWith( "ramp" );
+		foreach ( var t in s.Map.Things )
+			if ( t.Type == PluginMap.Prop && t.Model == s.Held.Model && (position - new Vector3( t.X, t.Y, t.Z )).Length < 1f
+				&& (turned || (Same( t.Yaw, yaw ) && Same( t.Pitch, pitch ) && Same( t.Roll, roll ))) ) return true;
+		return false;
+	}
+
+	bool Same( float a, float b ) => Math.Cos( (a - b) * Math.PI / 180.0 ) > 0.9998;   // 1 degree
+
 	/// <summary>A place of the games. One flag base and one goal a team, one edge: the new one takes the place of the old one.</summary>
 	void Settle( MapMakerSession s, Vector3 position, float yaw )
 	{
 		var type = s.Place.Type;
 		PluginMapThing old = null;
-		PluginMapThing last = null;
 		foreach ( var t in s.Map.Things )
-		{
-			if ( t.Type == "checkpoint" ) last = t;
 			if ( t.Type == type && t.Team == s.Place.Team && (type == "flag" || type == "goal" || type == "edge") ) old = t;
-		}
 		if ( old == null && s.Map.Things.Count - s.Map.Props >= PluginMap.MaxPlaces ) { Notify( s.P, $"{PluginMap.MaxPlaces} places is the most in a map" ); return; }
-		if ( type == "checkpoint" && last != null && (position - new Vector3( last.X, last.Y, last.Z )).Length < CheckpointMeters * M )
+		// a checkpoint just removed: the next one takes its number, else a start line could not be moved without doing the whole track again
+		var index = s.Map.Things.Count;
+		var last = s.Steps.Count > 0 ? s.Steps[s.Steps.Count - 1] : null;
+		if ( type == "checkpoint" && last != null && !last.Added && last.Thing.Type == "checkpoint" ) index = Math.Min( last.Index, index );
+		var order = 1;
+		if ( type == "checkpoint" )
 		{
-			Notify( s.P, $"Too close to the last checkpoint: {CheckpointMeters:0} m at least" );
-			return;
+			PluginMapThing before = null;
+			PluginMapThing after = null;
+			for ( var i = 0; i < s.Map.Things.Count; i++ )
+			{
+				if ( s.Map.Things[i].Type != "checkpoint" ) continue;
+				if ( i < index ) { before = s.Map.Things[i]; order++; }
+				else if ( after == null ) after = s.Map.Things[i];
+			}
+			if ( Near( before, position ) || Near( after, position ) )
+			{
+				Notify( s.P, $"Too close to the checkpoint {(Near( before, position ) ? "before" : "after")}: {CheckpointMeters:0} m at least" );
+				return;
+			}
 		}
 		if ( old != null ) Drop( s, old );
-		Add( s, new PluginMapThing { Type = type, Team = s.Place.Team, Size = s.Place.Size, X = position.x, Y = position.y, Z = position.z, Yaw = yaw }, old != null );
+		Add( s, new PluginMapThing { Type = type, Team = s.Place.Team, Size = s.Place.Size, X = position.x, Y = position.y, Z = position.z, Yaw = yaw }, old != null, type == "checkpoint" ? index : -1 );
+		var trouble = type == "checkpoint" && order <= 2 ? GridTrouble( s ) : "";
+		if ( trouble != "" ) Notify( s.P, new PluginNotice { Id = "grid", Title = "Little room for the cars", Text = $"{trouble}. To move the start line, remove it, then place it again", Icon = "sports_score", Color = Red, Seconds = 9f, Sound = "plugin_error" } );
+	}
+
+	bool Near( PluginMapThing t, Vector3 position ) => t != null && (position - new Vector3( t.X, t.Y, t.Z )).Length < CheckpointMeters * M;
+
+	/// <summary>What is wrong with the start line, "": 6 cars fit behind it, the second checkpoint is not there yet, or Race, which decides, does not run.</summary>
+	string GridTrouble( MapMakerSession s )
+	{
+		var gates = new List<string>();
+		foreach ( var t in s.Map.Things ) if ( t.Type == "checkpoint" && gates.Count < 2 ) gates.Add( $"{t.X:0},{t.Y:0},{t.Z:0}" );
+		if ( gates.Count < 2 ) return "";
+		var fit = CallPlugin( "Race", "grid", s.Room.Id.ToString(), gates[0], gates[1], "6" );
+		if ( fit == null || fit == "6" ) return "";
+		return (fit == "0" ? "No car fits behind the start line: they" : $"Only {fit} {(fit == "1" ? "car fits" : "cars fit")} behind the start line: the others") + " start ahead of it. The ground there is too steep or under water, or something is in the way";
 	}
 
 	void TakePlace( MapMakerSession s, string type, string team, float size )
@@ -456,10 +499,12 @@ public class MapMaker : RustPlugin
 		else if ( key == "remove" ) Remove( s );
 	}
 
-	void Add( MapMakerSession s, PluginMapThing thing, bool linked )
+	/// <param name="index">Its rank in the map's list, -1: the last.</param>
+	void Add( MapMakerSession s, PluginMapThing thing, bool linked, int index = -1 )
 	{
-		s.Steps.Add( new MapMakerStep { Thing = thing, Index = s.Map.Things.Count, Added = true, Linked = linked } );
-		s.Map.Things.Add( thing );
+		if ( index < 0 ) index = s.Map.Things.Count;
+		s.Steps.Add( new MapMakerStep { Thing = thing, Index = index, Added = true, Linked = linked } );
+		s.Map.Things.Insert( index, thing );
 		Show( s, thing );
 		Number( s );
 		Touch( s );
@@ -517,6 +562,7 @@ public class MapMaker : RustPlugin
 		if ( t.Type == PluginMap.Prop ) { s.Shown[t] = s.Room.SpawnProp( t.Model, at, t.Yaw, true, t.Pitch, t.Roll ); return; }
 		// solid too: that is how it is looked at to remove it
 		var marker = s.Room.SpawnProp( MarkerOf( t.Type ), at, t.Yaw );
+		marker.Tags.Add( "mapmarker" );   // the games do not have it: Race does not line its cars up around it
 		SetPropLook( marker, ColorOf( t.Team ) );
 		s.Shown[t] = marker;
 		if ( t.Size <= 0f ) return;
@@ -693,7 +739,8 @@ public class MapMaker : RustPlugin
 		menu.Tabs.Add( new PluginMenuButton { Label = "Map", Icon = "map", Command = "/mapmaker tab map", Selected = s.Tab == "map" } );
 		if ( s.Tab == "map" )
 		{
-			menu.Text = $"{About( s.Map )}.";
+			var trouble = GridTrouble( s );
+			menu.Text = $"{About( s.Map )}.{(trouble == "" ? "" : $"\n<color={Red}>{trouble}.</color>")}";
 			menu.Fields.Add( new PluginMenuField { Id = "name", Label = "Name", Value = s.Name, Placeholder = "My arena" } );
 			foreach ( var kind in PluginMap.Kinds )
 				menu.Buttons.Add( new PluginMenuButton { Group = "Made for", Label = KindTitle( kind ), Icon = KindIcon( kind ), Selected = s.Map.Kind == kind, Command = $"/mapmaker kind {kind}" } );

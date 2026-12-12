@@ -153,10 +153,19 @@ public class Outpost : RustPlugin
 		ShowMenu( p, menu );
 	}
 
+	/// <summary>For who is not at the counter: the tile opens this too.</summary>
+	string Where( RustPlayer p )
+	{
+		if ( _trader == null || !_trader.IsValid ) return "There is no trader on the island yet." + (IsAdmin( p ) ? " <b>/outpost set</b> puts one where you stand." : "");
+		var at = _trader.WorldPosition;
+		return $"The trader is {Meters( p.WorldPosition, at ):#,0} m {Compass( p.WorldPosition, at )}, map {MapCell( at )}: walk up to him and press E.";
+	}
+
 	void OnTrade( ChatCommand cmd )
 	{
 		var p = cmd.Player;
-		if ( !AtCounter( p ) ) { Reply( p, "Trade at the Outpost counter: walk up to the trader and press E." ); return; }
+		if ( !AtCounter( p ) ) { Reply( p, Where( p ) ); return; }
+		if ( cmd.Args.Length == 0 ) { Menu( p ); return; }
 		if ( !int.TryParse( cmd.Arg( 0 ), out var i ) || i < 0 || i >= _config.Offers.Count ) { Reply( p, "The trader has no such offer." ); return; }
 		var o = _config.Offers[i];
 		if ( o.GiveAmount <= 0 || !TakeItem( p, o.Take, o.TakeAmount ) ) { Notify( p, $"Not enough {o.Take}: {o.TakeAmount} needed" ); Menu( p ); return; }

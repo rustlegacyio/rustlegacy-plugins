@@ -1,5 +1,5 @@
-// ChatGames: every 15 minutes, from 5 players online, a small game to win in the chat. The question shows on a card at the right
-// for 45 seconds; the first to write the answer wins money (with Economy) or an item. Five games:
+// ChatGames: every 15 minutes, from 3 players online, a small game to win in the chat. The question and the prize show on a card at the
+// right for 45 seconds; the first to write the answer wins money (with Economy) or an item. Five games:
 //   math      mental arithmetic
 //   scramble  an item's name with its letters mixed up
 //   number    a number from 1 to 100; the card narrows down as players guess
@@ -22,7 +22,7 @@ public class ChatGamesConfig
 {
 	/// <summary>0: only with /game start.</summary>
 	public float EveryMinutes { get; set; } = 15f;
-	public int MinPlayers { get; set; } = 5;
+	public int MinPlayers { get; set; } = 3;
 	public int Seconds { get; set; } = 45;
 	/// <summary>The prize with Economy; 0: an item of Prizes, as without it.</summary>
 	public long Money { get; set; } = 100;
@@ -76,7 +76,13 @@ public class ChatGames : RustPlugin
 	string _title = "";
 	string _question = "";
 	string _answer = "";
+	/// <summary>Its first letter, once half of the time has gone by and only for a word to find.</summary>
+	string _hint = "";
+	/// <summary>The item to win without Economy, drawn with the question: everyone knows what they play for.</summary>
+	ChatGamesPrize _prize;
 	float _endsAt;
+	/// <summary>RealTime of the next game that starts by itself.</summary>
+	float _nextAt;
 	/// <summary>number: what is still possible. The card is sent again when it changed, once a second at most.</summary>
 	int _low;
 	int _high;
@@ -93,7 +99,9 @@ public class ChatGames : RustPlugin
 		AddTile( new PluginTile { Label = "Chat games", Command = "/game", Icon = "forum", Category = "Play", Description = "The best players" } );
 		Every( 1f, Tick );
 		Every( 10f, PayOwed );
-		if ( _config.EveryMinutes > 0f ) Every( Math.Max( 1f, _config.EveryMinutes ) * 60f, StartAlone );
+		if ( _config.EveryMinutes <= 0f ) return;
+		_nextAt = RealTime.Now + EverySeconds();
+		Every( EverySeconds(), StartAlone );
 	}
 
 	public override void OnPlayerConnected( RustPlayer player )
@@ -112,8 +120,11 @@ public class ChatGames : RustPlugin
 		CloseMenu( p );
 	}
 
+	float EverySeconds() => Math.Max( 1f, _config.EveryMinutes ) * 60f;
+
 	void StartAlone()
 	{
+		_nextAt = RealTime.Now + EverySeconds();
 		if ( _game == "" && PlayerCount >= _config.MinPlayers ) Start( "" );
 	}
 
@@ -126,6 +137,8 @@ public class ChatGames : RustPlugin
 	{
 		if ( kind == "" ) kind = Pick( _config.Games );
 		_question = "";
+		_hint = "";
+		_prize = _config.Prizes.Count > 0 ? _config.Prizes[Game.Random.Int( 0, _config.Prizes.Count - 1 )] : null;
 		if ( kind == "scramble" ) Scramble();
 		else if ( kind == "number" ) Number();
 		else if ( kind == "type" ) Sentence();
@@ -214,13 +227,18 @@ public class ChatGames : RustPlugin
 
 	// ------------------------------------------------------------------ the game
 
-	/// <summary>The question and the time left, at the right of the screen.</summary>
+	bool Paid() => _config.Money > 0 && HasPlugin( "Economy" );
+
+	string PrizeText() => Paid() ? CallPlugin( "Economy", "format", _config.Money.ToString() ) : _prize != null ? $"{_prize.Amount} x {_prize.Item}" : "";
+
+	/// <summary>The question, the prize and the time left, at the right of the screen.</summary>
 	void Card( RustPlayer p )
 	{
+		var prize = PrizeText();
 		SetHud( p, "card", new PluginHudBlock
 		{
 			X = 100, Y = 38, Look = "card", Color = Accent, Bar = (_endsAt - RealTime.Now) / _config.Seconds, Countdown = Math.Max( 1f, _endsAt - RealTime.Now ),
-			Text = $"<color={Accent}><size=15>{_title}</size></color>\n<b><size=22>{_question}</size></b>\n<size=14>Answer in the chat   {{time}}</size>",
+			Text = $"<color={Accent}><size=15>{_title}</size></color>\n<b><size=22>{_question}</size></b>{(_hint == "" ? "" : $"\n<size=16>{_hint}</size>")}\n<size=14>Answer in the chat{(prize == "" ? "" : $" to win <b>{prize}</b>")}   {{time}}</size>",
 			Css = "max-width: 420px", TextCss = "text-align: center", BarCss = "height: 4px; border-width: 0px",
 		} );
 	}
@@ -237,6 +255,11 @@ public class ChatGames : RustPlugin
 		{
 			_narrowed = false;
 			_question = $"Between {_low} and {_high}";
+			foreach ( var p in Players ) Card( p );
+		}
+		else if ( _hint == "" && _endsAt - RealTime.Now < _config.Seconds / 2f && (_game == "scramble" || _title == "What do they make?") )
+		{
+			_hint = $"It starts with {_answer.Substring( 0, 1 ).ToUpperInvariant()}";
 			foreach ( var p in Players ) Card( p );
 		}
 	}
@@ -279,14 +302,12 @@ public class ChatGames : RustPlugin
 		var id = p.SteamId;
 		_data.Wins[id] = Wins( id ) + 1;
 		_data.Names[id] = p.DisplayName;
-		var prize = "";
-		if ( _config.Money > 0 && CallPlugin( "Economy", "give", id, _config.Money.ToString() ) == "ok" ) prize = CallPlugin( "Economy", "format", _config.Money.ToString() );
-		else if ( _config.Prizes.Count > 0 )
+		var prize = PrizeText();
+		if ( Paid() ) CallPlugin( "Economy", "give", id, _config.Money.ToString() );
+		else if ( _prize != null )
 		{
-			var won = _config.Prizes[Game.Random.Int( 0, _config.Prizes.Count - 1 )];
-			prize = $"{won.Amount} x {won.Item}";
 			if ( !_data.Owed.ContainsKey( id ) ) _data.Owed[id] = new List<ChatGamesPrize>();
-			_data.Owed[id].Add( won );
+			_data.Owed[id].Add( _prize );
 		}
 		SaveData( _data );
 		foreach ( var other in Players )
@@ -327,7 +348,7 @@ public class ChatGames : RustPlugin
 		var menu = new PluginMenu { Title = "Chat games", Icon = "forum", Color = Accent };
 		menu.Stats.Add( new PluginMenuStat { Label = "Your wins", Value = $"{mine:#,0}", Icon = "emoji_events" } );
 		menu.Stats.Add( new PluginMenuStat { Label = "Your rank", Value = mine == 0 ? "-" : $"#{rank}", Icon = "leaderboard" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Prize", Value = _config.Money > 0 && HasPlugin( "Economy" ) ? CallPlugin( "Economy", "format", _config.Money.ToString() ) : "Items", Icon = "redeem" } );
+		menu.Stats.Add( new PluginMenuStat { Label = "Prize", Value = Paid() ? PrizeText() : "Items", Icon = "redeem" } );
 		var top = new List<string>( _data.Wins.Keys );
 		for ( var i = 0; i < top.Count && i < 10; i++ )
 		{
@@ -342,7 +363,8 @@ public class ChatGames : RustPlugin
 				Selected = id == p.SteamId, Color = i == 0 ? "#ffd700" : i == 1 ? "#c0c0c0" : i == 2 ? "#cd7f32" : "",
 			} );
 		}
-		if ( top.Count == 0 ) menu.Text = "Nobody has won yet.";
+		if ( _game != "" ) menu.Text = $"On now: <b>{_title}</b>. Close this window and answer in the chat.";
+		else if ( top.Count == 0 ) menu.Text = "Nobody has won yet.";
 		if ( IsAdmin( p ) )
 		{
 			StartButton( menu, "Math", "calculate", "math" );
@@ -351,7 +373,8 @@ public class ChatGames : RustPlugin
 			StartButton( menu, "Sentence", "keyboard", "type" );
 			StartButton( menu, "Quiz", "quiz", "quiz" );
 		}
-		if ( _config.EveryMinutes > 0f ) menu.Footer = $"A game every {_config.EveryMinutes:0} min, from {_config.MinPlayers} players online.";
+		if ( _config.EveryMinutes > 0f )
+			menu.Footer = PlayerCount >= _config.MinPlayers ? $"The next game in {(int)Math.Max( 1f, MathF.Ceiling( (_nextAt - RealTime.Now) / 60f ) )} min. The first right answer in the chat wins." : $"A game every {_config.EveryMinutes:0} min, from {_config.MinPlayers} players online.";
 		ShowMenu( p, menu );
 	}
 

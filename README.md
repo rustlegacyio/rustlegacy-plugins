@@ -160,7 +160,7 @@ real players.<br>
 <a href="plugins/CatamountBall.cs"><img src=".github/assets/screenshots/CatamountBall.jpg" alt="CatamountBall"></a>
 
 ### ⚽ [CatamountBall](plugins/CatamountBall.cs)
-Football in cars, Red against Blue, 1v1 to 4v4: push the ball into the other goal, first to 5. Alone, you practice with the ball.<br>
+Football in cars, Red against Blue, 1v1 to 4v4: push the ball into the other goal, first to 5. Alone, a goal challenge: 90 seconds, your best score is kept.<br>
 <code>/ball</code> <code>/ball join</code> <code>/ball leave</code> <code>/ball top</code>
 </td>
 </tr>

@@ -117,12 +117,22 @@ public class Home : RustPlugin
 		return names;
 	}
 
+	/// <summary>The words from this one on: a name may have spaces, typed or in the field of the window.</summary>
+	static string Words( ChatCommand cmd, int from )
+	{
+		var name = "";
+		for ( var i = from; i < cmd.Args.Length; i++ ) name += (name == "" ? "" : " ") + cmd.Arg( i );
+		return name.Trim();
+	}
+
 	void OnSetHome( ChatCommand cmd )
 	{
 		var p = cmd.Player;
 		if ( !Allowed( p ) || p.IsDead ) return;
-		var name = cmd.Arg( 0 ) == "" ? "home" : cmd.Arg( 0 );
-		if ( name.Length > 16 || name == "forget" || name == "list" ) { Reply( p, "One word of 16 letters at most." ); return; }
+		var name = Words( cmd, 0 );
+		if ( name == "" ) name = "home";
+		if ( name.Length > 16 ) { Reply( p, "16 letters at most." ); return; }
+		if ( $"{name} ".StartsWith( "forget " ) || $"{name} ".StartsWith( "list " ) ) { Reply( p, "Pick another name: <b>/home</b> already uses this word." ); return; }
 		var mine = HomesOf( p );
 		if ( !mine.Contains( name ) && mine.Count >= Math.Max( 1, _config.MaxHomes ) ) { Reply( p, $"No room for another home. <b>/home forget {mine[0]}</b> frees a place." ); return; }
 		if ( !IsAdmin( p ) && Trespassing( p ) ) { Reply( p, "This base isn't yours." ); return; }
@@ -148,17 +158,18 @@ public class Home : RustPlugin
 		if ( mine.Count == 0 ) { Reply( p, "No home yet: <b>/sethome</b> where you want it." ); return; }
 		if ( cmd.Arg( 0 ) == "forget" )
 		{
-			if ( !mine.Contains( cmd.Arg( 1 ) ) ) { Reply( p, "/home forget <name>" ); return; }
-			_data.Homes.Remove( Key( p, cmd.Arg( 1 ) ) );
-			RemoveMapIcon( p, cmd.Arg( 1 ) );
+			var old = Words( cmd, 1 );
+			if ( !mine.Contains( old ) ) { Reply( p, "/home forget <name>" ); return; }
+			_data.Homes.Remove( Key( p, old ) );
+			RemoveMapIcon( p, old );
 			SaveData( _data );
-			Reply( p, $"Home <b>{cmd.Arg( 1 )}</b> forgotten." );
+			Reply( p, $"Home <b>{old}</b> forgotten." );
 			if ( HomesOf( p ).Count > 0 ) Menu( p );
 			else CloseMenu( p );
 			return;
 		}
 		if ( cmd.Args.Length == 0 && mine.Count > 1 ) { Menu( p ); return; }
-		var name = cmd.Args.Length == 0 ? mine[0] : cmd.Arg( 0 );
+		var name = cmd.Args.Length == 0 ? mine[0] : Words( cmd, 0 );
 		if ( !mine.Contains( name ) ) { Reply( p, $"You have no home called <b>{name}</b>." ); return; }
 		if ( Wait( p ) > 0f ) { Reply( p, $"/home again in {(int)(Wait( p ) / 60f) + 1} min." ); return; }
 		var home = _data.Homes[Key( p, name )];
@@ -177,7 +188,7 @@ public class Home : RustPlugin
 		var names = HomesOf( p );
 		if ( names.Count < Math.Max( 1, _config.MaxHomes ) )
 		{
-			menu.Fields.Add( new PluginMenuField { Id = "name", Label = "Name", Hint = "One word", Value = names.Contains( "home" ) ? "" : "home" } );
+			menu.Fields.Add( new PluginMenuField { Id = "name", Label = "Name", Hint = "16 letters at most", Value = names.Contains( "home" ) ? "" : "home" } );
 			menu.Buttons.Add( new PluginMenuButton { Label = "Save a home here", Icon = "add_location", Color = Accent, Command = "/sethome {name}" } );
 		}
 		foreach ( var name in names )

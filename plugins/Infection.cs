@@ -1,4 +1,5 @@
-// Infection: everyone runs, then one player turns into a Fast Zombie, seen from behind. Whoever it kills becomes a zombie too. /infection to play.
+// Infection: everyone runs, then one of them (more in a big match) turns into a Fast Zombie, seen from behind. Whoever it kills becomes a zombie too. /infection to play.
+// The fewer zombies there are for the survivors, the stronger each one is: the first ones catch someone, and the last survivors can still hold out.
 // The survivors who hold out until the end of the time win; the last one is outlined for everybody, through the walls.
 // Bots can fill a match: they move around and shoot as survivors. One that falls comes back as one of the game's zombies, which hunts the
 // others. With them one player is enough.
@@ -25,7 +26,7 @@ public class InfectionConfig
 	public int MinPlayers { get; set; } = 3;
 	public int MaxPlayers { get; set; } = 20;
 	/// <summary>Bots fill a match up to this many players; who creates one can change it. 0: no bots.</summary>
-	public int Bots { get; set; } = 0;
+	public int Bots { get; set; } = 9;
 	/// <summary>Bots in all the matches together.</summary>
 	public int MaxBots { get; set; } = 24;
 	/// <summary>Their aim, 0 (poor) to 1 (deadly).</summary>
@@ -38,7 +39,8 @@ public class InfectionConfig
 	public float Minutes { get; set; } = 5f;
 	/// <summary>A dead zombie comes back, far from the survivors, after this long.</summary>
 	public float RespawnSeconds { get; set; } = 3f;
-	/// <summary>What the zombies are: "Fast Zombie", "Zombie", "Slow Zombie", "Wolf" or "Bear"; their health and damage, 0: its own.</summary>
+	/// <summary>What the zombies are: "Fast Zombie", "Zombie", "Slow Zombie", "Wolf" or "Bear"; their health and damage, 0: stronger
+	/// when the survivors are many for each of them, else its own.</summary>
 	public string Creature { get; set; } = "Fast Zombie";
 	public float ZombieHealth { get; set; } = 0f;
 	public float ZombieDamage { get; set; } = 0f;
@@ -72,6 +74,8 @@ public class InfectionMatch
 {
 	public string Id { get; set; } = "";
 	public bool Private { get; set; }
+	/// <summary>An evening of Party plays it: they are all there.</summary>
+	public bool Together { get; set; }
 	public string Place { get; set; } = "Random";
 	public float Length { get; set; }
 	/// <summary>Bots join until there are this many players.</summary>
@@ -97,6 +101,8 @@ public class InfectionMatch
 	public bool LastSaid { get; set; }
 	/// <summary>Once over: some survivors held out.</summary>
 	public bool Won { get; set; }
+	/// <summary>Who turned last.</summary>
+	public string Fallen { get; set; } = "";
 }
 
 public class Infection : RustPlugin
@@ -114,6 +120,8 @@ public class Infection : RustPlugin
 	readonly Dictionary<string, string> _shown = new Dictionary<string, string>();
 	/// <summary>RealTime of the last call for players.</summary>
 	float _saidAt = -1000f;
+	/// <summary>The zombies, from the creature as it is to the strongest: the bots' are mobs of these names, the players' take the same health and damage.</summary>
+	readonly List<PluginMob> _zombies = new List<PluginMob>();
 	readonly List<string> _names = new List<string> { "Bones", "Rusty", "Viper", "Gravel", "Moose", "Ghost", "Dagger", "Tank", "Pixel", "Scrap", "Wolf", "Nails" };
 
 	public override string TileNote( RustPlayer player )
@@ -130,10 +138,32 @@ public class Infection : RustPlugin
 		_config.MinPlayers = Math.Max( 2, _config.MinPlayers );
 		_config.MaxPlayers = Math.Max( _config.MinPlayers, _config.MaxPlayers );
 		_config.Radius = Math.Clamp( _config.Radius, 20f, 150f );
+		var grows = _config.Creature.ToLower() == "fast zombie" || _config.Creature.ToLower() == "zombie";   // the others are strong enough
+		AddZombie( "Infected", 0f, 0f );
+		AddZombie( "Strong Infected", grows ? 150f : 0f, grows ? 45f : 0f );
+		AddZombie( "Raging Infected", grows ? 250f : 0f, grows ? 55f : 0f );   // two blows kill
 		AddCommand( "infection", OnCommand, "Infection", false, "join | leave" );
 		AddTile( new PluginTile { Label = "Infection", Command = "/infection", Icon = "coronavirus", Category = "Play", Description = "Survive, or turn everyone into a zombie" } );
 		List();
 		Every( 1f, Tick );
+	}
+
+	void AddZombie( string name, float health, float damage )
+	{
+		var mob = new PluginMob { Name = name, Base = _config.Creature, Health = _config.ZombieHealth > 0f ? _config.ZombieHealth : health, Damage = _config.ZombieDamage > 0f ? _config.ZombieDamage : damage };
+		DefineMob( mob );
+		_zombies.Add( mob );
+	}
+
+	/// <summary>How many turn first: 1 up to 6 players and bots, 2 from 7, 3 from 12, 4 from 17.</summary>
+	int FirstZombies( int players ) => Math.Max( 1, (players + 3) / 5 );
+
+	/// <summary>The body a zombie takes now: the strongest against 3 survivors or more each, the creature as it is once they are about as many.</summary>
+	PluginMob ZombieOf( InfectionMatch m )
+	{
+		var alive = Side( m, false ).Count;
+		var zombies = Math.Max( 1, Side( m, true ).Count );
+		return _zombies[alive >= zombies * 3 ? 2 : alive * 2 >= zombies * 3 ? 1 : 0];
 	}
 
 	/// <summary>The match this player plays in, null: none.</summary>
@@ -204,7 +234,7 @@ public class Infection : RustPlugin
 		fields.Add( new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many players", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Infection", Command = "infection", Icon = "coronavirus", Color = Accent, Description = $"One of you is a zombie, and whoever it kills becomes one. It starts by itself with {_config.MinPlayers} players. You lose nothing.",
+			Title = "Infection", Command = "infection", Icon = "coronavirus", Color = Accent, Description = $"One of you is a zombie, and whoever it kills becomes one. {(_config.Bots > 1 ? "Bots fill the match." : $"It starts by itself with {_config.MinPlayers} players.")} You lose nothing.",
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = _config.Bots > 1 ? 1 : _config.MinPlayers, MaxPlayers = _config.MaxPlayers,
 		} );
 	}
@@ -216,7 +246,7 @@ public class Infection : RustPlugin
 		{
 			var waits = m.State == "";
 			list.Add( new PluginMatch { Id = m.Id, Place = m.Place, State = waits ? $"waiting {m.Waiting.Count} / {Needed( m )}" : $"{Side( m, false ).Count} alive, {Side( m, true ).Count} infected",
-				Players = waits ? m.Waiting.Count : m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = !waits, Private = m.Private,
+				Players = waits ? m.Waiting.Count : m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Waiting[0] == player.SteamId,
 				Inside = m.Waiting.Contains( player.SteamId ) || m.In.ContainsKey( player.SteamId ), Room = m.Room } );
 		}
 		return list;
@@ -303,7 +333,26 @@ public class Infection : RustPlugin
 	{
 		m.Waiting.Remove( p.SteamId );
 		RemoveHud( p, "lobby" );
+		StartCard( p, 0 );
 	}
+
+	/// <summary>"together": a party is all there in this match, nobody else to wait for. "start": who opened it does not wait any more.</summary>
+	public override string OnPluginCall( string method, string[] args )
+	{
+		foreach ( var m in _matches )
+		{
+			if ( args.Length == 0 || m.Id != args[0] ) continue;
+			if ( method == "start" ) m.StartsAt = RealTime.Now;
+			if ( method != "together" ) continue;
+			m.Together = true;
+			m.StartsAt = 0f;
+			Lobby( m );
+		}
+		return null;
+	}
+
+	/// <summary>A private match waits for its friends: who opened it starts it, or 3 minutes do.</summary>
+	bool Held( InfectionMatch m ) => m.Private && !m.Together && m.StartsAt > RealTime.Now + 5f;
 
 	/// <summary>Who waits changed: the countdown, and what they see of it.</summary>
 	void Lobby( InfectionMatch m )
@@ -311,12 +360,13 @@ public class Infection : RustPlugin
 		var enough = m.Waiting.Count >= Needed( m );
 		var onlyBots = m.Fill > 1 && Players.Count() <= m.Waiting.Count;   // nobody else to wait for
 		if ( !enough ) m.StartsAt = 0f;
-		else if ( m.StartsAt == 0f ) m.StartsAt = RealTime.Now + (onlyBots ? 5f : _config.LobbySeconds);
+		else if ( m.StartsAt == 0f ) m.StartsAt = RealTime.Now + (onlyBots ? 5f : m.Together ? 10f : m.Private ? 180f : _config.LobbySeconds);
 		foreach ( var p in Players )
 		{
 			if ( !m.Waiting.Contains( p.SteamId ) ) continue;
+			StartCard( p, Held( m ) && m.Waiting[0] == p.SteamId ? m.Waiting.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "coronavirus", IconSize = 20, Row = true, Color = Accent,
-				Text = enough ? "Infection in <b>{time}</b>, " + (m.Waiting.Count == 1 ? "1 player" : $"{m.Waiting.Count} players") : $"Infection: {m.Waiting.Count} / {Needed( m )} players",
+				Text = Held( m ) ? $"Infection, private game: {m.Waiting.Count} here" : enough ? "Infection in <b>{time}</b>, " + (m.Waiting.Count == 1 ? "1 player" : $"{m.Waiting.Count} players") : $"Infection: {m.Waiting.Count} / {Needed( m )} players, {Needed( m ) - m.Waiting.Count} more needed",
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -391,7 +441,7 @@ public class Infection : RustPlugin
 			m.In[p.SteamId] = new InfectionPlayer { P = p };
 			p.Teleport( Spot( m ) );
 			Equip( m, m.In[p.SteamId] );
-			Notify( p, new PluginNotice { Id = "infection", Style = "banner", Place = "top", Title = "Run and hide", Text = "One of you is about to turn", Icon = "directions_run", Color = Accent, Seconds = 7f, Sound = "plugin_start" } );
+			Notify( p, new PluginNotice { Id = "infection", Style = "banner", Place = "top", Title = "Run and hide", Text = "One of you is about to turn. Shoot the zombies, hold out until the end", Icon = "directions_run", Color = Accent, Seconds = 7f, Sound = "plugin_start" } );
 		}
 		var free = _config.MaxBots;
 		foreach ( var other in _matches ) free -= other.Bots.Count;
@@ -458,7 +508,8 @@ public class Infection : RustPlugin
 		if ( f.Zombie )
 		{
 			m.Zombies.Add( f.P );
-			SetBody( f.P, _config.Creature, _config.ZombieHealth, _config.ZombieDamage );
+			var body = ZombieOf( m );
+			SetBody( f.P, _config.Creature, body.Health, body.Damage );
 			return;
 		}
 		m.Survivors.Add( f.P );
@@ -471,20 +522,20 @@ public class Infection : RustPlugin
 		HoldSlot( f.P, 1 );
 	}
 
-	/// <summary>The end of the head start, or the last zombie left the game: one of the survivors turns, a player if there are two or more.</summary>
+	/// <summary>The end of the head start, or the last zombie left the game: one of the survivors turns, a player if there are two or more and none turned yet.</summary>
 	void Infect( InfectionMatch m )
 	{
 		var all = Side( m, false );
 		var players = new List<InfectionPlayer>();
 		foreach ( var one in all ) if ( one.P != null ) players.Add( one );
-		var from = m.In.Count > 1 && players.Count > 0 ? players : all;
+		var from = m.In.Count > 1 && players.Count == m.In.Count ? players : all;
 		if ( from.Count == 0 ) return;
 		var f = from[Game.Random.Int( 0, from.Count - 1 )];
 		var body = BodyOf( f );
 		Turn( m, f, null );
 		if ( f.P != null ) { if ( body != null ) Equip( m, f ); return; }   // dead: OnPlayerRespawned does it
 		RemoveBot( f.Body );
-		f.Mob = m.Room.SpawnMob( _config.Creature, body != null ? body.WorldPosition + Vector3.Up * 10f : FarSpot( m ) );
+		f.Mob = m.Room.SpawnMob( ZombieOf( m ).Name, body != null ? body.WorldPosition + Vector3.Up * 10f : FarSpot( m ) );
 	}
 
 	/// <summary>One more zombie. <paramref name="by"/>: who killed them, null: nobody.</summary>
@@ -492,7 +543,9 @@ public class Infection : RustPlugin
 	{
 		f.Zombie = true;
 		f.NextAt = RealTime.Now + _config.RespawnSeconds;
+		m.Fallen = NameOf( f );
 		if ( by != null ) by.Turned++;
+		Puts( $"match {m.Id}: {m.Fallen} turned{(by != null ? $", killed by {NameOf( by )}" : "")}, {Side( m, false ).Count} left" );
 		foreach ( var p in Audience( m ) )
 		{
 			if ( f.P == p ) Notify( p, new PluginNotice { Id = "infection", Style = "banner", Place = "top", Title = "You are a zombie", Text = "Kill the survivors, they will join you", Icon = "coronavirus", Color = Blood, Seconds = 6f, Sound = "plugin_horn" } );
@@ -536,7 +589,7 @@ public class Infection : RustPlugin
 		if ( !Alive( f.Mob ) )
 		{
 			if ( f.Mob != null ) { f.Mob = null; f.NextAt = RealTime.Now + _config.RespawnSeconds; }
-			else if ( RealTime.Now >= f.NextAt ) f.Mob = m.Room.SpawnMob( _config.Creature, FarSpot( m ) );
+			else if ( RealTime.Now >= f.NextAt ) f.Mob = m.Room.SpawnMob( ZombieOf( m ).Name, FarSpot( m ) );
 			return;
 		}
 		if ( !m.Field.Contains( f.Mob.WorldPosition ) ) f.Mob.WorldPosition = FarSpot( m );
@@ -617,7 +670,9 @@ public class Infection : RustPlugin
 			{
 				m.State = "play";
 				m.Until = RealTime.Now + m.Length * 60f;
-				Check( m );   // no zombie yet: one of them turns
+				var first = FirstZombies( m.In.Count + m.Bots.Count );
+				for ( var i = 0; i < first; i++ ) Infect( m );
+				Check( m );
 			}
 		}
 		foreach ( var f in new List<InfectionPlayer>( m.In.Values ) )
@@ -699,18 +754,21 @@ public class Infection : RustPlugin
 		foreach ( var p in Audience( m ) )
 		{
 			var won = !m.In.ContainsKey( p.SteamId ) || m.In[p.SteamId].Zombie != survived;
-			Notify( p, new PluginNotice { Id = "infection", Style = "banner", Place = "top", Title = survived ? "The survivors win" : "The zombies win", Text = !survived ? "Nobody is left" : left.Count == 1 ? $"{NameOf( left[0] )} held out alone" : $"{left.Count} held out",
+			Notify( p, new PluginNotice { Id = "infection", Style = "banner", Place = "top", Title = survived ? "The survivors win" : "The zombies win", Text = !survived ? (m.Fallen != "" ? $"{m.Fallen} was the last one" : "Nobody is left") : left.Count == 1 ? $"{NameOf( left[0] )} held out alone" : $"{left.Count} held out",
 				Icon = survived ? "emoji_events" : "coronavirus", Color = survived ? Accent : Blood, Seconds = 6f, Sound = won ? "plugin_win" : "plugin_lose" } );
 		}
 		var scores = new Dictionary<string, int>();
 		foreach ( var f in m.In.Values ) scores[f.P.SteamId] = f.Zombie ? f.Turned : 1000;   // as on the scoreboard: who held out first
 		MatchOver( m.Id, scores );
+		Puts( $"match {m.Id}: {(survived ? $"the survivors win, {left.Count} left" : "the zombies win")}" );
 	}
 
 	/// <summary>Everyone home, then the scoreboard: who held out, then who turned the most.</summary>
 	void Finish( InfectionMatch m )
 	{
-		var menu = new PluginMenu { Title = "Infection", Icon = "emoji_events", Color = Accent, Text = m.State != "over" ? "The match was stopped." : m.Won ? "The survivors win." : "The zombies win." };
+		var alone = m.In.Count + m.Bots.Count == 1;
+		if ( m.State != "over" ) Puts( $"match {m.Id}: {(alone ? "the others left" : "stopped")}" );
+		var menu = new PluginMenu { Title = "Infection", Icon = "emoji_events", Color = Accent, Text = m.State != "over" ? (alone ? "Everyone else left." : "The match was stopped.") : m.Won ? "The survivors win." : "The zombies win." };
 		foreach ( var f in Side( m, false ) ) menu.Buttons.Add( new PluginMenuButton { Group = "Survivors", Label = NameOf( f ), Icon = "person" } );
 		var left = Side( m, true );
 		while ( left.Count > 0 )
@@ -720,6 +778,7 @@ public class Infection : RustPlugin
 			left.Remove( best );
 			menu.Buttons.Add( new PluginMenuButton { Group = "Zombies", Label = NameOf( best ), Description = $"{best.Turned} turned", Icon = "coronavirus" } );
 		}
+		menu.Buttons.Add( new PluginMenuButton { Label = "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/infection join" } );
 		foreach ( var f in new List<InfectionPlayer>( m.In.Values ) ) { TakeOut( f.P, m ); ShowMenu( f.P, menu ); }
 		Close( m );
 	}
@@ -735,6 +794,7 @@ public class Infection : RustPlugin
 	void TakeOut( RustPlayer p, InfectionMatch m )
 	{
 		m.In.Remove( p.SteamId );
+		m.Fallen = "";   // the last survivor may have left, not fallen
 		SetBody( p, "" );
 		HideAll( p );
 		CloseNotice( p, "infection" );

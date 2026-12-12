@@ -109,6 +109,9 @@ public class DungeonRun
 	public float BossHealth { get; set; } = 1f;
 	/// <summary>Ids of the mobs outlined in this wave.</summary>
 	public List<string> Glows { get; set; } = new List<string>();
+	/// <summary>The Warden called its guards, and everyone was told that the time runs out.</summary>
+	public bool Called { get; set; }
+	public bool Warned { get; set; }
 }
 
 public class Dungeon : RustPlugin
@@ -300,7 +303,6 @@ public class Dungeon : RustPlugin
 		_portal = SpawnProp( Door, _data.Spot + Vector3.Down * 4f, Game.Random.Float( 0f, 360f ) );
 		SetPropLook( _portal, Accent, 1.3f );
 		SetLight( _portal, Accent, 14f );
-		SetPropSmoke( _portal, 6f );
 		SetPropUse( _portal, "Enter the dungeon" );
 	}
 
@@ -314,8 +316,12 @@ public class Dungeon : RustPlugin
 		{
 			RemoveMapIcon( p, "portal" );
 			RemoveMarker( p, "portal" );
+			RemoveGlow( p, "portal" );
 		}
 	}
+
+	/// <summary>The door itself stays dark against the sky, whatever light it has: a colour over it, and a pillar of sparks 40 m high.</summary>
+	PluginGlow DoorGlow() => new PluginGlow { Color = Accent, Fill = 0.5f, Width = 1f };
 
 	void TickPortal()
 	{
@@ -330,17 +336,21 @@ public class Dungeon : RustPlugin
 		if ( !_portal.IsValid || Now() >= _data.ClosesAt || _data.Wipe != LastWipe() ) { ClosePortal(); return; }
 		var text = $"DUNGEON\nCloses in {MinutesLeft()} min";
 		foreach ( var r in _runs ) if ( r.State == "gather" && r.In.Count > 0 ) text = $"{r.In.Count} inside\n{Math.Max( 0f, r.Until - RealTime.Now ):0} s to go with them";
-		SetPropText( _portal, text, "#d9c2ff", 20f, 4.3f, 40f );
+		SetPropText( _portal, text, "#d9c2ff", 40f, 4.6f, 100f );
+		// 4 seconds of it, again and again: who comes near in between sees it too
+		if ( _ticks % 4 == 0 ) PlayEffect( new PluginEffect { Image = "dot", Color = Accent, Seconds = 4f, Count = 25, Size = 1f, Life = 3f, Speed = 14f, Spread = 1f, Radius = 0.4f, Opacity = 0.8f }, _data.Spot + Vector3.Up * 3f * Meter, Vector3.Up, 800f );
 		foreach ( var p in Players )
 		{
 			if ( Meters( p.WorldPosition, _data.Spot ) <= 150 && RoomOf( p ) == null )
 			{
 				RemoveMapIcon( p, "portal" );
 				SetMarker( p, "portal", _data.Spot + Vector3.Up * 2f * Meter, "Dungeon", "door_open", Accent );
+				SetGlow( p, "portal", _portal, DoorGlow() );
 			}
 			else
 			{
 				RemoveMarker( p, "portal" );
+				RemoveGlow( p, "portal" );
 				SetMapIcon( p, "portal", _data.Spot, new PluginMapIcon { Icon = "door_open", Color = Accent, Size = 24f, Label = "Dungeon" } );
 			}
 		}
@@ -383,6 +393,7 @@ public class Dungeon : RustPlugin
 		r.In[p.SteamId] = new DungeonPlayer { P = p, Health = p.Health, Bleeding = p.Bleeding, Radiation = p.Radiation };
 		r.Side.Add( p );
 		p.Teleport( Spot( r ) );
+		SetGlow( p, "exit", r.Exit, DoorGlow() );
 		Notify( p, new PluginNotice { Id = "dungeon", Style = "banner", Place = "top", Title = "The dungeon", Text = DeathRule, Icon = "door_open", Color = Accent, Seconds = 9f, Sound = "plugin_teleport" } );
 	}
 
@@ -393,7 +404,7 @@ public class Dungeon : RustPlugin
 		var center = FindPlace( PickPlace( "Random", PlaceNames ) );
 		var room = center == null ? null : CreateRoom( $"Dungeon {_lastId}" );
 		if ( room == null ) return null;
-		var r = new DungeonRun { Room = room, Center = center.Value };
+		var r = new DungeonRun { Room = room, Center = center.Value, Warned = _config.RunMinutes <= 3f };
 		room.SetHour( 11f, true );
 		room.SetGrass( false );
 		r.Side = room.AddTeam( "Dungeon", Accent );
@@ -436,6 +447,7 @@ public class Dungeon : RustPlugin
 		r.In.Remove( p.SteamId );
 		HideCard( p );
 		foreach ( var id in r.Glows ) RemoveGlow( p, id );
+		RemoveGlow( p, "exit" );
 		CloseNotice( p, "dungeon" );
 		r.Room.Remove( p );
 	}
@@ -472,9 +484,20 @@ public class Dungeon : RustPlugin
 
 	void Run( DungeonRun r )
 	{
+		if ( r.State == "gather" && r.Until > RealTime.Now + 5f && Players.Count() == r.In.Count )   // nobody else to wait for
+		{
+			r.Until = RealTime.Now + 5f;
+			foreach ( var f in r.In.Values ) _shown.Remove( f.P.SteamId );   // the card counts down by itself
+		}
 		if ( (r.State == "gather" || r.State == "break") && RealTime.Now >= r.Until ) StartWave( r );
+		if ( !r.Warned && r.State != "won" && r.Ends - RealTime.Now < 120f )
+		{
+			r.Warned = true;
+			r.Room.NotifyAll( new PluginNotice { Id = "dungeon", Style = "banner", Place = "top", Title = "2 minutes left", Text = "Then everyone is sent out, without reward", Icon = "timer", Color = Red, Seconds = 5f, Sound = "plugin_alarm" } );
+		}
 		if ( r.State == "wave" )
 		{
+			if ( r.Wave == 4 && !r.Called && Alive( r.Boss ) && r.Boss.Health < r.BossHealth * 0.5f ) CallGuards( r );
 			for ( var i = 0; i < 4 && r.Coming.Count > 0; i++ ) SpawnNext( r );
 			if ( r.Coming.Count == 0 && AliveIn( r ) == 0 ) EndWave( r );
 		}
@@ -502,7 +525,15 @@ public class Dungeon : RustPlugin
 			r.Coming.Add( Warden );
 		}
 		for ( var i = 0; i < count; i++ ) r.Coming.Add( r.Wave >= 3 && i % 6 == 5 ? "Dungeon Brute" : r.Wave >= 2 && i % 3 == 1 ? "Dungeon Runner" : "Dungeon Zombie" );
-		r.Room.NotifyAll( new PluginNotice { Id = "dungeon", Style = "banner", Place = "top", Title = boss ? "The Warden" : $"Wave {r.Wave} of 3", Text = boss ? "Kill it to open the chest" : $"{count} of them", Icon = "skull", Color = boss ? Red : Accent, Seconds = 5f, Sound = boss ? "plugin_siren" : "plugin_horn" } );
+		r.Room.NotifyAll( new PluginNotice { Id = "dungeon", Style = "banner", Place = "top", Title = boss ? "The Warden" : $"Wave {r.Wave} of 3", Text = boss ? "Kill them all to open the chest" : $"{count} of them", Icon = "skull", Color = boss ? Red : Accent, Seconds = 5f, Sound = boss ? "plugin_siren" : "plugin_horn" } );
+	}
+
+	/// <summary>At half its health: a slow giant alone is only walked around.</summary>
+	void CallGuards( DungeonRun r )
+	{
+		r.Called = true;
+		for ( var i = 0; i < 3 + r.In.Count; i++ ) r.Coming.Add( "Dungeon Runner" );
+		r.Room.NotifyAll( new PluginNotice { Id = "dungeon", Style = "banner", Place = "top", Title = "The Warden calls its guards", Text = $"{3 + r.In.Count} runners are coming", Icon = "skull", Color = Red, Seconds = 5f, Sound = "plugin_horn" } );
 	}
 
 	void EndWave( DungeonRun r )
@@ -617,7 +648,7 @@ public class Dungeon : RustPlugin
 	{
 		var p = me.P;
 		var ends = r.State == "gather" ? r.Until : r.Ends;
-		var title = r.State == "gather" ? "Waiting for the others" : r.State == "won" ? "Back at the portal in" : r.Wave == 4 ? "The Warden" : $"Wave {r.Wave} of 3";
+		var title = r.State == "gather" ? "First wave in" : r.State == "won" ? "Back at the portal in" : r.Wave == 4 ? "The Warden" : $"Wave {r.Wave} of 3";
 		var rows = new List<string>();
 		if ( r.State == "wave" ) rows.Add( $"Left|{r.Coming.Count + AliveIn( r )}" );
 		foreach ( var f in r.In.Values ) rows.Add( $"{Short( f.P.DisplayName )}|{f.Kills} {(f.Kills == 1 ? "kill" : "kills")}" );
@@ -735,7 +766,7 @@ public class Dungeon : RustPlugin
 		player.Bleeding = f.Bleeding;
 		player.Radiation = f.Radiation;
 		Out( r, player );
-		Notify( player, new PluginNotice { Title = "You fell in the dungeon", Text = "You are back at the portal with all your things, without reward", Icon = "skull", Color = Red, Seconds = 8f, Sound = "plugin_lose" } );
+		Notify( player, new PluginNotice { Title = "You fell in the dungeon", Text = "You are back with all your things, without reward." + (_portal == null ? "" : " Press E on the portal to try again"), Icon = "skull", Color = Red, Seconds = 8f, Sound = "plugin_lose" } );
 		foreach ( var other in r.In.Values ) Notify( other.P, new PluginNotice { Title = $"{player.DisplayName} fell", Icon = "skull", Color = Red, Seconds = 5f } );
 	}
 

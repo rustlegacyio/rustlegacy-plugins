@@ -1,5 +1,5 @@
 // Votes: /vote opens the votes. Players can ask to skip the night, stop the rain or kick someone (a reason from the list);
-// admins ask any question with 2 to 4 answers. A vote lasts 60 seconds: one vote each, changeable, with the question, the
+// admins ask any question with 2 to 4 answers. A vote lasts 60 seconds, less once everyone online has voted: one vote each, changeable, with the question, the
 // counts and the time left on a card at the right of the screen.
 // Night and rain pass with more Yes than No and 5 Yes, or half of the players on a small server. A kick needs more: 5 Yes AND
 // half of the players online, so that one clan cannot throw people out of a full server. Admins cannot be kicked, nor can
@@ -133,6 +133,7 @@ public class Votes : RustPlugin
 		}
 		poll.Ends = RealTime.Now + _config.Seconds;
 		_poll = poll;
+		Hurry();
 		Cards();
 		var asked = by != null ? $"Asked by {Plain( by.DisplayName, 32 )}" : "";
 		foreach ( var p in Players )
@@ -151,6 +152,13 @@ public class Votes : RustPlugin
 			else notice.Text = "<b>/vote</b> to answer";
 			Notify( p, notice );
 		}
+	}
+
+	/// <summary>Everyone online has voted: 3 seconds to change their mind. Alone on the server, the night is skipped at once.</summary>
+	void Hurry()
+	{
+		foreach ( var p in Players ) if ( !_poll.Ballots.ContainsKey( p.SteamId ) ) return;
+		_poll.Ends = Math.Min( _poll.Ends, RealTime.Now + 3f );
 	}
 
 	void Cards()
@@ -270,7 +278,6 @@ public class Votes : RustPlugin
 			else if ( what == "kick" ) AskKick( cmd );
 			else if ( !Ready( p, what, what ) ) return;
 			else Start( what == "night" ? NightPoll() : new VotesPoll { Kind = "rain", Question = "Stop the rain?", Icon = "umbrella" }, p );
-			if ( _poll != null && what != "kick" ) PollMenu( p );
 		}
 		else Menu( p );
 	}
@@ -285,6 +292,7 @@ public class Votes : RustPlugin
 		{
 			_poll.Ballots[p.SteamId] = answer;
 			_changed = true;
+			Hurry();
 			Reply( p, $"You voted <b>{_poll.Answers[answer]}</b>." );
 		}
 		PollMenu( p, true );   // typed in the chat: no window in their face
@@ -372,7 +380,7 @@ public class Votes : RustPlugin
 
 	void Menu( RustPlayer p )
 	{
-		var menu = new PluginMenu { Title = "Votes", Icon = "how_to_vote", Color = Accent, Text = $"A vote lasts {_config.Seconds} seconds. One vote each." };
+		var menu = new PluginMenu { Title = "Votes", Icon = "how_to_vote", Color = Accent, Text = $"A vote lasts {_config.Seconds} seconds, less once everyone has voted." };
 		if ( _config.NightVote ) menu.Buttons.Add( Choice( p, "night", "Skip the night", "The sun comes up at once", "wb_sunny" ) );
 		if ( _config.RainVote ) menu.Buttons.Add( Choice( p, "rain", "Stop the rain", "The sky clears in two minutes", "umbrella" ) );
 		if ( _config.KickVote ) menu.Buttons.Add( Choice( p, "kick", "Kick a player", $"Out for {_config.KickedMinutes} minutes", "gavel" ) );

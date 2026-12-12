@@ -239,15 +239,18 @@ public class Meteor : RustPlugin
 			if ( meters <= 150 && (meters > 15 || _state != "ground") )
 			{
 				RemoveMapIcon( p, "meteor" );
-				SetMarker( p, "meteor", _spot + Vector3.Up * 5f * Meter, "Meteor", "local_fire_department", Orange );
+				SetMarker( p, "meteor", _spot + Vector3.Up * 5f * Meter, Title(), "local_fire_department", Orange );
 			}
 			else
 			{
 				RemoveMarker( p, "meteor" );
-				SetMapIcon( p, "meteor", _spot, new PluginMapIcon { Icon = "local_fire_department", Color = Orange, Size = 24, Label = "Meteor" } );
+				SetMapIcon( p, "meteor", _spot, new PluginMapIcon { Icon = "local_fire_department", Color = Orange, Size = 24, Label = Title() } );
 			}
 		}
 	}
+
+	/// <summary>Worth the walk now, or still to wait for.</summary>
+	string Title() => _state != "ground" ? "Meteor" : _hotUntil > 0f ? "Meteor, too hot" : "Meteor, ready to mine";
 
 	void Fall()
 	{
@@ -437,6 +440,8 @@ public class Meteor : RustPlugin
 		SetPropSmoke( _rock, 0f );
 		SetLight( _rock, Orange, 18f );
 		ShowHealth();
+		foreach ( var p in Players )
+			if ( RoomOf( p ) == null && Meters( p.WorldPosition, _spot ) <= 150 ) Notify( p, new PluginNotice { Title = "The meteor can be mined", Text = "It still burns who stands by it", Icon = "local_fire_department", Color = Orange, Seconds = 6, Sound = "plugin_start" } );
 	}
 
 	void ShowHealth() => SetPropText( _rock, _hotUntil > 0f ? $"TOO HOT\n{Math.Ceiling( Math.Max( 0f, _hotUntil - RealTime.Now ) ):0} s" : $"Still burning\n{Math.Max( 0f, _health ):#,0} / {_config.Health:#,0}", "#ffb060", 24f, 3.2f, 40f );

@@ -38,7 +38,7 @@ public class TideConfig
 	public int MinPlayers { get; set; } = 3;
 	public int MaxPlayers { get; set; } = 20;
 	/// <summary>Bots fill a match up to this many fighters; who creates one can change it. 0: no bots.</summary>
-	public int Bots { get; set; } = 0;
+	public int Bots { get; set; } = 8;
 	/// <summary>Bots in all the matches together.</summary>
 	public int MaxBots { get; set; } = 20;
 	/// <summary>0 (poor) to 1 (deadly).</summary>
@@ -98,6 +98,8 @@ public class TideMatch
 	public string State { get; set; } = "wait";
 	/// <summary>On invitation: nothing said to the others.</summary>
 	public bool Private { get; set; }
+	/// <summary>An evening of Party plays it: they are all there.</summary>
+	public bool Together { get; set; }
 	/// <summary>"Random" until it starts.</summary>
 	public string Place { get; set; } = "Random";
 	/// <summary>The time of day picked for it (SkyFields), null: the day.</summary>
@@ -137,6 +139,8 @@ public class RisingTide : RustPlugin
 	const string HillPlace = "Hill";
 	/// <summary>Ground looked at in the field: it decides how far each rise goes.</summary>
 	const int Survey = 200;
+	/// <summary>Spots this near are tried for a way from one to the other.</summary>
+	const float WalkMeters = 25f;
 	/// <summary>Meters per second the sea never passes during a step, and its pace once it no longer stops.</summary>
 	const float FastestRise = 1.5f;
 	const float LastRise = 0.4f;
@@ -270,7 +274,7 @@ public class RisingTide : RustPlugin
 			var waits = m.Room == null;
 			list.Add( new PluginMatch { Id = m.Id, Mode = $"{_config.Steps} rises", Place = waits ? m.Place : $"{m.Place}, {MapCell( m.Center )}",
 				State = waits ? $"waiting {m.Queue.Count} / {Needed( m )}" : $"{Left( m )} / {m.Started} dry", Players = waits ? m.Queue.Count : m.In.Count, MaxPlayers = _config.MaxPlayers,
-				Closed = !waits, Private = m.Private, Inside = MatchOf( player ) == m || m.Queue.Contains( player.SteamId ), Room = m.Room } );
+				Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Queue[0] == player.SteamId, Inside = MatchOf( player ) == m || m.Queue.Contains( player.SteamId ), Room = m.Room } );
 		}
 		return list;
 	}
@@ -373,21 +377,40 @@ public class RisingTide : RustPlugin
 	/// <summary>Everyone here has joined: only bots are missing.</summary>
 	bool OnlyBots( TideMatch m ) => m.Fill > 1 && Players.Count() <= m.Queue.Count;
 
+	/// <summary>"together": a party is all there in this match, nobody else to wait for. "start": who opened it does not wait any more.</summary>
+	public override string OnPluginCall( string method, string[] args )
+	{
+		foreach ( var m in _matches )
+		{
+			if ( args.Length == 0 || m.Id != args[0] ) continue;
+			if ( method == "start" ) m.StartsAt = RealTime.Now;
+			if ( method != "together" ) continue;
+			m.Together = true;
+			m.StartsAt = 0f;
+			Lobby();
+		}
+		return null;
+	}
+
+	/// <summary>A private match waits for its friends: who opened it starts it, or 3 minutes do.</summary>
+	bool Held( TideMatch m ) => m.Private && !m.Together && m.StartsAt > RealTime.Now + 5f;
+
 	/// <summary>The pill of those who wait, and the countdown once they are enough.</summary>
 	void Lobby()
 	{
 		foreach ( var m in _matches )
 		{
 			if ( m.Queue.Count < Needed( m ) ) m.StartsAt = 0f;
-			else if ( m.StartsAt == 0f ) m.StartsAt = RealTime.Now + (OnlyBots( m ) ? 5f : _config.LobbySeconds);
+			else if ( m.StartsAt == 0f ) m.StartsAt = RealTime.Now + (OnlyBots( m ) ? 5f : m.Together ? 10f : m.Private ? 180f : _config.LobbySeconds);
 		}
 		foreach ( var p in Players )
 		{
 			var m = QueueOf( p.SteamId );
-			if ( m == null ) { RemoveHud( p, "lobby" ); continue; }
+			if ( m == null ) { RemoveHud( p, "lobby" ); StartCard( p, 0 ); continue; }
 			var enough = m.StartsAt > 0f;
+			StartCard( p, Held( m ) && m.Queue[0] == p.SteamId ? m.Queue.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "waves", IconSize = 20, Row = true, Color = Accent,
-				Text = enough ? "Rising Tide in <b>{time}</b>, " + (m.Queue.Count == 1 ? "1 player" : $"{m.Queue.Count} players") : $"Rising Tide: {m.Queue.Count} / {Needed( m )} players",
+				Text = Held( m ) ? $"Rising Tide, private game: {m.Queue.Count} here" : enough ? "Rising Tide in <b>{time}</b>, " + (m.Queue.Count == 1 ? "1 player" : $"{m.Queue.Count} players") : $"Rising Tide: {m.Queue.Count} / {Needed( m )} players",
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -538,12 +561,54 @@ public class RisingTide : RustPlugin
 			m.Spots.Insert( at, spot.Value );
 		}
 		if ( m.Spots.Count < 40 ) return false;
+		KeepTogether( m );
 		var low = High( m.Spots[0] );
 		var least = Math.Min( 0.5f, (High( Top( m ) ) - low) / (_config.Steps + 1) );   // flat ground: still a rise to see
 		m.Levels.Add( Math.Max( 0f, low - 1f ) );
 		for ( var step = 1; step <= _config.Steps; step++ )
 			m.Levels.Add( Math.Max( m.Levels[step - 1] + least, High( m.Spots[(int)((m.Spots.Count - 1) * 0.97f * step / _config.Steps)] ) ) );
 		return true;
+	}
+
+	/// <summary>Only the largest part of the field one can walk all over: a summit between cliffs would be the marked high ground, where nobody gets. All
+	/// of it when no part is large enough.</summary>
+	void KeepTogether( TideMatch m )
+	{
+		var left = new List<Vector3>( m.Spots );
+		var best = new List<Vector3>();
+		while ( left.Count > best.Count )
+		{
+			var part = new List<Vector3> { left[0] };
+			left.RemoveAt( 0 );
+			for ( var i = 0; i < part.Count; i++ )
+				for ( var j = left.Count - 1; j >= 0; j-- )
+				{
+					if ( Flat( part[i], left[j] ) > WalkMeters || !Walkable( m, part[i], left[j] ) ) continue;
+					part.Add( left[j] );
+					left.RemoveAt( j );
+				}
+			if ( part.Count > best.Count ) best = part;
+		}
+		if ( best.Count < 40 ) return;
+		var kept = new List<Vector3>();
+		foreach ( var spot in m.Spots ) if ( best.Contains( spot ) ) kept.Add( spot );   // the lowest first, still
+		m.Spots = kept;
+	}
+
+	/// <summary>Straight from one to the other, meter by meter: no step up or down steeper than the 45 degrees the bots climb, no wall.
+	/// shortcut: a ledge they could hop on counts as a wall, until a hill loses good ground for it.</summary>
+	bool Walkable( TideMatch m, Vector3 from, Vector3 to )
+	{
+		var steps = (int)Math.Ceiling( Flat( from, to ) );
+		var z = from.z;
+		for ( var i = 1; i <= steps; i++ )
+		{
+			var at = Vector3.Lerp( from, to, (float)i / steps ).WithZ( z );
+			var hit = RoomTrace.RunIn( Scene.Trace.Ray( at + Vector3.Up * 60f, at + Vector3.Down * 60f ).WithoutTags( "player", "trigger", "animal", "ragdoll" ), m.Room.Id );
+			if ( !hit.Hit || hit.StartedSolid || Math.Abs( hit.EndPosition.z - z ) > 39.37f ) return false;
+			z = hit.EndPosition.z;
+		}
+		return Math.Abs( z - to.z ) < 39.37f;   // not under a bridge, nor on a roof
 	}
 
 	/// <summary>A place to start: low, but above the first rise, and far from the others.</summary>
@@ -883,7 +948,11 @@ public class RisingTide : RustPlugin
 
 	void Finish( TideMatch m )
 	{
-		foreach ( var f in new List<TidePlayer>( m.In.Values ) ) Leave( m, f.P );
+		foreach ( var f in new List<TidePlayer>( m.In.Values ) )
+		{
+			Leave( m, f.P );
+			if ( !m.Private && Refusal( f.P ) == "" ) Notify( f.P, new PluginNotice { Id = "invite", Title = "Rising Tide", Text = "Play again?", Icon = "waves", Color = Accent, Seconds = 12f, Accept = "/games play tide", AcceptText = "Play again", RefuseText = "Not now" } );
+		}
 		Close( m );
 	}
 
@@ -952,8 +1021,8 @@ public class RisingTide : RustPlugin
 		m.Room.Watch( player );
 		RemoveStatus( player, "climb" );
 		Feed( m, player.DisplayName, info );
-		if ( m.Started > 1 ) Notify( player, new PluginNotice { Id = "place", Title = $"Place {place} of {m.Started}", Text = $"{KillsOf( fallen )}. Watch the end, or /tide leave: your things wait for you.", Icon = "military_tech", Color = Accent, Seconds = 9f, Sound = "plugin_lose" } );
 		CheckLeft( m );
+		if ( m.Started > 1 ) Notify( player, new PluginNotice { Id = "place", Title = $"Place {place} of {m.Started}", Text = $"{KillsOf( fallen )}.{(m.State == "play" ? " Watch the end, or /tide leave: your things wait for you." : "")}", Icon = "military_tech", Color = Accent, Seconds = 9f, Sound = "plugin_lose" } );
 	}
 
 	/// <summary>They pressed Respawn before the game made them watch.</summary>

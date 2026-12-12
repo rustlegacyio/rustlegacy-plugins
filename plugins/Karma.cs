@@ -337,9 +337,15 @@ public class Karma : RustPlugin
 		_data.Claimed[p.SteamId] = Now();
 		_dirty = true;
 		Save();
-		var lost = 0;
-		foreach ( var item in rank.Kit ) lost += Give( p, item.Item, item.Amount );
-		Notify( p, new PluginNotice { Title = $"{rank.Name} kit", Text = lost > 0 ? "Your inventory is full: not all of it fit" : KitText( rank ), Icon = rank.Icon, Color = rank.Color, Sound = "plugin_coin" } );
+		ItemContainer bag = null;
+		foreach ( var item in rank.Kit )
+		{
+			var left = Give( p, item.Item, item.Amount );
+			if ( left <= 0 || ItemImage( item.Item ) == "" ) continue;
+			if ( bag == null ) bag = RoomOf( p ) != null ? RoomOf( p ).SpawnLootBag( p.WorldPosition + Vector3.Up * 20f, $"{rank.Name} kit", "", 600f, 40 ) : SpawnLootBag( p.WorldPosition + Vector3.Up * 20f, $"{rank.Name} kit", "", 600f, 40 );
+			Give( bag, item.Item, left );
+		}
+		Notify( p, new PluginNotice { Title = $"{rank.Name} kit", Text = bag != null ? "Your inventory is full: the rest is in a bag at your feet" : KitText( rank ), Icon = rank.Icon, Color = rank.Color, Sound = "plugin_coin" } );
 		Mine( p );
 	}
 }

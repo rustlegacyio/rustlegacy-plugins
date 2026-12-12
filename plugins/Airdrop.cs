@@ -1,8 +1,7 @@
 // Airdrop: shows where the supply drops are. When a plane drops a crate, every player gets a chat line with its distance
 // and direction, a marker follows the crate on screen and on the map (G), and the HUD shows the nearest one.
 // Each player picks what they see, kept in plugins/data/Airdrop.json:
-//   /airdrop                  the crates on the island and your settings
-//   /airdrop settings         a menu to switch each part on or off
+//   /airdrop                  a window: the crates on the island, and a switch for each part
 //   /airdrop chat|hud|marker on|off    one part;  /airdrop on|off    all of them
 // Legacy had none of this: players watched the plane and the smoke. Install it only if you want that race shorter.
 // Install: copy this file into the server's data folder, plugins/Airdrop.cs. Server settings: plugins/config/Airdrop.json.
@@ -57,7 +56,7 @@ public class Airdrop : RustPlugin
 		_data = LoadData<AirdropData>();
 		foreach ( var id in _data.Off ) _data.Players[id] = new AirdropPrefs { Chat = false, Hud = false, Marker = false };
 		_data.Off.Clear();
-		AddCommand( "airdrop", OnCommand, "Where the airdrops are, and what you see of them", false, "[settings | on | off | chat|hud|marker on|off]" );
+		AddCommand( "airdrop", OnCommand, "Where the airdrops are, and what you see of them", false, "[on | off | chat|hud|marker on|off]" );
 		AddTile( new PluginTile { Label = "Airdrops", Command = "/airdrop", Icon = "flight", Category = "World", Description = "Where they are" } );
 		foreach ( var crate in Scene.GetAllComponents<SupplyCrate>() ) _crates.Add( crate );   // dropped before a restart of the plugins
 		Every( _config.UpdateSeconds, Refresh );
@@ -92,22 +91,17 @@ public class Airdrop : RustPlugin
 		var b = cmd.Arg( 1 );
 		if ( a == "on" || a == "off" ) { Change( p, "all", a == "on" ); Reply( p, a == "on" ? "Airdrops shown again." : "Airdrops hidden. <b>/airdrop on</b> to see them again." ); return; }
 		if ( (a == "chat" || a == "hud" || a == "marker") && (b == "on" || b == "off") ) { Change( p, a, b == "on" ); Settings( p ); return; }
-		if ( a == "settings" ) { Settings( p ); return; }
-		Prune();
-		if ( _crates.Count == 0 ) Reply( p, "No supply drop on the island right now." );
-		foreach ( var crate in _crates )
-			Reply( p, $"Supply drop <b>{Meters( p.WorldPosition, crate.WorldPosition )} m {Compass( p.WorldPosition, crate.WorldPosition )}</b> (map {MapCell( crate.WorldPosition )})" );
-		var prefs = Prefs( p );
-		Reply( p, $"You see: chat {OnOff( prefs.Chat && _config.ChatOnDrop )}, HUD {OnOff( prefs.Hud && _config.HudText )}, markers {OnOff( prefs.Marker && _config.Markers )}. <b>/airdrop settings</b> to change." );
+		Settings( p );
 	}
 
-	static string OnOff( bool on ) => on ? "<color=#ccff00>on</color>" : "<color=#ff6a4d>off</color>";
-
-	/// <summary>A menu of three switches; a click flips one and shows the menu again.</summary>
+	/// <summary>The crates, and three switches; a click flips one and shows the menu again.</summary>
 	void Settings( RustPlayer p )
 	{
 		var prefs = Prefs( p );
-		var menu = new PluginMenu { Title = "Airdrop", Icon = "flight", Color = "#ccff00", Text = "What you see when a supply drop falls. Saved for your next visits.", KeepOpen = true };
+		Prune();
+		var menu = new PluginMenu { Title = "Airdrop", Icon = "flight", Color = "#ccff00", Text = _crates.Count == 0 ? "No supply drop on the island right now." : "", Footer = "What you see when a supply drop falls is saved for your next visits.", KeepOpen = true };
+		foreach ( var crate in _crates )
+			menu.Buttons.Add( new PluginMenuButton { Group = "On the island", Label = $"{Meters( p.WorldPosition, crate.WorldPosition )} m {Compass( p.WorldPosition, crate.WorldPosition )}", Note = MapCell( crate.WorldPosition ), Icon = "inventory_2" } );
 		menu.Buttons.Add( Switch( "Chat message", "A line when a crate falls", "chat", prefs.Chat, _config.ChatOnDrop ) );
 		menu.Buttons.Add( Switch( "Nearest crate", "Its distance in the top right corner", "hud", prefs.Hud, _config.HudText ) );
 		menu.Buttons.Add( Switch( "Markers", "On your screen, the map and the compass", "marker", prefs.Marker, _config.Markers ) );
@@ -115,8 +109,8 @@ public class Airdrop : RustPlugin
 	}
 
 	static PluginMenuButton Switch( string label, string about, string part, bool on, bool allowed ) => allowed
-		? new PluginMenuButton { Label = label, Description = about, Icon = on ? "check_box" : "check_box_outline_blank", Note = on ? "On" : "Off", Command = $"/airdrop {part} {(on ? "off" : "on")}", Selected = on }
-		: new PluginMenuButton { Label = label, Description = "Off on this server", Icon = "block", Disabled = true };
+		? new PluginMenuButton { Group = "What you see", Label = label, Description = about, Icon = on ? "check_box" : "check_box_outline_blank", Note = on ? "On" : "Off", Command = $"/airdrop {part} {(on ? "off" : "on")}", Selected = on }
+		: new PluginMenuButton { Group = "What you see", Label = label, Description = "Off on this server", Icon = "block", Disabled = true };
 
 	/// <summary>Crates that despawned or were destroyed leave the list (plain loop: RemoveAll takes a Predicate the script
 	/// engine does not pass).</summary>

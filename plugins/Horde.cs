@@ -113,8 +113,10 @@ public class HordePlayer
 	public int Kills { get; set; }
 	/// <summary>Waves cleared in this game.</summary>
 	public int Cleared { get; set; }
-	/// <summary>Fell in this wave: watches until the next.</summary>
+	/// <summary>Fell in this wave, or came during it: watches until the next.</summary>
 	public bool Down { get; set; }
+	/// <summary>Wants the next wave now.</summary>
+	public bool Ready { get; set; }
 	public int Outside { get; set; }
 }
 
@@ -132,8 +134,10 @@ public class HordeMatch
 	public PluginTeam Side { get; set; }
 	/// <summary>The last zombies are outlined.</summary>
 	public bool Marked { get; set; }
-	/// <summary>The time of day picked for it (SkyFields), null: the day.</summary>
+	/// <summary>All that was picked for it, its time of day too (SkyFields); null: the day.</summary>
 	public Dictionary<string, string> Sky { get; set; }
+	/// <summary>Id of the game it is the second try of.</summary>
+	public string After { get; set; } = "";
 	public string Id { get; set; } = "";
 	public PluginRoom Room { get; set; }
 	public PluginZone Field { get; set; }
@@ -179,6 +183,8 @@ public class Horde : RustPlugin
 	readonly Dictionary<string, string> _shown = new Dictionary<string, string>();
 	/// <summary>RealTime of the last call for players.</summary>
 	float _saidAt = -1000f;
+	/// <summary>SteamID → the last game they finished, to play again.</summary>
+	readonly Dictionary<string, HordeMatch> _last = new Dictionary<string, HordeMatch>();
 	int _ticks;
 	readonly List<string> _names = new List<string> { "Bones", "Rusty", "Viper", "Gravel", "Moose", "Ghost", "Dagger", "Tank" };
 
@@ -197,7 +203,7 @@ public class Horde : RustPlugin
 		Define( "Horde Zombie", "Zombie", 80f, 14f, 0.9f, 1f, "" );
 		Define( "Horde Runner", "Fast Zombie", 55f, 10f, 0.75f, 0.95f, "#ff9a8a" );
 		Define( "Horde Brute", "Slow Zombie", 400f, 35f, 1.6f, 1.35f, "#6a7a5a" );
-		AddCommand( "horde", OnCommand, "Survive the zombies together", false, "join | leave | shop | top" );
+		AddCommand( "horde", OnCommand, "Survive the zombies together", false, "join | leave | shop | ready | again | top" );
 		AddTile( new PluginTile { Label = "Horde", Command = "/horde", Icon = "waves", Category = "Play", Description = "Zombies, wave after wave" } );
 		List();
 		foreach ( var p in Players.ToList() ) GiveOld( p );
@@ -283,13 +289,13 @@ public class Horde : RustPlugin
 		} );
 	}
 
-	/// <summary>Nobody comes in during a wave: /horde join then starts another game.</summary>
+	/// <summary>Who comes during a wave watches it, then plays: another game would leave two friends alone.</summary>
 	public override List<PluginMatch> Matches( RustPlayer player )
 	{
 		var list = new List<PluginMatch>();
 		foreach ( var m in _matches )
 			list.Add( new PluginMatch { Id = m.Id, Place = $"{m.Place}, {MapCell( m.Center )}", State = m.State == "wave" ? $"wave {m.Wave}" : m.State == "over" ? "over" : $"before wave {m.Wave + 1}",
-				Players = m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = m.State != "break", Private = m.Private, Inside = MatchOf( player ) == m, Room = m.Room } );
+				Players = m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = m.State == "over", Private = m.Private, Inside = MatchOf( player ) == m, Room = m.Room } );
 		return list;
 	}
 
@@ -319,9 +325,53 @@ public class Horde : RustPlugin
 		int bots;
 		if ( int.TryParse( fill, out bots ) ) m.Fill = bots;
 		m.Place = options["place"];
+		Start( player, m );
+	}
+
+	void Start( RustPlayer player, HordeMatch m )
+	{
 		if ( !Open( m ) ) { Reply( player, "No empty field was found. An admin can place one: /horde here" ); return; }
 		Join( player, m );
 		if ( m.In.Count == 0 ) Close( m );
+	}
+
+	/// <summary>The same game once more; who was in it with them and clicks too joins it.</summary>
+	void Again( RustPlayer p )
+	{
+		var last = _last.ContainsKey( p.SteamId ) ? _last[p.SteamId] : null;
+		if ( last == null || MatchOf( p ) != null ) { ShowGames( p ); return; }
+		foreach ( var m in _matches ) if ( m.After == last.Id && m.State != "over" && m.In.Count < _config.MaxPlayers ) { Join( p, m ); return; }
+		if ( !_config.PlayersCreate && !IsAdmin( p ) ) { PlayGame( p ); return; }
+		var why = Refusal( p );
+		if ( why != "" ) { Reply( p, why ); return; }
+		if ( _matches.Count >= _config.MaxMatches ) { Reply( p, "Too many games are running: join one, or try again later." ); return; }
+		_last.Remove( p.SteamId );   // once: no opening one field after the other
+		Start( p, new HordeMatch { Private = last.Private, Fill = last.Fill, Sky = last.Sky, Place = last.Place, After = last.Id } );
+	}
+
+	/// <summary>Everyone is ready: the next wave at once.</summary>
+	void Ready( RustPlayer p )
+	{
+		var m = MatchOf( p );
+		if ( m == null || m.State != "break" ) { Reply( p, "Only between two waves." ); return; }
+		CloseMenu( p );
+		RemoveButton( p, "ready" );
+		m.In[p.SteamId].Ready = true;
+		StartIfReady( m );
+	}
+
+	void StartIfReady( HordeMatch m )
+	{
+		if ( m.State != "break" || m.Until < RealTime.Now + 3f || ReadyIn( m ) < m.In.Count ) return;
+		m.Until = RealTime.Now + 3f;
+		foreach ( var p in Audience( m ) ) _shown.Remove( p.SteamId );   // the card counts down by itself
+	}
+
+	int ReadyIn( HordeMatch m )
+	{
+		var n = 0;
+		foreach ( var f in m.In.Values ) if ( f.Ready ) n++;
+		return n;
 	}
 
 	// ------------------------------------------------------------------ commands
@@ -334,6 +384,8 @@ public class Horde : RustPlugin
 		else if ( what == "leave" ) OnMatchLeave( p );
 		else if ( what == "shop" ) Shop( p );
 		else if ( what == "buy" ) Buy( p, cmd.Arg( 1 ) );
+		else if ( what == "ready" ) Ready( p );
+		else if ( what == "again" ) Again( p );
 		else if ( what == "top" ) Top( p );
 		else if ( what == "settings" && IsAdmin( p ) ) Settings( p, false );
 		else if ( what == "here" && IsAdmin( p ) )
@@ -411,6 +463,7 @@ public class Horde : RustPlugin
 			var offer = _config.Shop[i];
 			menu.Buttons.Add( new PluginMenuButton { Label = Pack( offer ), Item = offer.Item, Note = $"{offer.Price:#,0}", Disabled = !open || points < offer.Price, Command = $"/horde buy {i}" } );
 		}
+		if ( open && !m.In[p.SteamId].Ready ) menu.Buttons.Add( new PluginMenuButton { Label = "Ready for the next wave", Icon = "play_arrow", Bottom = true, Command = "/horde ready" } );
 		ShowMenu( p, menu );
 	}
 
@@ -534,7 +587,12 @@ public class Horde : RustPlugin
 			m.BossHealth = 600f + fighters * 400f + m.Wave * 60f;
 			m.Coming.Insert( 0, Boss );
 		}
-		foreach ( var f in m.In.Values ) CloseMenu( f.P );
+		foreach ( var f in m.In.Values )
+		{
+			f.Ready = false;
+			CloseMenu( f.P );
+			RemoveButton( f.P, "ready" );
+		}
 		m.Room.NotifyAll( new PluginNotice { Id = "wave", Style = "banner", Place = "top", Title = $"Wave {m.Wave}", Text = boss ? "A giant bear leads them" : $"{count} zombies", Icon = boss ? "pets" : "local_fire_department",
 			Color = boss ? "#ff5040" : Accent, Seconds = 5f, Sound = boss ? "plugin_siren" : "plugin_horn" } );
 	}
@@ -559,6 +617,7 @@ public class Horde : RustPlugin
 				}
 			}
 			if ( f.Down || f.P.IsDead ) Enter( m, f );
+			SetButton( f.P, "ready", "Ready", "/horde ready", 4 );
 			if ( cleared ) After( 0.5f, () => { if ( MatchOf( f.P ) == m && ShopOpen( f.P, m ) ) Shop( f.P ); } );   // who was dead has respawned; not with zombies still around
 		}
 		SaveData( _data );
@@ -780,6 +839,7 @@ public class Horde : RustPlugin
 		var title = m.State == "wave" ? $"Wave {m.Wave}" : $"Wave {m.Wave + 1} in";
 		var rows = new List<string>();
 		if ( m.State == "wave" ) rows.Add( $"Zombies left|{Left( m )}" );
+		else if ( m.In.Count > 0 ) rows.Add( $"Ready (N)|{ReadyIn( m )} / {m.In.Count}" );
 		if ( m.In.ContainsKey( p.SteamId ) ) rows.Add( $"Points|<color={Accent}>{m.In[p.SteamId].Points:#,0}</color>" );
 		foreach ( var other in m.In.Values )
 			if ( other.P != p && rows.Count < 9 ) rows.Add( $"{Short( other.P.DisplayName )}|{(other.Down ? "<color=#ff5040>down</color>" : $"{other.Kills} {(other.Kills == 1 ? "kill" : "kills")}")}" );
@@ -818,6 +878,7 @@ public class Horde : RustPlugin
 			{
 				var f = m.In[p.SteamId];
 				text = $"{Waves( f.Cleared )} cleared, {f.Kills} {(f.Kills == 1 ? "kill" : "kills")}. ";
+				if ( !stopped && MatchIn( "party", p ) == null ) _last[p.SteamId] = m;   // an evening goes on with its own window
 			}
 			Notify( p, new PluginNotice { Id = "wave", Style = "banner", Place = "top", Title = stopped ? "An admin stopped the game" : $"The horde won at wave {m.Wave}", Text = text + "Back home in {time}", Icon = "emoji_events", Color = "#ff5040", Seconds = 7f, Sound = "plugin_lose" } );
 		}
@@ -835,8 +896,22 @@ public class Horde : RustPlugin
 			m.Room.Remove( f.P );
 			TakeOut( f.P, m );
 			Reward( m, f, false );
+			if ( _last.ContainsKey( f.P.SteamId ) && _last[f.P.SteamId] == m ) Result( m, f );
 		}
 		Close( m );
+	}
+
+	/// <summary>At home, with the button to go again.</summary>
+	void Result( HordeMatch m, HordePlayer f )
+	{
+		var counts = !m.Private && !m.Helped;
+		var menu = new PluginMenu { Title = $"The horde won at wave {m.Wave}", Icon = "waves", Color = Accent, Text = counts ? "" : m.Helped ? "With bots, nothing counts for the best survivors." : "A private game does not count for the best survivors." };
+		menu.Stats.Add( new PluginMenuStat { Label = "Waves cleared", Value = f.Cleared.ToString(), Icon = "waves", Color = Accent } );
+		menu.Stats.Add( new PluginMenuStat { Label = "Kills", Value = f.Kills.ToString(), Icon = "my_location", Color = "#ff5040" } );
+		menu.Stats.Add( new PluginMenuStat { Label = "My best", Value = Best( f.P.SteamId ).ToString(), Icon = "military_tech", Color = "#ffd200" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = "Play again", Icon = "restart_alt", Color = Accent, Bottom = true, Command = "/horde again" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = "Best survivors", Icon = "emoji_events", Bottom = true, Command = "/horde top" } );
+		ShowMenu( f.P, menu );
 	}
 
 	/// <summary>Once they are out of the room, with their own things. <paramref name="gone"/>: they leave the server, the game keeps those
@@ -901,7 +976,16 @@ public class Horde : RustPlugin
 		SaveData( _data );
 		m.In[p.SteamId] = new HordePlayer { P = p };
 		m.Side.Add( p );
+		if ( m.State == "wave" )
+		{
+			m.In[p.SteamId].Down = true;
+			p.Teleport( Spot( m ) );
+			m.Room.Watch( p );
+			Notify( p, new PluginNotice { Title = $"Wave {m.Wave} is on", Text = "You fight from the next one", Icon = "waves", Color = Accent, Seconds = 6f } );
+			return;
+		}
 		Enter( m, m.In[p.SteamId] );
+		SetButton( p, "ready", "Ready", "/horde ready", 4 );
 		// once a minute at most: joining and leaving in a loop must not fill the chat
 		if ( m.Private || m.In.Count > 1 || RealTime.Now - _saidAt < 60f ) return;
 		_saidAt = RealTime.Now;
@@ -917,6 +1001,8 @@ public class Horde : RustPlugin
 		m.In.Remove( p.SteamId );
 		HideCard( p );
 		CloseMenu( p );
+		RemoveButton( p, "ready" );
+		StartIfReady( m );
 	}
 
 	long LastWipe()

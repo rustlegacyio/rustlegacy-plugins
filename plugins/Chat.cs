@@ -103,8 +103,9 @@ public class Chat : RustPlugin
 		string last = words.Count > 1 ? words[words.Count - 1] : "";
 		if ( int.TryParse( last, out minutes ) ) words.RemoveAt( words.Count - 1 );
 		else minutes = 60;
-		var target = words.Count > 0 ? FindPlayer( string.Join( " ", words ) ) : null;
-		if ( target == null ) { Reply( cmd.Player, "Usage: /mute <player> [minutes]" ); return; }
+		if ( words.Count == 0 ) { Reply( cmd.Player, "Usage: /mute <player> [minutes]" ); return; }
+		var target = FindPlayer( string.Join( " ", words ) );
+		if ( target == null ) { Reply( cmd.Player, "No such player online: their name or SteamID." ); return; }
 		_data.Muted[target.SteamId] = Now() + Math.Max( 1, minutes ) * 60L;
 		SaveData( _data );
 		Reply( cmd.Player, $"{target.DisplayName} is muted for {Math.Max( 1, minutes )} min." );
@@ -113,10 +114,24 @@ public class Chat : RustPlugin
 
 	void OnUnmute( ChatCommand cmd )
 	{
-		var target = cmd.Args.Length > 0 ? FindPlayer( string.Join( " ", cmd.Args ) ) : null;
-		if ( target == null || !_data.Muted.Remove( target.SteamId ) ) { Reply( cmd.Player, "Usage: /unmute <player> (someone muted)" ); return; }
+		var who = string.Join( " ", cmd.Args );
+		var target = who != "" ? FindPlayer( who ) : null;
+		if ( !_data.Muted.Remove( target != null ? target.SteamId : who ) ) { Reply( cmd.Player, $"Usage: /unmute <player or SteamID>. {StillMuted()}" ); return; }
 		SaveData( _data );
-		Reply( cmd.Player, $"{target.DisplayName} can talk again." );
-		Reply( target, "You can talk again." );
+		Reply( cmd.Player, $"{(target != null ? target.DisplayName : who)} can talk again." );
+		if ( target != null ) Reply( target, "You can talk again." );
+	}
+
+	/// <summary>A muted player who left has only their SteamID.</summary>
+	string StillMuted()
+	{
+		var names = new List<string>();
+		foreach ( var id in _data.Muted.Keys )
+		{
+			if ( _data.Muted[id] <= Now() ) continue;
+			var online = FindPlayer( id );
+			names.Add( online != null ? online.DisplayName : id );
+		}
+		return names.Count == 0 ? "Nobody is muted." : $"Muted: {string.Join( ", ", names )}.";
 	}
 }

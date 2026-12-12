@@ -41,13 +41,14 @@ public class BrConfig
 	public int MinPlayers { get; set; } = 4;
 	public int MaxPlayers { get; set; } = 30;
 	/// <summary>Bots fill a match up to this many fighters; who creates one can change it. 0: no bots.</summary>
-	public int Bots { get; set; } = 0;
+	public int Bots { get; set; } = 12;
 	/// <summary>Bots in all the matches together.</summary>
 	public int MaxBots { get; set; } = 24;
 	/// <summary>0 (poor) to 1 (deadly).</summary>
 	public float BotAccuracy { get; set; } = 0.35f;
 	public float LobbySeconds { get; set; } = 45f;
-	/// <summary>Meters from the middle of the zone to its wall, at the start and at the end.</summary>
+	/// <summary>Meters from the middle of the zone to its wall, at the start and at the end. Fewer than 20 fighters start in a smaller one, down to
+	/// half of it, that closes faster.</summary>
 	public float Radius { get; set; } = 350f;
 	public float LastRadius { get; set; } = 10f;
 	/// <summary>Minutes to get from one to the other, in that many steps.</summary>
@@ -131,6 +132,8 @@ public class BrMatch
 	public string State { get; set; } = "wait";
 	/// <summary>On invitation: no prize, nothing for the best survivors, nothing said to the others.</summary>
 	public bool Private { get; set; }
+	/// <summary>An evening of Party plays it: they are all there.</summary>
+	public bool Together { get; set; }
 	/// <summary>"Random" until it starts; Vote: those who wait choose.</summary>
 	public string Place { get; set; } = "Random";
 	public PlaceVote Vote { get; set; }
@@ -151,6 +154,8 @@ public class BrMatch
 	/// <summary>Players at the start.</summary>
 	public int Real { get; set; }
 	public Vector3 Center { get; set; }
+	/// <summary>Meters of the circle at the start, for this many fighters.</summary>
+	public float Radius { get; set; }
 	public PluginZone Zone { get; set; }
 	/// <summary>The circle to come: it only shows on the minimaps.</summary>
 	public PluginZone NextZone { get; set; }
@@ -233,9 +238,12 @@ public class LastStanding : RustPlugin
 	int Needed( BrMatch m ) => m.Fill > 1 ? 1 : m.Private ? 2 : _config.MinPlayers;
 	/// <summary>It counts for the prize and the best survivors.</summary>
 	bool Ranked( BrMatch m ) => !m.Private && m.Real >= Math.Max( 2, _config.PrizePlayers );
-	float StepSeconds() => Math.Max( 10f, _config.Minutes * 60f / _config.Steps );
+	/// <summary>As much ground for each fighter, bots too, whatever their number: four in the circle of twenty would never meet.</summary>
+	float RadiusFor( BrMatch m, int players ) => Math.Max( 50f, _config.Radius * Math.Clamp( MathF.Sqrt( Math.Max( players, Math.Min( m.Fill, _config.MaxBots ) ) / 20f ), 0.5f, 1f ) );
+	/// <summary>A smaller circle takes as much less time to close.</summary>
+	float StepSeconds( BrMatch m ) => Math.Max( 10f, _config.Minutes * 60f / _config.Steps * m.Radius / _config.Radius );
 	/// <summary>Meters of the circle once that step has closed.</summary>
-	float RadiusAt( int step ) => _config.Radius + (_config.LastRadius - _config.Radius) * Math.Min( step, _config.Steps ) / _config.Steps;
+	float RadiusAt( BrMatch m, int step ) => m.Radius + (Math.Min( _config.LastRadius, m.Radius ) - m.Radius) * Math.Min( step, _config.Steps ) / _config.Steps;
 
 	/// <summary>The match this player is in, fallen or not, null: none. Out of the room by something else, they already have their own things.</summary>
 	BrMatch MatchOf( RustPlayer p )
@@ -311,9 +319,9 @@ public class LastStanding : RustPlugin
 		foreach ( var m in _matches )
 		{
 			var waits = m.Room == null;
-			list.Add( new PluginMatch { Id = m.Id, Mode = $"{(int)_config.Radius} m", Place = m.Vote != null ? "Vote" : waits ? m.Place : $"{m.Place}, {MapCell( m.Center )}",
+			list.Add( new PluginMatch { Id = m.Id, Mode = $"{(int)(waits ? RadiusFor( m, m.Queue.Count ) : m.Radius)} m", Place = m.Vote != null ? "Vote" : waits ? m.Place : $"{m.Place}, {MapCell( m.Center )}",
 				State = waits ? $"waiting {m.Queue.Count} / {Needed( m )}" : $"{Left( m )} / {m.Started} standing", Players = waits ? m.Queue.Count : m.In.Count, MaxPlayers = _config.MaxPlayers,
-				Closed = !waits, Private = m.Private, Inside = MatchOf( player ) == m || m.Queue.Contains( player.SteamId ), Room = m.Room } );
+				Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Queue[0] == player.SteamId, Inside = MatchOf( player ) == m || m.Queue.Contains( player.SteamId ), Room = m.Room } );
 		}
 		return list;
 	}
@@ -472,21 +480,40 @@ public class LastStanding : RustPlugin
 	/// <summary>Everyone here has joined and voted: only bots are missing.</summary>
 	bool OnlyBots( BrMatch m ) => m.Fill > 1 && Players.Count() <= m.Queue.Count && (m.Vote == null || m.Vote.AllVoted( m.Queue ));
 
+	/// <summary>"together": a party is all there in this match, nobody else to wait for. "start": who opened it does not wait any more.</summary>
+	public override string OnPluginCall( string method, string[] args )
+	{
+		foreach ( var m in _matches )
+		{
+			if ( args.Length == 0 || m.Id != args[0] ) continue;
+			if ( method == "start" ) m.StartsAt = RealTime.Now;
+			if ( method != "together" ) continue;
+			m.Together = true;
+			m.StartsAt = 0f;
+			Lobby();
+		}
+		return null;
+	}
+
+	/// <summary>A private match waits for its friends: who opened it starts it, or 3 minutes do.</summary>
+	bool Held( BrMatch m ) => m.Private && !m.Together && m.StartsAt > RealTime.Now + 5f;
+
 	/// <summary>The pill of those who wait, and the countdown once they are enough.</summary>
 	void Lobby()
 	{
 		foreach ( var m in _matches )
 		{
 			if ( m.Queue.Count < Needed( m ) ) m.StartsAt = 0f;
-			else if ( m.StartsAt == 0f ) m.StartsAt = RealTime.Now + (OnlyBots( m ) ? 5f : _config.LobbySeconds);
+			else if ( m.StartsAt == 0f ) m.StartsAt = RealTime.Now + (OnlyBots( m ) ? 5f : m.Together ? 10f : m.Private ? 180f : _config.LobbySeconds);
 		}
 		foreach ( var p in Players )
 		{
 			var m = QueueOf( p.SteamId );
-			if ( m == null ) { RemoveHud( p, "lobby" ); continue; }
+			if ( m == null ) { RemoveHud( p, "lobby" ); StartCard( p, 0 ); continue; }
 			var enough = m.StartsAt > 0f;
+			StartCard( p, Held( m ) && m.Queue[0] == p.SteamId ? m.Queue.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "local_fire_department", IconSize = 20, Row = true, Color = Accent,
-				Text = enough ? "Last Standing in <b>{time}</b>, " + (m.Queue.Count == 1 ? "1 player" : $"{m.Queue.Count} players") : $"Last Standing: {m.Queue.Count} / {Needed( m )} players",
+				Text = Held( m ) ? $"Last Standing, private game: {m.Queue.Count} here" : enough ? "Last Standing in <b>{time}</b>, " + (m.Queue.Count == 1 ? "1 player" : $"{m.Queue.Count} players") : $"Last Standing: {m.Queue.Count} / {Needed( m )} players",
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -521,6 +548,7 @@ public class LastStanding : RustPlugin
 		}
 		m.Queue.Clear();
 		m.StartsAt = 0f;
+		m.Radius = RadiusFor( m, ready.Count );
 		if ( !enough || !Open( m ) )
 		{
 			foreach ( var p in ready )
@@ -537,7 +565,7 @@ public class LastStanding : RustPlugin
 		foreach ( var p in ready ) TakeIn( m, p );
 		m.Real = m.In.Count;
 		if ( m.Real == 0 ) { Close( m ); return; }
-		m.Plane = m.Room.SpawnPlane( m.Center, _config.Radius * JumpPart, Game.Random.Float( 0f, 360f ), PlaneSpeed );
+		m.Plane = m.Room.SpawnPlane( m.Center, m.Radius * JumpPart, Game.Random.Float( 0f, 360f ), PlaneSpeed );
 		AddBots( m );
 		m.Started = m.Real + m.Bots.Count;
 		SpawnCrates( m );
@@ -549,14 +577,14 @@ public class LastStanding : RustPlugin
 		}
 		After( 45f, () => { foreach ( var p in ready ) RemoveHud( p, "legend" ); } );
 		// the first wait begins when the last ones jump: 300 m to reach the circle, then across it
-		m.Until = RealTime.Now + (300f + _config.Radius * JumpPart * 2f) / PlaneSpeed + StepSeconds() * 0.6f;
+		m.Until = RealTime.Now + (300f + m.Radius * JumpPart * 2f) / PlaneSpeed + StepSeconds( m ) * 0.6f;
 		if ( m.Real > 1 && !m.Private ) Broadcast( $"<color={Accent}><b>Last Standing</b></color> started in {MapCell( m.Center )} with {m.Real} players. <b>/br</b> to watch, <b>/br join</b> for the next one." );
 	}
 
 	/// <summary>No place in the plane: by parachute over a free spot, else on it.</summary>
 	void DropIn( BrMatch m, RustPlayer p )
 	{
-		var spot = m.Room.FreeSpot( m.Center, _config.Radius * 0.85f );
+		var spot = m.Room.FreeSpot( m.Center, m.Radius * 0.85f );
 		var at = spot == null ? m.Center : spot.Value;
 		p.Teleport( at + Vector3.Up * 300f * 39.37f );
 		if ( !Parachute( p ) ) p.Teleport( at + Vector3.Up * 10f );
@@ -574,17 +602,17 @@ public class LastStanding : RustPlugin
 			return false;
 		}
 		// not solid: who lands outside walks in. 200 m high: the gas stays under the plane
-		m.Zone = m.Room.AddZone( "field", m.Center, _config.Radius, 200f );
+		m.Zone = m.Room.AddZone( "field", m.Center, m.Radius, 200f );
 		m.Zone.Gas = "#7d8d4a";   // over the whole island, for this room only
 		m.Zone.MapColor = "#9be04a";
 		m.Zone.NoRadiation = true;
 		m.Room.WatchFly = m.Zone;
-		m.NextZone = m.Room.AddZone( "next", m.Center, RadiusAt( 1 ), 200f );
+		m.NextZone = m.Room.AddZone( "next", m.Center, RadiusAt( m, 1 ), 200f );
 		m.NextZone.MapColor = "#ffffff";
 		m.Room.SetSky( m.Sky );
 		m.Room.SetGrass( false );
 		m.Room.NoWear = true;
-		m.Room.Populate( m.Center, _config.Radius );
+		m.Room.Populate( m.Center, m.Radius );
 		return true;
 	}
 
@@ -602,7 +630,7 @@ public class LastStanding : RustPlugin
 			if ( spot == null ) continue;
 			var land = 0;
 			for ( var side = 0; side < 8; side++ )
-				if ( m.Room.FreeSpot( spot.Value + Rotation.FromYaw( side * 45f ).Forward * _config.Radius * 0.7f * 39.37f, 25f ) != null ) land++;
+				if ( m.Room.FreeSpot( spot.Value + Rotation.FromYaw( side * 45f ).Forward * m.Radius * 0.7f * 39.37f, 25f ) != null ) land++;
 			if ( land < 6 ) continue;
 			m.Center = spot.Value;
 			return true;
@@ -629,7 +657,7 @@ public class LastStanding : RustPlugin
 		var count = Math.Clamp( _config.Crates + _config.CratesPerPlayer * m.Started, 0, 200 );
 		for ( var i = 0; i < count; i++ )
 		{
-			var spot = m.Room.FreeSpot( m.Center, _config.Radius * 0.95f );
+			var spot = m.Room.FreeSpot( m.Center, m.Radius * 0.95f );
 			if ( spot == null ) continue;
 			var draw = Game.Random.Int( 1, total );
 			foreach ( var kind in _config.Loot )
@@ -661,7 +689,7 @@ public class LastStanding : RustPlugin
 		{
 			var name = _names[i];
 			m.Bots[name] = new BrBot();
-			After( (300f + _config.Radius * JumpPart * 2f * (i + Game.Random.Float( 0.2f, 0.8f )) / count) / PlaneSpeed, () => { if ( m.State == "play" ) Jump( m, name ); } );
+			After( (300f + m.Radius * JumpPart * 2f * (i + Game.Random.Float( 0.2f, 0.8f )) / count) / PlaneSpeed, () => { if ( m.State == "play" ) Jump( m, name ); } );
 		}
 	}
 
@@ -670,12 +698,12 @@ public class LastStanding : RustPlugin
 	{
 		var flying = m.Plane != null && m.Plane.IsValid();
 		var from = flying ? m.Plane.Exit : m.Center;
-		var spot = m.Room.FreeSpot( from, flying ? 120f : _config.Radius * 0.8f );
-		if ( spot == null || Flat( spot.Value, m.Center ) > _config.Radius * 0.9f ) spot = m.Room.FreeSpot( m.Center, _config.Radius * 0.5f );
+		var spot = m.Room.FreeSpot( from, flying ? 120f : m.Radius * 0.8f );
+		if ( spot == null || Flat( spot.Value, m.Center ) > m.Radius * 0.9f ) spot = m.Room.FreeSpot( m.Center, m.Radius * 0.5f );
 		var at = spot == null ? m.Center : spot.Value;
 		var rock = new Dictionary<string, int>();
 		rock["Rock"] = 1;
-		DefineBot( new PluginBot { Name = name, Behavior = "fighter", Kit = rock, Range = _config.Radius, Accuracy = _config.BotAccuracy } );
+		DefineBot( new PluginBot { Name = name, Behavior = "fighter", Kit = rock, Range = m.Radius, Accuracy = _config.BotAccuracy } );
 		var bot = m.Room.SpawnBot( name, at, Game.Random.Float( 0f, 360f ) );
 		if ( bot == null )
 		{
@@ -701,7 +729,7 @@ public class LastStanding : RustPlugin
 	void Lead( BrMatch m, BrBot b )
 	{
 		var bot = b.Body;
-		var next = Math.Min( m.Zone.Radius, m.Closing ? RadiusAt( m.Step ) : RadiusAt( m.Step + 1 ) );
+		var next = Math.Min( m.Zone.Radius, m.Closing ? RadiusAt( m, m.Step ) : RadiusAt( m, m.Step + 1 ) );
 		bot.FightRange = Math.Max( 5f, m.Zone.Radius );
 		var gas = Flat( bot.WorldPosition, m.Center ) > m.Zone.Radius;
 		bot.Rush = gas || bot.Weapon == null;
@@ -865,7 +893,7 @@ public class LastStanding : RustPlugin
 	/// for who has it in sight, until they are next to it.</summary>
 	void Guide( BrMatch m, RustPlayer p )
 	{
-		SetMinimap( p, new PluginMinimap { Meters = Math.Max( 160f, m.Step > 0 ? RadiusAt( m.Step - 1 ) * 2.4f : _config.Radius * 2.4f ), Monuments = false, Beds = false } );
+		SetMinimap( p, new PluginMinimap { Meters = Math.Max( 160f, m.Step > 0 ? RadiusAt( m, m.Step - 1 ) * 2.4f : m.Radius * 2.4f ), Monuments = false, Beds = false } );
 		SetCompass( p, true );
 		var before = _icons.ContainsKey( p.SteamId ) ? _icons[p.SteamId] : new List<string>();
 		var now = new List<string>();
@@ -932,17 +960,17 @@ public class LastStanding : RustPlugin
 	/// <summary>Wait, closing, wait... Each step waits 60 % of its time. After the last one the circle closes for good: no match lasts for ever.</summary>
 	void Next( BrMatch m )
 	{
-		var seconds = StepSeconds();
+		var seconds = StepSeconds( m );
 		m.Closing = !m.Closing;
 		if ( !m.Closing )
 		{
-			m.NextZone.Radius = m.Step >= _config.Steps ? 0.1f : RadiusAt( m.Step + 1 );
+			m.NextZone.Radius = m.Step >= _config.Steps ? 0.1f : RadiusAt( m, m.Step + 1 );
 			m.Until = RealTime.Now + seconds * 0.6f;
 			return;
 		}
 		m.Step++;
 		var last = m.Step > _config.Steps;
-		var radius = last ? 0f : RadiusAt( m.Step );
+		var radius = last ? 0f : RadiusAt( m, m.Step );
 		m.Until = RealTime.Now + (last ? 3600f : seconds * 0.4f);
 		m.Zone.Shrink( radius, seconds * 0.4f );
 		m.Room.NotifyAll( new PluginNotice { Id = "wall", Title = last ? "The circle closes for good" : "The wall is closing", Text = last ? "Finish it" : $"Down to {(int)radius} m", Icon = "warning", Color = Accent, Seconds = 5f, Sound = "plugin_alarm" } );
@@ -953,7 +981,7 @@ public class LastStanding : RustPlugin
 	/// <summary>In the circle that comes after its landing, near the middle: its crates fall up to 120 m apart.</summary>
 	void Airdrop( BrMatch m )
 	{
-		var circle = RadiusAt( m.Step + (int)Math.Ceiling( AirdropSeconds / StepSeconds() ) );
+		var circle = RadiusAt( m, m.Step + (int)Math.Ceiling( AirdropSeconds / StepSeconds( m ) ) );
 		var spot = m.Room.FreeSpot( m.Center, circle * 0.5f );
 		var at = spot == null ? m.Center : spot.Value;
 		m.Room.CallAirdrop( at );
@@ -994,7 +1022,7 @@ public class LastStanding : RustPlugin
 			ClearArrows( p );
 			var won = winner != null && winner.P == p;
 			var kills = m.In.ContainsKey( p.SteamId ) ? $"{KillsOf( m.In[p.SteamId] )}, back" : "Back";
-			Notify( p, new PluginNotice { Id = "br", Style = "banner", Place = "top", Title = won ? "You are the last one standing" : winner != null ? $"{winner.P.DisplayName} is the last one standing" : m.Bots.Count > 0 && Standing( m ).Count == 0 ? "The bots win" : "The match is over", Text = kills + " home in {time}", Icon = "emoji_events", Color = won ? "#ffd200" : Accent, Seconds = 8f, Sound = won ? "" : "plugin_lose" } );
+			Notify( p, new PluginNotice { Id = "br", Style = "banner", Place = "top", Title = won ? "You are the last one standing" : winner != null ? $"{winner.P.DisplayName} is the last one standing" : m.Bots.Count > 0 && Standing( m ).Count == 0 ? "The bots win" : "The match is over", Text = kills + " home in {time}", Icon = "emoji_events", Color = won ? "#ffd200" : Accent, Seconds = 8f, Sound = won ? "plugin_win" : "plugin_lose" } );
 		}
 		if ( winner != null && Ranked( m ) )
 		{
@@ -1015,6 +1043,7 @@ public class LastStanding : RustPlugin
 		{
 			Leave( m, f.P );
 			PayOwed( f.P );
+			if ( !m.Private && Refusal( f.P ) == "" ) Notify( f.P, new PluginNotice { Id = "invite", Title = "Last Standing", Text = "Play again?", Icon = "local_fire_department", Color = Accent, Seconds = 12f, Accept = "/games play br", AcceptText = "Play again", RefuseText = "Not now" } );
 		}
 		Close( m );
 	}
@@ -1171,8 +1200,8 @@ public class LastStanding : RustPlugin
 		m.Room.Watch( player );
 		ClearGas( player );
 		Feed( m, player.DisplayName, info, fallen.InGas );
-		if ( m.Started > 1 ) Notify( player, new PluginNotice { Id = "place", Title = $"Place {place} of {m.Started}", Text = $"{KillsOf( fallen )}. Watch the end, or /br leave: your things wait for you.", Icon = "military_tech", Color = Accent, Seconds = 9f, Sound = "plugin_lose" } );
 		CheckLeft( m );
+		if ( m.Started > 1 ) Notify( player, new PluginNotice { Id = "place", Title = $"Place {place} of {m.Started}", Text = $"{KillsOf( fallen )}.{(m.State == "play" ? " Watch the end, or /br leave: your things wait for you." : "")}", Icon = "military_tech", Color = Accent, Seconds = 9f, Sound = "plugin_lose" } );
 	}
 
 	/// <summary>They pressed Respawn before the game made them watch.</summary>

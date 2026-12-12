@@ -1,11 +1,12 @@
 // CaptureTheFlag: Red against Blue. /ctf opens the Games window: join a match, watch one, or create yours. Walk into the enemy flag to
 // take it, bring it to your own flag to score. The carrier glows through walls for everyone; killed, they drop the flag, which goes home
-// when a teammate touches it or after 30 seconds. First team to 3 captures, or the best score after 10 minutes. No friendly fire, the
+// when a teammate touches it or after 30 seconds. First team to 3 captures, or the best score after 10 minutes; after a draw the next capture
+// wins, for 2 minutes at most. No friendly fire, the
 // same kit for all, endless ammo, smoke grenades and wooden barricades to cross the field. A kill gives a medkit, 5 and 7 in a row a sight
 // and a laser, lost with your life. Killed, you come back as a ghost, unarmed, until the countdown ends.
 // A match waits for enough players, who go on with their survival meanwhile. Several run at once, even in the same place: each has its
 // own room (PluginRoom), that the island and the other matches never see, hear or touch.
-// Bots can fill both teams: they attack, defend and carry the flags. With them one player is enough, but the prize and the ranking only
+// Bots fill both teams: they attack, defend and carry the flags. With them one player is enough, but the prize and the ranking only
 // count players.
 // Your own inventory and health are put aside when the match starts and given back at the end, when you leave, when you disconnect and
 // after a crash; you come back where you were.
@@ -41,7 +42,7 @@ public class CtfConfig
 	public int MinPlayers { get; set; } = 2;
 	public int MaxPlayers { get; set; } = 20;
 	/// <summary>Bots fill a match up to this many fighters, and leave as players come in; who creates one can change it. 0: no bots.</summary>
-	public int Bots { get; set; } = 0;
+	public int Bots { get; set; } = 8;
 	/// <summary>Bots in all the matches together.</summary>
 	public int MaxBots { get; set; } = 24;
 	/// <summary>0 (poor) to 1 (deadly).</summary>
@@ -152,8 +153,10 @@ public class CtfField
 
 public class CtfMatch
 {
-	/// <summary>The time of day picked for it (SkyFields), null: the day.</summary>
-	public Dictionary<string, string> Sky { get; set; }
+	/// <summary>What its creator chose: the time of day (SkyFields), and all of it again for the next one; null: started by an admin's command.</summary>
+	public Dictionary<string, string> Options { get; set; }
+	/// <summary>The match this one follows, "": none. Its players find each other here.</summary>
+	public string Follows { get; set; } = "";
 	public string Id { get; set; } = "";
 	/// <summary>Null until the match starts.</summary>
 	public PluginRoom Room { get; set; }
@@ -161,6 +164,8 @@ public class CtfMatch
 	public string State { get; set; } = "wait";
 	/// <summary>On invitation: no prize, nothing for the best players, nothing said to the others.</summary>
 	public bool Private { get; set; }
+	/// <summary>An evening of Party plays it: they are all there.</summary>
+	public bool Together { get; set; }
 	/// <summary>"Random" until it starts; Vote: those who wait choose.</summary>
 	public string Place { get; set; } = "Random";
 	public PlaceVote Vote { get; set; }
@@ -186,6 +191,10 @@ public class CtfMatch
 	public int Most { get; set; }
 	public float StartsAt { get; set; }
 	public float EndsAt { get; set; }
+	/// <summary>Told that one minute is left.</summary>
+	public bool Warned { get; set; }
+	/// <summary>A draw at the end of the time: the next capture wins.</summary>
+	public bool Sudden { get; set; }
 }
 
 public class CaptureTheFlag : RustPlugin
@@ -195,6 +204,7 @@ public class CaptureTheFlag : RustPlugin
 	const string BarricadeModel = "models/legacy/barricade_fence_deployable/barricade_fence_deployable.vmdl";
 	/// <summary>Meters from a flag to the wall behind it: they come back up to 8 m around it.</summary>
 	const float BehindFlag = 12f;
+	const float SuddenSeconds = 120f;
 	const string ServerBases = "Server bases";
 	/// <summary>Ground picked by the match itself, different each time.</summary>
 	const string Anywhere = "Anywhere";
@@ -225,6 +235,8 @@ public class CaptureTheFlag : RustPlugin
 	/// <summary>RealTime of the last call for players.</summary>
 	float _saidAt = -1000f;
 	int _ticks;
+	/// <summary>SteamID → the last public match they played to its end.</summary>
+	readonly Dictionary<string, CtfMatch> _played = new Dictionary<string, CtfMatch>();
 	readonly List<string> _names = new List<string> { "Bones", "Rusty", "Viper", "Gravel", "Moose", "Ghost", "Dagger", "Tank", "Pixel", "Scrap", "Wolf", "Nails" };
 
 	public override string TileNote( RustPlayer player )
@@ -258,7 +270,7 @@ public class CaptureTheFlag : RustPlugin
 		Every( 0.25f, Tick );   // walking into a flag: a second would miss a runner
 	}
 
-	string ColorOf( string team ) => team == "Red" ? "#ff5040" : "#40a0ff";
+	string ColorOf( string team ) => team == "Red" ? "#ff5040" : team == "Blue" ? "#40a0ff" : Accent;
 	string Short( string name ) => (name.Length > 16 ? name.Substring( 0, 16 ) : name).Replace( "|", " " );
 	int Count( Dictionary<string, int> table, string id ) => table.ContainsKey( id ) ? table[id] : 0;
 	CtfFlag FlagOf( CtfMatch m, string team ) => team == "Red" ? m.Red : m.Blue;
@@ -271,12 +283,24 @@ public class CaptureTheFlag : RustPlugin
 		return new List<string>( (names ?? "").Split( '\n', StringSplitOptions.RemoveEmptyEntries ) );
 	}
 
-	/// <summary>MapMaker: a map was saved or deleted.</summary>
+	/// <summary>"together": a party is all there in this match, nobody else to wait for. "start": who opened it does not wait any more.</summary>
 	public override string OnPluginCall( string method, string[] args )
 	{
 		if ( method == "mapschanged" ) List();
+		foreach ( var m in _matches )
+		{
+			if ( args.Length == 0 || m.Id != args[0] ) continue;
+			if ( method == "start" ) m.StartsAt = RealTime.Now;
+			if ( method != "together" ) continue;
+			m.Together = true;
+			m.StartsAt = 0f;
+			Lobby();
+		}
 		return null;
 	}
+
+	/// <summary>A private match waits for its friends: who opened it starts it, or 3 minutes do.</summary>
+	bool Held( CtfMatch m ) => m.Private && !m.Together && m.StartsAt > RealTime.Now + 5f;
 
 	List<string> Places()
 	{
@@ -387,7 +411,7 @@ public class CaptureTheFlag : RustPlugin
 			var waits = m.Room == null;
 			list.Add( new PluginMatch { Id = m.Id, Mode = $"First to {m.CapturesToWin}", Place = m.Vote != null ? "Vote" : waits ? m.Place : $"{m.Place}, {MapCell( m.Red.Home )}",
 				State = waits ? $"waiting {m.Queue.Count} / {Needed( m )}" : $"{m.Red.Side.Score} : {m.Blue.Side.Score}" + (m.Bots.Count == 0 ? "" : m.Bots.Count == 1 ? ", 1 bot" : $", {m.Bots.Count} bots"), Players = waits ? m.Queue.Count : m.In.Count, MaxPlayers = _config.MaxPlayers,
-				Closed = m.State == "over", Private = m.Private, Inside = MatchOf( player ) == m || m.Queue.Contains( player.SteamId ), Room = m.Room } );
+				Closed = m.State == "over", Private = m.Private, MayStart = Held( m ) && m.Queue[0] == player.SteamId, Inside = MatchOf( player ) == m || m.Queue.Contains( player.SteamId ), Room = m.Room } );
 		}
 		return list;
 	}
@@ -401,7 +425,7 @@ public class CaptureTheFlag : RustPlugin
 	{
 		var m = NewMatch();
 		m.Private = isPrivate;
-		m.Sky = options;
+		m.Options = options;
 		m.Place = options["place"];
 		if ( m.Place == "Vote" ) m.Vote = new PlaceVote( Places() );
 		string captures = options["captures"];   // typed words: the script engine wants them for an out argument
@@ -449,6 +473,7 @@ public class CaptureTheFlag : RustPlugin
 		if ( what == "join" ) PlayGame( p );
 		else if ( what == "leave" ) OnMatchLeave( p );
 		else if ( what == "top" ) Top( p );
+		else if ( what == "again" ) Again( p );
 		else if ( what == "vote" ) Vote( p, cmd.Arg( 1 ) );
 		else if ( what == "" || !IsAdmin( p ) ) ShowGames( p );
 		else if ( what == "settings" ) Settings( p );
@@ -464,6 +489,18 @@ public class CaptureTheFlag : RustPlugin
 		else if ( what == "start" ) StartCommand( p );
 		else if ( what == "stop" ) StopCommand( p );
 		else ShowGames( p );
+	}
+
+	/// <summary>The same match once more: who says yes first opens it, the others join them.</summary>
+	void Again( RustPlayer p )
+	{
+		if ( !_played.ContainsKey( p.SteamId ) || MatchOf( p ) != null || QueueOf( p.SteamId ) != null ) { ShowGames( p ); return; }
+		var last = _played[p.SteamId];
+		foreach ( var m in _matches ) if ( m.Follows == last.Id && m.State != "over" && m.Queue.Count + m.In.Count < _config.MaxPlayers ) { Join( p, m ); return; }
+		if ( _matches.Count >= _config.MaxMatches ) { Reply( p, "Too many matches are running, try again later." ); return; }
+		OnMatchCreate( p, last.Options, false );
+		var next = QueueOf( p.SteamId );
+		if ( next != null ) next.Follows = last.Id;
 	}
 
 	/// <summary>The match they wait for, else a public one that waits, else a new one with them alone.</summary>
@@ -582,15 +619,16 @@ public class CaptureTheFlag : RustPlugin
 		foreach ( var m in _matches )
 		{
 			if ( m.Queue.Count < Needed( m ) ) m.StartsAt = 0f;
-			else if ( m.StartsAt == 0f ) m.StartsAt = RealTime.Now + (OnlyBots( m ) ? 5f : _config.LobbySeconds);
+			else if ( m.StartsAt == 0f ) m.StartsAt = RealTime.Now + (OnlyBots( m ) ? 5f : m.Together ? 10f : m.Private ? 180f : _config.LobbySeconds);
 		}
 		foreach ( var p in Players )
 		{
 			var m = QueueOf( p.SteamId );
-			if ( m == null ) { RemoveHud( p, "lobby" ); continue; }
+			if ( m == null ) { RemoveHud( p, "lobby" ); StartCard( p, 0 ); continue; }
 			var enough = m.StartsAt > 0f;
+			StartCard( p, Held( m ) && m.Queue[0] == p.SteamId ? m.Queue.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "flag", IconSize = 20, Row = true, Color = Accent,
-				Text = enough ? "Capture the Flag in <b>{time}</b>, " + (m.Queue.Count == 1 ? "1 player" : $"{m.Queue.Count} players") : $"Capture the Flag: {m.Queue.Count} / {Needed( m )} players",
+				Text = Held( m ) ? $"Capture the Flag, private game: {m.Queue.Count} here" : enough ? "Capture the Flag in <b>{time}</b>, " + (m.Queue.Count == 1 ? "1 player" : $"{m.Queue.Count} players") : $"Capture the Flag: {m.Queue.Count} / {Needed( m )} players",
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -671,7 +709,7 @@ public class CaptureTheFlag : RustPlugin
 	{
 		m.Room = CreateRoom( $"Capture the Flag {m.Id}" );
 		if ( m.Room == null ) return false;
-		m.Room.SetSky( m.Sky );
+		m.Room.SetSky( m.Options );
 		m.Room.SetGrass( false );
 		m.Room.NoWear = true;
 		m.Room.EndlessAmmo = true;
@@ -823,6 +861,18 @@ public class CaptureTheFlag : RustPlugin
 		m.Most = Math.Max( m.Most, m.In.Count );
 		FillBots( m );
 		if ( m.State == "play" ) foreach ( var f in m.Bots.Values ) if ( Alive( f ) ) Lead( m, f );
+		var left = m.EndsAt - RealTime.Now;
+		if ( left <= 60f && !m.Warned && m.Minutes > 1f )
+		{
+			m.Warned = true;
+			Tell( m, "One minute left", $"{m.Red.Side.Score} : {m.Blue.Side.Score}" + (m.Red.Side.Score == m.Blue.Side.Score ? ", a draw so far" : ""), "", "plugin_alarm" );
+		}
+		if ( left <= 0f && !m.Sudden && m.State == "play" && m.Red.Side.Score == m.Blue.Side.Score )
+		{
+			m.Sudden = true;
+			m.EndsAt = RealTime.Now + SuddenSeconds;
+			Tell( m, "Sudden death", "The next capture wins", "", "plugin_gong" );
+		}
 		if ( RealTime.Now >= m.EndsAt ) { End( m, m.Red.Side.Score == m.Blue.Side.Score ? "" : m.Red.Side.Score > m.Blue.Side.Score ? "Red" : "Blue" ); return; }
 		foreach ( var f in new List<CtfPlayer>( m.In.Values ) )
 		{
@@ -852,7 +902,7 @@ public class CaptureTheFlag : RustPlugin
 				rows.Add( $"<color={ColorOf( team )}>{name}</color>|{best.Kills}|{best.Captures}" );
 			}
 		}
-		var text = $"<size=22><b><color={ColorOf( "Red" )}>{m.Red.Side.Score}</color> : <color={ColorOf( "Blue" )}>{m.Blue.Side.Score}</color></b></size>" + "   {time}";
+		var text = $"<size=22><b><color={ColorOf( "Red" )}>{m.Red.Side.Score}</color> : <color={ColorOf( "Blue" )}>{m.Blue.Side.Score}</color></b></size>" + "   {time}" + (m.Sudden ? "  Next capture wins" : "");
 		var card = m.Id + text + string.Join( "\n", rows );
 		if ( _shown.ContainsKey( p.SteamId ) && _shown[p.SteamId] == card ) return;
 		_shown[p.SteamId] = card;
@@ -890,15 +940,19 @@ public class CaptureTheFlag : RustPlugin
 		var scores = new Dictionary<string, int>();
 		foreach ( var f in m.In.Values ) scores[f.P.SteamId] = f.Team == winner ? 1 : 0;
 		MatchOver( m.Id, scores );
-		After( 8f, () => { if ( _matches.Contains( m ) ) Finish( m ); } );
+		After( 8f, () => { if ( _matches.Contains( m ) ) Finish( m, winner != "stop" ); } );
 	}
 
-	void Finish( CtfMatch m )
+	/// <param name="again">They are asked for another one; not in a private match: an evening of Party has its own order.</param>
+	void Finish( CtfMatch m, bool again )
 	{
 		foreach ( var f in new List<CtfPlayer>( m.In.Values ) )
 		{
 			Leave( m, f.P );
 			PayOwed( f.P );
+			if ( !again || m.Private || m.Options == null ) continue;
+			_played[f.P.SteamId] = m;
+			Notify( f.P, new PluginNotice { Id = "again", Title = "Capture the Flag", Text = "Play again?", Icon = "flag", Color = Accent, Seconds = 15f, Accept = "/ctf again", AcceptText = "Again", RefuseText = "No" } );
 		}
 		Close( m );
 	}
@@ -995,7 +1049,7 @@ public class CaptureTheFlag : RustPlugin
 		if ( near == null ) return;
 		if ( near.Team == flag.Team ) { GoHome( m, flag, NameOf( near ) ); return; }
 		SetFlag( m, flag, BodyOf( near ).WorldPosition, IdOf( near ) );
-		Tell( m, $"{flag.Team} flag taken", $"by {NameOf( near )}", near.Team, "plugin_alarm" );
+		Tell( m, $"{flag.Team} flag taken", $"by {NameOf( near )}", near.Team, "plugin_alarm", flag.Team, $"Kill {NameOf( near )} to get your flag back", NameOf( near ) + " has it: protect them", near );
 		ShowFlags( m );
 	}
 
@@ -1020,7 +1074,7 @@ public class CaptureTheFlag : RustPlugin
 		SetFlag( m, flag, flag.Home, "" );
 		Tell( m, $"{f.Team} scores", $"{NameOf( f )} captured the flag, {m.Red.Side.Score} : {m.Blue.Side.Score}", f.Team, "plugin_streak_2" );
 		ShowFlags( m );
-		if ( side.Score >= m.CapturesToWin ) End( m, f.Team );
+		if ( m.Sudden || side.Score >= m.CapturesToWin ) End( m, f.Team );
 	}
 
 	/// <summary>The carrier died, left or was moved: the flag lies there.</summary>
@@ -1031,16 +1085,24 @@ public class CaptureTheFlag : RustPlugin
 			if ( flag.Carrier != id ) continue;
 			SetFlag( m, flag, Ground( m, at ), "" );
 			flag.BackAt = RealTime.Now + _config.FlagSeconds;
-			Tell( m, $"{flag.Team} flag dropped", $"Back home in {(int)_config.FlagSeconds} seconds", flag.Team, "plugin_lose" );
+			var seconds = (int)_config.FlagSeconds;
+			Tell( m, $"{flag.Team} flag dropped", $"Back home in {seconds} seconds", flag.Team, "plugin_lose", flag.Team, "Touch it to send it home", $"Pick it up, {seconds} seconds left" );
 			ShowFlags( m );
 		}
 	}
 
-	void Tell( CtfMatch m, string title, string text, string team, string sound )
+	/// <param name="owner">The team whose flag it is: they read what to do about it (<paramref name="defend"/>), the others <paramref name="attack"/>, who
+	/// watches <paramref name="text"/>.</param>
+	/// <param name="carrier">Who just took it: told where to bring it.</param>
+	void Tell( CtfMatch m, string title, string text, string team, string sound, string owner = "", string defend = "", string attack = "", CtfPlayer carrier = null )
 	{
 		if ( m.State != "play" ) return;
 		foreach ( var p in Audience( m ) )
-			Notify( p, new PluginNotice { Id = "flag", Style = "banner", Place = "top", Title = title, Text = text, Icon = "flag", Color = ColorOf( team ), Seconds = 4f, Sound = sound } );
+		{
+			var f = owner != "" && m.In.ContainsKey( p.SteamId ) ? m.In[p.SteamId] : null;   // null: the same words for all
+			var mine = f != null && f == carrier;
+			Notify( p, new PluginNotice { Id = "flag", Style = "banner", Place = "top", Title = mine ? "You have the flag" : title, Text = mine ? "Bring it to your own flag" : f == null ? text : f.Team == owner ? defend : attack, Icon = "flag", Color = ColorOf( team ), Seconds = 4f, Sound = sound } );
+		}
 	}
 
 	/// <summary>Where the flags are, for everyone: a marker on one that lies, a glow and a compass icon on its carrier.</summary>
@@ -1054,7 +1116,7 @@ public class CaptureTheFlag : RustPlugin
 				{
 					RemoveGlow( f.P, flag.Team );
 					RemoveMapIcon( f.P, flag.Team );
-					SetMarker( f.P, flag.Team, flag.At + Vector3.Up * (flag.BackAt > 0f ? 115f : 150f), flag.Team == f.Team ? "Your flag" : "Flag", "flag", ColorOf( flag.Team ), flag.Team != f.Team );   // theirs only in plain sight, it hid the enemies (07/12); the compass has it
+					SetMarker( f.P, flag.Team, flag.At + Vector3.Up * (flag.BackAt > 0f ? 115f : 150f), flag.Team != f.Team ? "Flag" : flag.BackAt == 0f && FlagOf( m, Other( f.Team ) ).Carrier == f.P.SteamId ? "Score here" : "Your flag", "flag", ColorOf( flag.Team ), flag.Team != f.Team );   // theirs only in plain sight, it hid the enemies (07/12); the compass has it
 					continue;
 				}
 				RemoveMarker( f.P, flag.Team );
