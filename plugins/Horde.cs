@@ -781,17 +781,28 @@ public class Horde : RustPlugin
 		return best;
 	}
 
-	/// <summary>A mob finds no way round a big building and walks up and down behind its wall for good: true when it came no closer to anybody for 8 s,
-	/// 12 s when somebody is right there.</summary>
+	/// <summary>Whether a wall or the ground stands between a mob and who it is after.</summary>
+	bool Walled( PluginRoom room, Vector3 mob, Vector3 prey ) =>
+		RoomTrace.RunIn( Scene.Trace.Ray( mob + Vector3.Up * 45f, prey + Vector3.Up * 45f ).WithoutTags( "player", "trigger", "animal", "zombie", "ragdoll" ), room.Id ).Hit;
+
+	/// <summary>A mob finds no way round a big building and walks up and down behind its wall for good: true when it came no closer to anybody for 8 s
+	/// and the nearest is behind a wall.</summary>
 	bool IsStuck( HordeMatch m, Animal mob, List<GameObject> standing )
 	{
 		if ( standing.Count == 0 ) return false;
 		var id = mob.Id.ToString();
 		var away = float.MaxValue;
-		foreach ( var body in standing ) away = Math.Min( away, body.WorldPosition.Distance( mob.WorldPosition ) );
+		var near = mob.WorldPosition;
+		foreach ( var body in standing )
+		{
+			var far = body.WorldPosition.Distance( mob.WorldPosition );
+			if ( far >= away ) continue;
+			away = far;
+			near = body.WorldPosition;
+		}
 		if ( m.Closest.ContainsKey( id ) && away > m.Closest[id] - 2f * 39.37f )
 		{
-			if ( RealTime.Now - m.ClosestAt[id] < (away < 3f * 39.37f ? 12f : 8f) ) return false;
+			if ( RealTime.Now - m.ClosestAt[id] < 8f || !Walled( m.Room, mob.WorldPosition, near ) ) return false;
 			m.Closest.Remove( id );
 			return true;
 		}

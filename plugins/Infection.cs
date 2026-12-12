@@ -492,6 +492,10 @@ public class Infection : RustPlugin
 		return best;
 	}
 
+	/// <summary>Whether a wall or the ground stands between a mob and who it is after.</summary>
+	bool Walled( PluginRoom room, Vector3 mob, Vector3 prey ) =>
+		RoomTrace.RunIn( Scene.Trace.Ray( mob + Vector3.Up * 45f, prey + Vector3.Up * 45f ).WithoutTags( "player", "trigger", "animal", "zombie", "ragdoll" ), room.Id ).Hit;
+
 	/// <summary>Of a few free spots, the one nearest to this survivor, but not close to anybody nor in front of a player: where a zombie that is stuck
 	/// comes back into the hunt. Null: none this time.</summary>
 	Vector3? NearSpot( InfectionMatch m, GameObject prey )
@@ -630,7 +634,7 @@ public class Infection : RustPlugin
 			f.Closest = away;
 			f.ClosestAt = RealTime.Now;
 		}
-		else if ( prey != null && RealTime.Now - f.ClosestAt > (away < 3f * 39.37f ? 12f : 6f) && NearSpot( m, prey ) is Vector3 open )
+		else if ( prey != null && RealTime.Now - f.ClosestAt > 6f && Walled( m.Room, f.Mob.WorldPosition, prey.WorldPosition ) && NearSpot( m, prey ) is Vector3 open )
 		{
 			f.Mob.WorldPosition = open;
 			f.Closest = float.MaxValue;

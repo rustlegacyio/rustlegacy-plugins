@@ -39,8 +39,8 @@ public class DungeonConfig
 	/// <summary>Meters from the middle to the wall.</summary>
 	public float Radius { get; set; } = 40f;
 	/// <summary>Mobs of the first wave for one player, and more for each other player and each next wave.</summary>
-	public int Mobs { get; set; } = 8;
-	public int MobsPerPlayer { get; set; } = 4;
+	public int Mobs { get; set; } = 5;
+	public int MobsPerPlayer { get; set; } = 5;
 	public int MobsPerWave { get; set; } = 3;
 	/// <summary>Mobs alive at once in one dungeon; the rest of the wave waits.</summary>
 	public int MaxAlive { get; set; } = 16;
@@ -95,6 +95,9 @@ public class DungeonRun
 	/// <summary>SteamID → player.</summary>
 	public Dictionary<string, DungeonPlayer> In { get; set; } = new Dictionary<string, DungeonPlayer>();
 	public List<Animal> Mobs { get; set; } = new List<Animal>();
+	/// <summary>How close each mob (its Id) came to somebody, and the RealTime it did.</summary>
+	public Dictionary<string, float> Closest { get; set; } = new Dictionary<string, float>();
+	public Dictionary<string, float> ClosestAt { get; set; } = new Dictionary<string, float>();
 	/// <summary>Mobs of the wave still to appear, by name.</summary>
 	public List<string> Coming { get; set; } = new List<string>();
 	/// <summary>"gather" (others can still come), "break", "wave" or "won".</summary>
@@ -603,13 +606,43 @@ public class Dungeon : RustPlugin
 		return best;
 	}
 
-	/// <summary>No mob out of the field; one that lost track of the players is sent after the nearest.</summary>
+	/// <summary>Whether a wall or the ground stands between a mob and who it is after.</summary>
+	bool Walled( PluginRoom room, Vector3 mob, Vector3 prey ) =>
+		RoomTrace.RunIn( Scene.Trace.Ray( mob + Vector3.Up * 45f, prey + Vector3.Up * 45f ).WithoutTags( "player", "trigger", "animal", "zombie", "ragdoll" ), room.Id ).Hit;
+
+	/// <summary>A mob finds no way round a big building and walks up and down behind its wall for good: true when it came no closer to anybody for 8 s
+	/// and the nearest is behind a wall.</summary>
+	bool IsStuck( DungeonRun r, Animal mob )
+	{
+		if ( r.In.Count == 0 ) return false;
+		var id = mob.Id.ToString();
+		var away = float.MaxValue;
+		var near = mob.WorldPosition;
+		foreach ( var f in r.In.Values )
+		{
+			var far = f.P.WorldPosition.Distance( mob.WorldPosition );
+			if ( far >= away ) continue;
+			away = far;
+			near = f.P.WorldPosition;
+		}
+		if ( r.Closest.ContainsKey( id ) && away > r.Closest[id] - 2f * Meter )
+		{
+			if ( RealTime.Now - r.ClosestAt[id] < 8f || !Walled( r.Room, mob.WorldPosition, near ) ) return false;
+			r.Closest.Remove( id );
+			return true;
+		}
+		r.Closest[id] = away;
+		r.ClosestAt[id] = RealTime.Now;
+		return false;
+	}
+
+	/// <summary>No mob out of the field or stuck; one that lost track of the players is sent after the nearest.</summary>
 	void HoldMobs( DungeonRun r )
 	{
 		foreach ( var mob in r.Mobs )
 		{
 			if ( !Alive( mob ) ) continue;
-			if ( !r.Field.Contains( mob.WorldPosition ) )
+			if ( !r.Field.Contains( mob.WorldPosition ) || IsStuck( r, mob ) )
 			{
 				var spot = FarSpot( r );
 				if ( spot != null ) mob.WorldPosition = spot.Value + Vector3.Up * 10f;
