@@ -114,7 +114,7 @@ Each player can change these keys in the s&box key bindings. The chat commands b
 
 | | Plugins |
 | --- | --- |
-| **Mini-games** | [Arena](#arena), [Duel](#duel), [CaptureTheFlag](#capturetheflag), [BattleRoyale](#battleroyale), [Horde](#horde), [PropHunt](#prophunt), [Race](#race), [KingOfTheHill](#kingofthehill), [FloorIsLava](#floorislava), [Infection](#infection), [AnimalHunt](#animalhunt), [RaidTraining](#raidtraining), [TTT](#ttt), [CatamountLeague](#catamountleague), [Party](#party) |
+| **Mini-games** | [Arena](#arena), [Duel](#duel), [CaptureTheFlag](#capturetheflag), [BattleRoyale](#battleroyale), [Horde](#horde), [PropHunt](#prophunt), [Race](#race), [KingOfTheHill](#kingofthehill), [FloorIsLava](#floorislava), [Infection](#infection), [AnimalHunt](#animalhunt), [RaidTraining](#raidtraining), [TTT](#ttt), [Murder](#murder), [CatamountLeague](#catamountleague), [Party](#party) |
 | **Money and rewards** | [Economy](#economy), [Casino](#casino), [Cases](#cases), [Quests](#quests), [Levels](#levels), [Bounty](#bounty), [ChatGames](#chatgames), [Kits](#kits), [Recycler](#recycler), [Outpost](#outpost) |
 | **PvP and raids** | [KillFeed](#killfeed), [Karma](#karma), [RaidBlock](#raidblock), [WipeBlock](#wipeblock), [SafeZones](#safezones) |
 | **Bases and community** | [Clans](#clans), [Home](#home), [Backpack](#backpack), [AutoDoors](#autodoors), [BaseLights](#baselights), [Teleporter](#teleporter), [Remover](#remover), [Votes](#votes), [AutoSplitter](#autosplitter), [Spray](#spray) |
