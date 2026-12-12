@@ -1039,7 +1039,8 @@ public class Race : RustPlugin
 		Reply( p, "Go on with what you were doing: the race takes you when it starts." );
 		var wait = m.Until - RealTime.Now;
 		if ( m.Queue.Count == 1 && wait > 6f && !m.Private )
-			Notify( p, new PluginNotice { Id = "start", Title = $"Race on {m.Circuit.Name}", Text = "It starts in {time}: others can join", Icon = "sports_score", Color = Accent, Seconds = Math.Min( 60f, wait ), Accept = "/race start", AcceptText = "Start now", RefuseText = "Wait" } );
+			// not "start": Lobby closes that one, the private game's card (StartCard)
+			Notify( p, new PluginNotice { Id = "opened", Title = $"Race on {m.Circuit.Name}", Text = "It starts in {time}: others can join", Icon = "sports_score", Color = Accent, Seconds = wait, Accept = "/race start", AcceptText = "Start now", RefuseText = "Wait" } );
 		if ( m.Queue.Count == 1 && !m.Private ) Invite( p, m, $"<b>{p.DisplayName}</b> opens a <color={Accent}>race</color> on {TrackOf( m )}." );
 		Lobby();
 	}
@@ -1065,7 +1066,7 @@ public class Race : RustPlugin
 		var m = QueueOf( id );
 		if ( m == null ) return false;
 		m.Queue.Remove( id );
-		foreach ( var p in Players ) if ( p.SteamId == id ) CloseNotice( p, "start" );
+		foreach ( var p in Players ) if ( p.SteamId == id ) CloseNotice( p, "opened" );
 		if ( m.Queue.Count == 0 ) _matches.Remove( m );
 		return true;
 	}
@@ -1089,7 +1090,7 @@ public class Race : RustPlugin
 			var now = HasPlugin( "MapMaker" ) ? MapCircuit( m.Circuit.Name ) : null;
 			if ( now == null )
 			{
-				foreach ( var p in Players ) if ( m.Queue.Contains( p.SteamId ) ) Reply( p, "The race is off: its track is gone." );
+				foreach ( var p in Players ) if ( m.Queue.Contains( p.SteamId ) ) { CloseNotice( p, "opened" ); Reply( p, "The race is off: its track is gone." ); }
 				m.Queue.Clear();
 				Lobby();
 				_matches.Remove( m );
@@ -1101,7 +1102,7 @@ public class Race : RustPlugin
 		foreach ( var p in Players )
 		{
 			if ( !m.Queue.Contains( p.SteamId ) ) continue;
-			CloseNotice( p, "start" );
+			CloseNotice( p, "opened" );
 			var why = Refusal( p );
 			if ( why == "" ) ready.Add( p );
 			else Reply( p, $"The race starts without you. {why}" );
