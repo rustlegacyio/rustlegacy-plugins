@@ -1633,7 +1633,7 @@ public override void OnZoneEnter( RustPlayer player, PluginZone zone )
 | `ZoneId` | The id you gave it, for the hooks |
 | `Players`, `Contains( position )` | The living players inside now; is a point inside? |
 | `Radius`, or `Length` and `Width`; `Height` | Change them at any time: a circle that closes in |
-| `Wall` | The color of its wall, `"#ff2020"`; empty (the default): no wall. Its stripes scroll, and it goes from invisible to nearly opaque as you walk up to it |
+| `Wall` | The color of its wall, `"#ff2020"`; empty (the default): no wall. Its stripes scroll and fade a few metres above the eyes, a clear line marks the ground, and it shows more as you walk up to it |
 | `WallStyle` | `"stripes"` (default), or `"grid"`: thin glowing threads with dots where they cross, see-through. Only the part of the wall near the player shows |
 | `WallDistance`, `WallSpeed` | Meters from which the wall starts to show (15), meters per second its stripes scroll, or how fast the threads of a grid sway (0.6) |
 | `Gas` | The color of a toxic gas all around the zone, `"#7d9c32"`; empty (the default): none. The zone stays clear; in the gas you see about 4 meters. From the zone or from above, the island shows through it and a bright line of its color marks the edge on the ground. It rises `Height` meters above the centre. It only blinds: your plugin does the harm |
