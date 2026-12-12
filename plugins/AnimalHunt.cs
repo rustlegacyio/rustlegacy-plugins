@@ -483,6 +483,8 @@ public class AnimalHunt : RustPlugin
 			m.Beasts.Add( p );
 			var beast = _config.Beasts[f.Beast];
 			SetBody( p, beast.Creature, beast.Health, beast.Damage, speed: beast.Speed );
+			// alone against three rifles: a wolf falls to two bullets
+			if ( m.Solo ) SetBody( p, beast.Creature, p.MaxHealth * 2f, beast.Damage, speed: beast.Speed );
 			return;
 		}
 		m.Hunters.Add( p );
@@ -507,7 +509,7 @@ public class AnimalHunt : RustPlugin
 		foreach ( var item in _config.Kit ) kit[item.Item] = item.Amount;
 		for ( var i = 0; i < _config.Bots; i++ )
 		{
-			DefineBot( new PluginBot { Name = _names[i], Behavior = "fighter", Kit = kit, Health = 50f, Range = _config.Radius, Accuracy = 0.25f, Team = "hunt" } );
+			DefineBot( new PluginBot { Name = _names[i], Behavior = "fighter", Kit = kit, Health = 50f, Range = _config.Radius, Accuracy = 0.1f, Team = "hunt" } );
 			var bot = m.Room.SpawnBot( _names[i], Spot( m, false ), m.Yaw + 180f );
 			if ( bot == null ) continue;
 			bot.Home = m.Center;
@@ -517,14 +519,14 @@ public class AnimalHunt : RustPlugin
 		}
 	}
 
-	/// <summary>Every 10 seconds each bot searches another place, one time in two around the beast: lying low is not enough.</summary>
+	/// <summary>Every 6 seconds each bot searches another place, two times in three right by the beast: lying low is not enough.</summary>
 	void LeadBots( AnimalHuntMatch m )
 	{
 		if ( RealTime.Now < m.SearchAt ) return;
-		m.SearchAt = RealTime.Now + 10f;
+		m.SearchAt = RealTime.Now + 6f;
 		foreach ( var bot in m.Bots.Values )
 			foreach ( var f in m.In.Values )
-				bot.GoTo = Game.Random.Int( 0, 1 ) == 0 ? m.Room.FreeSpot( f.P.WorldPosition, 20f ) : m.Room.FreeSpot( m.Center, _config.Radius * 0.8f );
+				bot.GoTo = Game.Random.Int( 0, 2 ) > 0 ? m.Room.FreeSpot( f.P.WorldPosition, 8f ) : m.Room.FreeSpot( m.Center, _config.Radius * 0.8f );
 	}
 
 	public override bool? CanBotTarget( HostileBot bot, RustPlayer player )
