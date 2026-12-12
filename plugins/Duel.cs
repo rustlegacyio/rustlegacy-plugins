@@ -313,7 +313,7 @@ public class Duel : RustPlugin
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, QuickPlay = false, Fields = fields,
 			Pages = new List<PluginTile>
 			{
-				new PluginTile { Label = "Challenge a player", Icon = "person", Command = "/duel challenge" },
+				new PluginTile { Label = _config.Bots ? "Challenge a player or a bot" : "Challenge a player", Icon = "person", Command = "/duel challenge" },
 				new PluginTile { Label = "Top duelists", Icon = "emoji_events", Command = "/duel top" },
 			},
 		} );
@@ -965,7 +965,9 @@ public class Duel : RustPlugin
 			menu.Buttons.Add( new PluginMenuButton { Group = "Challenge a player", Label = other.DisplayName, Note = Won( Count( _data.Wins, other.SteamId ) ), Icon = "person", Command = $"/duel {other.SteamId}" } );
 		}
 		menu.Search = players > 12;
-		menu.Text = players == 0 ? "Nobody else is online." + (_config.Bots ? " A bot can be: create a duel in the Games window." : "") : "Same kit, full health, nothing to lose.";
+		if ( _config.Bots && (_config.PlayersCreate || IsAdmin( p )) )
+			foreach ( var kit in _config.Kits ) menu.Buttons.Add( new PluginMenuButton { Group = "Fight a bot", Label = kit.Name, Description = "At once, no stake, no ranking", Item = kit.Name, Icon = "smart_toy", Command = $"/duel bot {PluginForm.ToWord( kit.Name )}" } );
+		menu.Text = players == 0 ? "Nobody else is online." : "Same kit, full health, nothing to lose.";
 		if ( IsAdmin( p ) ) menu.Footer = $"Admin: {(_data.Spots.Count == 1 ? "1 duel spot" : $"{_data.Spots.Count} duel spots")}. /duel spot on each start point, /duel clearspots";
 		ShowMenu( p, menu );
 	}
