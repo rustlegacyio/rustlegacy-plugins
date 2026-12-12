@@ -603,7 +603,7 @@ public class LastStanding : RustPlugin
 		}
 		// not solid: who lands outside walks in. 200 m high: the gas stays under the plane
 		m.Zone = m.Room.AddZone( "field", m.Center, m.Radius, 200f );
-		m.Zone.Gas = "#7d8d4a";   // over the whole island, for this room only
+		m.Zone.Gas = "#b8d030";   // over the whole island, for this room only; acid: no grass has this green
 		m.Zone.MapColor = "#9be04a";
 		m.Zone.NoRadiation = true;
 		m.Room.WatchFly = m.Zone;

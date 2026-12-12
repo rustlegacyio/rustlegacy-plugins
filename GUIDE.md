@@ -486,7 +486,7 @@ aside while you play and given back however you leave.
 - The creator picks the place: a rad town, the open country, one at random, or a vote of those who wait (`/br vote`).
 - Crates of weapons, ammo, armor and medkits lie in the circle, with the loot and the animals of that part of the island. Two
   airdrops fall during the match, marked for everyone. No crafting.
-- A thick green gas covers the rest of the island. Its edge closes in 6 steps down to 10 m over 10 minutes (as much less as the circle is smaller), then for good, and it hurts
+- A thick green gas covers the rest of the island; from the circle you see through it, and a bright line on the ground marks its edge. The edge closes in 6 steps down to 10 m over 10 minutes (as much less as the circle is smaller), then for good, and it hurts
   more at each step.
 - One life: the fallen drop a bag and watch. The last one standing wins, with a prize when 4 players or more started a public match.
 - The compass and the minimap show the circles, the airdrops and the nearest crates, the G map the circles. Nobody has grass to hide in.
@@ -1635,7 +1635,7 @@ public override void OnZoneEnter( RustPlayer player, PluginZone zone )
 | `Wall` | The color of its wall, `"#ff2020"`; empty (the default): no wall. Its stripes scroll, and it goes from invisible to nearly opaque as you walk up to it |
 | `WallStyle` | `"stripes"` (default), or `"grid"`: thin glowing threads with dots where they cross, see-through. Only the part of the wall near the player shows |
 | `WallDistance`, `WallSpeed` | Meters from which the wall starts to show (15), meters per second its stripes scroll, or how fast the threads of a grid sway (0.6) |
-| `Gas` | The color of a toxic gas all around the zone, `"#7d9c32"`; empty (the default): none. The zone stays clear; in the gas you see about 4 meters. It rises `Height` meters above the centre. It only blinds: your plugin does the harm |
+| `Gas` | The color of a toxic gas all around the zone, `"#7d9c32"`; empty (the default): none. The zone stays clear; in the gas you see about 4 meters. From the zone or from above, the island shows through it and a bright line of its color marks the edge on the ground. It rises `Height` meters above the centre. It only blinds: your plugin does the harm |
 | `MapColor` | The color of its outline on the minimap and the G map, `"#rrggbb"`; empty: its wall's or its gas's, on the minimap only |
 | `GasDepth` | Meters of gas past the edge; 0 (the default): the whole island. Give it a depth when other players live there; in a [room](#rooms) only its players see it |
 | `Shrink( radius, seconds )` | A round zone closes to `radius` meters, evenly, in that time (or opens) |
