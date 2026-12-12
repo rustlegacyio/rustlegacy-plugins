@@ -66,6 +66,9 @@ public class InfectionPlayer
 	public int Turned { get; set; }
 	/// <summary>RealTime a bot goes to another place, or comes back as a zombie.</summary>
 	public float NextAt { get; set; }
+	/// <summary>A bot's zombie: where it last moved on from, and since when it has stayed around there.</summary>
+	public Vector3 Held { get; set; }
+	public float HeldAt { get; set; }
 	public int Outside { get; set; }
 }
 
@@ -489,6 +492,28 @@ public class Infection : RustPlugin
 		return best;
 	}
 
+	/// <summary>Of a few free spots, the one nearest to this survivor, but not close to anybody nor in front of a player: where a zombie that is stuck
+	/// comes back into the hunt. Null: none this time.</summary>
+	Vector3? NearSpot( InfectionMatch m, GameObject prey )
+	{
+		Vector3? best = null;
+		var bestAway = float.MaxValue;
+		for ( var i = 0; i < 12; i++ )
+		{
+			var spot = m.Room.FreeSpot( m.Center, _config.Radius * 0.9f );
+			if ( spot == null || Nearest( m, false, spot.Value ).WorldPosition.Distance( spot.Value ) < 15f * 39.37f ) continue;
+			var away = prey.WorldPosition.Distance( spot.Value );
+			if ( away >= bestAway ) continue;
+			var seen = false;
+			foreach ( var f in m.In.Values )
+				if ( (spot.Value - f.P.WorldPosition).Normal.Dot( f.P.Controller.EyeAngles.ToRotation().Forward ) > 0.4f && f.P.WorldPosition.Distance( spot.Value ) < 60f * 39.37f ) seen = true;
+			if ( seen ) continue;
+			bestAway = away;
+			best = spot.Value + Vector3.Up * 10f;
+		}
+		return best;
+	}
+
 	/// <summary>The nearest living body of a side, null: none.</summary>
 	GameObject Nearest( InfectionMatch m, bool zombies, Vector3 from )
 	{
@@ -582,18 +607,29 @@ public class Infection : RustPlugin
 			var near = Nearest( m, true, f.Body.WorldPosition );
 			f.Body.HuntsMobs = near != null && near.Components.GetInAncestorsOrSelf<Animal>() != null;
 			if ( RealTime.Now < f.NextAt ) return;
-			f.NextAt = RealTime.Now + Game.Random.Float( 15f, 40f );
+			f.NextAt = RealTime.Now + Game.Random.Float( 8f, 20f );
 			f.Body.GoTo = Spot( m );
 			return;
 		}
 		if ( !Alive( f.Mob ) )
 		{
 			if ( f.Mob != null ) { f.Mob = null; f.NextAt = RealTime.Now + _config.RespawnSeconds; }
-			else if ( RealTime.Now >= f.NextAt ) f.Mob = m.Room.SpawnMob( ZombieOf( m ).Name, FarSpot( m ) );
+			else if ( RealTime.Now >= f.NextAt )
+			{
+				f.Mob = m.Room.SpawnMob( ZombieOf( m ).Name, FarSpot( m ) );
+				f.HeldAt = RealTime.Now;
+			}
 			return;
 		}
 		if ( !m.Field.Contains( f.Mob.WorldPosition ) ) f.Mob.WorldPosition = FarSpot( m );
 		var prey = Nearest( m, false, f.Mob.WorldPosition );
+		// a mob finds no way round a big building and stands behind its wall for good
+		if ( f.Mob.WorldPosition.Distance( f.Held ) > 3f * 39.37f || (prey != null && prey.WorldPosition.Distance( f.Mob.WorldPosition ) < 3f * 39.37f) )
+		{
+			f.Held = f.Mob.WorldPosition;
+			f.HeldAt = RealTime.Now;
+		}
+		else if ( prey != null && RealTime.Now - f.HeldAt > 5f && NearSpot( m, prey ) is Vector3 open ) f.Mob.WorldPosition = open;
 		// a blow of 0 from them: the mob turns on them, unless it already hunts someone
 		if ( prey != null && prey.WorldPosition.Distance( f.Mob.WorldPosition ) > 400f ) f.Mob.TakeDamage( new RustLegacy.DamageInfo( 0f, RustLegacy.DamageType.Melee, prey, f.Mob.WorldPosition ) );
 	}
