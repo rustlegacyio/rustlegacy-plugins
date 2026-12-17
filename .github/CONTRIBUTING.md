@@ -18,7 +18,7 @@ For a large plugin, open an issue first. It may already be planned, or fit bette
 ## What we look at
 
 - **Players who join.** A plugin runs on the server. Anything that reads the camera, the keyboard or the screen reads the host's.
-- **Cost.** It runs on full servers. Prefer an event (`OnBuilt`, `OnDestroyed`...) to a scan of the whole map on a timer.
+- **Cost.** It runs on full servers. Prefer an event (`OnBuilt`, `OnBuildingDestroyed`...) to a scan of the whole map on a timer.
 - **The server log.** Every command is a line in it. Send one when something changes, not on a timer.
 - **Cheating.** The server decides. Check again on the server what a client asks for.
 - **Restarts and wipes.** Say what is kept, and clear it on a wipe.
