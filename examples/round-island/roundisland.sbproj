@@ -1,0 +1,21 @@
+{
+  "Title": "Round Island",
+  "Type": "addon",
+  "Org": "local",
+  "OrgTitle": null,
+  "Ident": "roundisland",
+  "Schema": 1,
+  "IncludeSourceFiles": false,
+  "Resources": "models/round_island/*.vmdl\nmodels/round_island/map.png\nscripts/*.server.csx",
+  "PublishUsedAssetsOnly": true,
+  "PackageReferences": [],
+  "EditorReferences": null,
+  "Mounts": null,
+  "IsStandaloneOnly": false,
+  "AI": {
+    "EnableMcpCommunication": true
+  },
+  "Metadata": {
+    "ParentPackage": "redfive.rustlegacy"
+  }
+}

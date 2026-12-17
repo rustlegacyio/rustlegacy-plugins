@@ -196,7 +196,7 @@ last checkpoint; the five best times are on a board at the start.<br>
 <td valign="top">
 <a href="plugins/Build.cs"><img src=".github/assets/screenshots/Build.jpg" alt="Build"></a>
 
-### 🏠 [Build](plugins/Build.cs) 🆕
+### 🏠 [Build](plugins/Build.cs)
 One world where everybody builds, with endless pieces, flying. Your base waits for you, your friends can build in it, the others visit and like it.
 Erased every Monday.<br>
 <code>/build</code> <code>/build leave</code> · Build button, key 4
@@ -340,7 +340,7 @@ Places where nobody fights, builds or meets animals. Whoever attacks a player is
 <td valign="top">
 <a href="plugins/OfflineRaid.cs"><img src=".github/assets/screenshots/OfflineRaid.jpg" alt="OfflineRaid"></a>
 
-### 🛡️ [OfflineRaid](plugins/OfflineRaid.cs) 🆕
+### 🛡️ [OfflineRaid](plugins/OfflineRaid.cs)
 Bases take no damage once their owners have all been gone for 15 minutes. Leaving in the middle of a raid does not stop it.<br>
 <code>/offline</code>
 </td>
@@ -562,7 +562,7 @@ recipes are hidden in other games. Four paths to buy with a common pot send thos
 <td valign="top">
 <a href="plugins/Headlamp.cs"><img src=".github/assets/screenshots/Headlamp.jpg" alt="Headlamp"></a>
 
-### 🔦 [Headlamp](plugins/Headlamp.cs) 🆕
+### 🔦 [Headlamp](plugins/Headlamp.cs)
 A lamp on a leather helmet: it lights where you look and leaves both hands free. Everyone can craft it, the flashlight key
 switches it, and it gives you away like a gun's.
 </td>
@@ -712,7 +712,8 @@ on your own computer. The [📖 plugin guide](GUIDE.md) covers it all:
 respawns); [Creative.cs](plugins/Creative.cs) and [Give.cs](plugins/Give.cs) are short ones. [MountCamp](examples/MountCamp.cs) shows
 models of another installed game, [SecondIsland](examples/SecondIsland.cs) a second island with another life for each player,
 [RoadsideShop](examples/RoadsideShop.cs) a shop you walk up to with a car to buy, [BreakableCrate](examples/BreakableCrate.cs)
-a crate that breaks in stages and [ChatPoll](examples/ChatPoll.cs) a question with buttons in the chat; the files of [examples](examples) do not come with the game.
+a crate that breaks in stages and [ChatPoll](examples/ChatPoll.cs) a question with buttons in the chat. [round-island](examples/round-island) is a whole map to
+start yours from: an addon with its own ground, sea, road, animals and map; the files of [examples](examples) do not come with the game.
 
 > [!NOTE]
 > Plugins run on the server only, inside s&box's script sandbox: they cannot read files outside the game's data folder,

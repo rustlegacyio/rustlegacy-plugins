@@ -115,11 +115,11 @@ Each player can change these keys in the s&box key bindings. The chat commands b
 
 | | Plugins |
 | --- | --- |
-| **Mini-games** | [Arena](#arena), [Duel](#duel), [CaptureTheFlag](#capturetheflag), [BattleRoyale](#battleroyale), [Horde](#horde), [PropHunt](#prophunt), [Race](#race), [KingOfTheHill](#kingofthehill), [FloorIsLava](#floorislava), [Infection](#infection), [AnimalHunt](#animalhunt), [RaidTraining](#raidtraining), [TTT](#ttt), [Murder](#murder), [CatamountLeague](#catamountleague), [Party](#party), [Parkour](#parkour), 🆕 [Build](#build) |
+| **Mini-games** | [Arena](#arena), [Duel](#duel), [CaptureTheFlag](#capturetheflag), [BattleRoyale](#battleroyale), [Horde](#horde), [PropHunt](#prophunt), [Race](#race), [KingOfTheHill](#kingofthehill), [FloorIsLava](#floorislava), [Infection](#infection), [AnimalHunt](#animalhunt), [RaidTraining](#raidtraining), [TTT](#ttt), [Murder](#murder), [CatamountLeague](#catamountleague), [Party](#party), [Parkour](#parkour), [Build](#build) |
 | **Money and rewards** | [Economy](#economy), [Casino](#casino), [Cases](#cases), [Quests](#quests), [Levels](#levels), [Bounty](#bounty), [ChatGames](#chatgames), [Kits](#kits), [Recycler](#recycler), [Outpost](#outpost) |
-| **PvP and raids** | [KillFeed](#killfeed), [Karma](#karma), [RaidBlock](#raidblock), [WipeBlock](#wipeblock), [SafeZones](#safezones), 🆕 [OfflineRaid](#offlineraid) |
+| **PvP and raids** | [KillFeed](#killfeed), [Karma](#karma), [RaidBlock](#raidblock), [WipeBlock](#wipeblock), [SafeZones](#safezones), [OfflineRaid](#offlineraid) |
 | **Bases and community** | [Clans](#clans), [Home](#home), [Backpack](#backpack), [AutoDoors](#autodoors), [BaseLights](#baselights), [Teleporter](#teleporter), [Remover](#remover), [Votes](#votes), [AutoSplitter](#autosplitter), [Spray](#spray) |
-| **World, events and items** | [Airdrop](#airdrop), [Meteor](#meteor), [AlphaWolf](#alphawolf), [Presents](#presents), [Survival](#survival), [Legendary](#legendary), [AK47](#ak47), [Rally](#rally), [NoMobs](#nomobs), [ClearSky](#clearsky), [NoGrass](#nograss), [Skinner](#skinner), [Dungeon](#dungeon), [Archipelago](#archipelago), 🆕 [Headlamp](#headlamp) |
+| **World, events and items** | [Airdrop](#airdrop), [Meteor](#meteor), [AlphaWolf](#alphawolf), [Presents](#presents), [Survival](#survival), [Legendary](#legendary), [AK47](#ak47), [Rally](#rally), [NoMobs](#nomobs), [ClearSky](#clearsky), [NoGrass](#nograss), [Skinner](#skinner), [Dungeon](#dungeon), [Archipelago](#archipelago), [Headlamp](#headlamp) |
 | **Running the server** | [ServerInfo](#serverinfo), [Groups](#groups), [Chat](#chat), [Jail](#jail), [Give](#give), [Creative](#creative), [ReservedSlots](#reservedslots), [WipeTimer](#wipetimer), [Stations](#stations), [MapMaker](#mapmaker) |
 
 ### Arena
@@ -277,7 +277,7 @@ Every item of every skin is sent to every player who joins: keep it under a hund
 
 ### Headlamp
 
-🆕 [Headlamp.cs](https://rustlegacy.io/plugins/Headlamp.cs): a lamp on a leather helmet. It lights where you look and leaves both hands free, for
+[Headlamp.cs](https://rustlegacy.io/plugins/Headlamp.cs): a lamp on a leather helmet. It lights where you look and leaves both hands free, for
 a night in the woods or a cave of a base. Everyone knows how to make it: 5 leather, 30 metal fragments, 5 low grade fuel.
 
 Wear it, then press the flashlight key (**F**) to switch it on or off; a flashlight on the gun in hand follows the same key. Its beam is weaker than a gun's, and it gives its wearer away
@@ -440,7 +440,7 @@ An admin draws a course by walking it:
 
 ### Build
 
-🆕 [Build.cs](https://rustlegacy.io/plugins/Build.cs): one world where everybody builds together, with endless pieces, flying. Nothing is raided and
+[Build.cs](https://rustlegacy.io/plugins/Build.cs): one world where everybody builds together, with endless pieces, flying. Nothing is raided and
 nobody dies. `/build` opens it (or the [Games window](#the-games-window)), and what they carry waits on the island. It stays when the last player leaves,
 when the plugins restart and when the server does. Every **Monday at 5:00 UTC** it is erased and starts again: the corner of the screen says how long is
 left, and everyone inside is told 1 hour, 15, 5 and 1 minutes before.
@@ -1142,7 +1142,7 @@ rules of the API: `NoDamage`, `NoBuild`, `NoMobs`.
 
 ### OfflineRaid
 
-🆕 [OfflineRaid.cs](https://rustlegacy.io/plugins/OfflineRaid.cs): no raid while nobody is home. Once the owners of a base have all been
+[OfflineRaid.cs](https://rustlegacy.io/plugins/OfflineRaid.cs): no raid while nobody is home. Once the owners of a base have all been
 gone for 15 minutes, its walls, its doors and everything placed on it take no damage. Storage boxes and Wood Shelters are safe anywhere;
 a barricade, a gateway or a bag alone on the ground is not. The owners are who built the base and the guests of their doors, with their
 team and their clan ([Clans](#clans)): one of them online, and the base can be raided.
@@ -1583,7 +1583,7 @@ that returns something other than `null` decides.
 | `void OnUnloaded()` | The plugin stops. Its commands and timers are removed for you |
 | `string CanConnect( PluginConnection c )` | Someone asks to join, before they appear: return a text to refuse them with it (reserved slots, whitelist, bad names), `null` to let them in. `c.SteamId`, `c.Name`, `c.IsAdmin` |
 | `void OnPlayerConnected( RustPlayer player )` | A player appears on the server; their own screen is still loading |
-| `void OnPlayerReady( RustPlayer player )` | 🆕 Their loading screen just went and they see the world: the place for a welcome window or a notice, instead of a wait of a few seconds in `OnPlayerConnected`. Once per visit; `OnLoaded` sees to the players already there when the plugins restart |
+| `void OnPlayerReady( RustPlayer player )` | Their loading screen just went and they see the world: the place for a welcome window or a notice, instead of a wait of a few seconds in `OnPlayerConnected`. Once per visit; `OnLoaded` sees to the players already there when the plugins restart |
 | `void OnPlayerDisconnected( RustPlayer player )` | A player leaves, before their sleeper and inventory are saved. `player.Teleport( position )` here chooses where their sleeper lies (a plain `WorldPosition` does nothing: their machine is gone) |
 | `string OnPlayerChat( RustPlayer player, string message )` | A player writes in the public chat (not commands or whispers). `null`: the line goes out as it is; `""`: it is blocked; another text goes out instead. Each plugin gets the text the previous one returned |
 | `string OnWakeUpMessage( RustPlayer player, long secondsAway, string message )` | A player comes back to their sleeping body and is about to read "You've woken up from 5 minutes of unconsciousness.". `null`: it shows; `""`: nothing does; another text shows instead |
@@ -1627,7 +1627,7 @@ that returns something other than `null` decides.
 | `int? OnGather( RustPlayer player, ItemDefinition item, int amount )` | A player gathers from ore, a wood pile, a tree or a carcass; `amount` is what fits in their inventory, and a full one does not call it. Return a number to replace `amount`, what the player gets (0: nothing); the ore, tree or carcass loses the same as without it. Each plugin gets the number the previous one returned |
 | `bool? CanCraft( RustPlayer player, ItemDefinition item, int amount )` | A player starts a craft, before the resources are taken. `false`: refused |
 | `void OnCrafted( RustPlayer player, ItemDefinition item, int count )` | A craft just ended and its items were given, an instant one too. `count` is how many it made in all (5 crafts of 4 arrows: 20). Once per order of the queue; a cancelled craft calls nothing |
-| `bool? HasWorkbench( RustPlayer player )` | Is this player at a workbench? (3.2) `true` or `false` decides for the recipes that need one, the x3 speed, the crafting window and the HUD; `null`: the game's own rule. Asked twice a second for every player, so keep it cheap |
+| `bool? HasWorkbench( RustPlayer player )` | 🆕 Is this player at a workbench? (3.2) `true` or `false` decides for the recipes that need one, the x3 speed, the crafting window and the HUD; `null`: the game's own rule. Asked twice a second for every player, so keep it cheap |
 
 #### Items
 
@@ -1657,7 +1657,7 @@ that returns something other than `null` decides.
 | `bool? CanDropItem( RustPlayer player, ItemDefinition item )` | A player is about to throw an item on the ground. `false`: they keep it |
 | `bool? CanBotTarget( HostileBot bot, RustPlayer player )` | A bot (the game's or a plugin's) is about to go after this player: seen, heard, or who hit it. `false`: it ignores them |
 | `bool? CanDamageBot( HostileBot bot, RustLegacy.DamageInfo info )` | A bot is about to lose health. `false`: no damage, and it does not turn round |
-| `void OnWipe( bool full )` | The world was just wiped (3.2): buildings, objects and inventories are gone; `full`: the blueprints too. Clear here what belongs to the old world: balances, homes, levels. A plugin that can be off at that moment also compares `WipedAt` (Unix seconds, when this world was last wiped or created; 0 while it loads: wait for another value) with the one it saved beside its data |
+| `void OnWipe( bool full )` | 🆕 The world was just wiped (3.2): buildings, objects and inventories are gone; `full`: the blueprints too. Clear here what belongs to the old world: balances, homes, levels. A plugin that can be off at that moment also compares `WipedAt` (Unix seconds, when this world was last wiped or created; 0 while it loads: wait for another value) with the one it saved beside its data |
 | `bool? CanChangeWeather( string next )` | The weather is about to change to `"clear"`, `"rain"` or `"storm"`: a shower drawn by the game, the admin menu, `rl_rain`. `false`: it does not. A plugin's `SetWeather` always goes through |
 
 #### Vehicles
@@ -1705,7 +1705,7 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `After( seconds, () => ... )`, `Every( seconds, () => ... )` | Run code later, once or repeatedly |
 | `Reply( player, text )`, `Broadcast( text )` | Chat line for one player, or everyone, starting with `[Name]`. Rich text: see below |
 | `Reply( player, line )`, `Broadcast( line )` | The same with a `PluginChat`: links, buttons and icons, see **Chat lines to click** |
-| `AddEmoji( "pepe", image )`, `AddEmojis( "emojis" )` | 🆕 Emojis of your own for the chat, `:pepe:`: one picture, or every picture of a folder. See **Emojis** |
+| `AddEmoji( "pepe", image )`, `AddEmojis( "emojis" )` | Emojis of your own for the chat, `:pepe:`: one picture, or every picture of a folder. See **Emojis** |
 | `T( player, "text", values )` | The text in the language this player reads, with `{0}`, `{1}`... replaced by the values. See **Translate your plugin** |
 | `AddTranslations( "fr", texts )` | Your plugin's texts in another language: the English text, then its translation. In `OnLoaded` |
 | `LanguageOf( player )` | `"en"`, `"fr"`, `"de"`, `"es"`, `"it"`, `"pt"` or `"ru"` |
@@ -1723,7 +1723,7 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `SetLook( player, yaw, pitch )` | Turn a player's view to an angle in degrees; `pitch` is positive downwards, 0 by default |
 | `IsAdmin( player )` | The host of a lobby, or an admin of the dedicated server (`admin` claim in `users.json`, or made admin from Admin > Players). Commands with `adminOnly` use it. The server owner can also reserve a whole plugin for admins (`rl_plugins_admin_only`, section 1) |
 | `SetButton( player, "id", "label", "/command", key )`, `RemoveButton( player, "id" )` | A button in the player's inventory screen that runs a chat command. `key` 1 to 4 also binds it to **Server plugin key N** (0: no key; a key another plugin already took stays theirs). Same `id` again: the button is updated (its label can show a state, "Fly: ON") |
-| `SetKey( player, "id", "title", "M", "/command" )`, `RemoveKey( player, "id" )` | A key of its own for your plugin (3.2), with no limit of four: see **Buttons, keys and menus** |
+| `SetKey( player, "id", "title", "M", "/command" )`, `RemoveKey( player, "id" )` | 🆕 A key of its own for your plugin (3.2), with no limit of four: see **Buttons, keys and menus** |
 | `SetPauseButton( player, "id", "label", "/command" )`, `RemovePauseButton( player, "id" )` | A button at the top of the player's pause menu (Esc), over **resume**: a click closes the menu and runs the command. Three at most are shown. `SetPauseButton( player, "lobby", "Back to lobby", "/games leave" )` |
 | `ShowMenu( player, menu )`, `CloseMenu( player )` | A window with buttons, see below |
 | `Theme = "legacy"`, `AddTheme( theme )` | The look of all your plugin shows, and a look of your own: see **Themes** |
@@ -1762,6 +1762,7 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `ItemImage( "M4", white )` | The picture of a weapon or tool seen from the side, its whole length, muzzle to the right, for the `Icon` of a notice, a HUD block or a map icon; `white` (optional, `false`): with `true`, a white shape. Another item: its inventory icon. `""` when there is no such item. An icon is square: widen it with `IconCss = "width: 120px"` |
 | `FindPlace( "factory" )` | A place of the map by the start of its name (Big Rad Town, Factory Radtown, Small Rad Town, Tanks, Hangar), in the middle of its buildings, on the ground; `null` when there is none |
 | `PlaceNames` | The names of those places |
+| `SpawnResource( "Metal Ore", position )` | 🆕 From version 3.2. An ore or a wood pile of the game (`Sulfur Ore`, `Metal Ore`, `Stone Ore`, `Wood Pile`), on any ground, a [map of yours](#make-a-map) too. Same tools and same yield as the island's. It does not come back once gathered and is not saved: place it again yourself. Closing a room takes away those in it; on the island, destroy yours in `OnUnloaded`, or a restart of the plugins adds new ones on top. Returns its `GameObject`; `null`: unknown name, or no ground there |
 | `FreeSpot( center, meters )` | A random point around `center` where a player can stand: the island's ground under the open sky, nearly flat, out of the water, nothing in the way. `null` when none was found |
 | `RegisterPermission( "kits.vip" )` | Declare a permission of your plugin (listed by `rl_perm list`) |
 | `HasPermission( steamId, "kits.vip" )` | May this player use it? Admins may use everything |
@@ -1789,8 +1790,8 @@ change them without knowing the game's classes:
 | `PlacedBy( steamId )` | Every object a player placed and every piece of their buildings |
 | `Demolish( placed )` | Destroy an object (its contents fall in a bag) or a piece (and what rested on it). Nothing is given back: `Give( player, PlacedItem( placed ).DisplayTitle )` first to refund it |
 | `SetDoor( door, open )` | Open or close a placed door, whatever its lock. `false` if it is not a door |
-| `AimBuilding( player, "Wood Wall" )` | Where that player would build the piece (3.2), see **Building pieces** |
-| `PlaceBuilding( player, "Wood Wall", position, yaw, near )` | Places a real building piece for that player (3.2), see **Building pieces** |
+| `AimBuilding( player, "Wood Wall" )` | 🆕 Where that player would build the piece (3.2), see **Building pieces** |
+| `PlaceBuilding( player, "Wood Wall", position, yaw, near )` | 🆕 Places a real building piece for that player (3.2), see **Building pieces** |
 
 ```csharp
 // /owner: an admin looks at a wall and learns whose it is
@@ -1814,7 +1815,7 @@ void WipePlayer( string steamId )
 
 ### Building pieces
 
-From version 3.2. `PlaceBuilding` places a real piece, as if the player had built it: same damage and protection, decay, repair, doors in its
+🆕 From version 3.2. `PlaceBuilding` places a real piece, as if the player had built it: same damage and protection, decay, repair, doors in its
 doorway, raid alerts, save and wipe, and it stays if your plugin is removed. A prop (`SpawnProp`) has none of that: keep props for decoration.
 
 ```csharp
@@ -1831,7 +1832,7 @@ void OnFreeWall( ChatCommand cmd )
 }
 ```
 
-| `AimBuilding( player, item )` answers | |
+| `AimBuilding( player, item )` answers | 🆕 |
 | --- | --- |
 | `Valid` | The game itself would let the player build there |
 | `NeedsSupport` | Only a support is missing (pillars, a foundation), or the building is of another material: `PlaceBuilding` would place it |
@@ -1961,7 +1962,7 @@ their inventory on both sides.
 #### What is in a room
 
 The helpers that make things exist on the room too, with the same arguments: `SpawnProp`, `SpawnBall`, `SpawnText`, `SpawnSign`, `SpawnBoard`, `SpawnPoster`, `SpawnBot`, `SpawnMob`,
-`SpawnVehicle`, `SpawnLootBag`, `AddZone`, `AddBoxZone`, `FindZone`, `RemoveZone`, `FreeSpot`, `PlaySound`, `PlayEffect`. What comes from someone or
+`SpawnResource`, `SpawnVehicle`, `SpawnLootBag`, `AddZone`, `AddBoxZone`, `FindZone`, `RemoveZone`, `FreeSpot`, `PlaySound`, `PlayEffect`. What comes from someone or
 something of a room stays in it: a bag, a corpse, an arrow, a grenade, a dropped item.
 
 The terrain, the trees and the buildings of the map are there for everyone. The players' bases, their cars and the island's animals are not.
@@ -1977,6 +1978,7 @@ not for another plugin's. `public override bool HearsRooms => true;` hears them 
 | `new PlaceVote( places )`, `ShowVote( player, vote, "/mygame vote" )` | 3 of the places to vote for while a match waits. A click runs `/mygame vote 2`: pass the number to `vote.Cast( player.SteamId, number )`. `vote.Winner( steamIds )`: the place with the most votes of those players, a random one if tied |
 | `room.Dress( center, meters, scenes, props )` | Fills a place with small scenes of objects, their back to the walls, outdoors and in the buildings, up to that many objects (200). One scene: `"pallet 1.2 0; barrelred 0.8 0.4 30 0.19"`, for each object its model, meters from the wall, meters along it, degrees, and height on the one before it. Returns the props |
 | `room.SetSea( 12f, 20f, lava: false )`, `room.ResetSea()`, `room.SeaLevel` | The room's own sea: it goes to 12 meters above the island's, evenly, in 20 seconds (0: at once) from where it is now, and its players see it move. Less than 0 dries the shore. Contact kills there too: players, animals and NPCs; cars stall, and nothing appears under it, `FreeSpot` included. `lava: true`: molten lava instead of water, that burns to death (death cause `Lava` instead of `Sea`). `SeaLevel`: its height now. The height of a place in meters: `position.z / 39.37f` |
+| `room.SetMap( "ui/my_map/map.png", center, 400f, places )`, `room.ResetMap()` | The room's own map, in place of the island's: with **G**, on the death screen and on the minimap. A square picture, 400 meters a side on the ground, `center` in its middle. `places`: the names written on it, a `Dictionary<string, Vector3>`, or nothing. The grid, the markers and the player's arrow follow it. See [Make a map](#make-a-map). From version 3.2 |
 | `room.SetGrass( false )` | No grass for anyone in the room, whatever their own options; `true`: everyone sees it; `null`: their option |
 | `room.SetVoiceDistance( 20f )` | How far voices carry in the room, in meters (0 to 200), fading evenly; `0`: no voice chat there, `null`: the server's `rl_voice_distance`. For the whole server: `SetSetting( "rl_voice_distance", 20f )`. Watchers hear each other at any distance. Not saved: call it again after `OpenSavedRoom` |
 | `room.NoWear = true` | Nothing its players carry wears out |
@@ -2044,6 +2046,100 @@ in `OnLoaded`. Its bags, bots, props and `SetSea` are not saved. `room.Save()` s
 
 [SecondIsland.cs](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/examples/SecondIsland.cs) is a complete example, reached by
 parachute.
+
+### Make a map
+
+🆕 Pick the kind of map you want first: they do not ask for the same work.
+
+| You want | How | Code |
+| --- | --- | --- |
+| An arena, a flag map or a race track on the island | [MapMaker](#mapmaker): built in the game, one file to share | None |
+| A match, or a second life, on the island's own ground | [Rooms](#rooms) | A plugin |
+| **Your own ground**: an island, a canyon, a floating city | A model in a [Workshop addon](#plugins-in-a-workshop-addon), put in a room by its plugin: this page | A plugin and a model |
+| Another map in place of the island, for the whole server | Not possible yet | |
+
+#### The round island, a complete example
+
+🆕 [round-island](https://github.com/rustlegacyio/rustlegacy-plugins/tree/main/examples/round-island) is an addon project to open, try and change: an island 300 m wide in its
+own sea, with a beach, a road all the way round, a walled monument in the middle, ores and wood to gather, animals, crates that fill again and a car. `/roundisland` goes there
+by parachute, the same command comes back. It needs version 3.2 of the game.
+
+| File | |
+| --- | --- |
+| `roundisland.sbproj` | The addon project, made for Rust Legacy (`ParentPackage`) |
+| `make_island.py` | Makes the ground: its mesh, the two pictures that paint it, and the map the players see with **G**. The size of the island, its road, its hills and its paths are numbers at the top |
+| `Assets/models/round_island/` | What it makes |
+| `Assets/scripts/RoundIsland.server.csx` | The plugin: puts the ground, the sea and everything on it, and takes the players there |
+
+#### How it works
+
+The real island is always there, in every room. So a map goes **high above it, in a room**, and the room's own sea hides what is below:
+
+```csharp
+var room = CreateRoom( "My map" );
+var middle = Vector3.Up * 600f * 39.37f;                          // over the highest mountain under your map: the example measures it
+room.SpawnProp( "models/my_map/ground.vmdl", middle );            // your ground, its z = 0 at the beach
+room.SetSea( middle.z / 39.37f );                                 // the sea of this room, at that height. Touching it kills, as on the island
+room.AddZone( "map", middle, 210f, 200f ).NoRadiation = true;     // the radiation of the real island stays down there
+room.SetMap( "models/my_map/map.png", middle, 400f );             // what the players see with G: 400 m a side, middle at its center
+```
+
+1. **The ground** is one model, solid as it is drawn: in its `.vmdl`, a `PhysicsMeshFile` with the same mesh. Blender or any other tool does, or a script as in the example. Make
+   it go on under the sea, deep enough that its edge is never seen. Players climb slopes up to 65°, animals far less: on a model, bears stop at 12°, the others at 15°. Keep
+   flat places for them.
+2. **Buildings and scenery** are props: the [models of the game](#models-of-the-game) cost the players no download, yours go in the addon. Find the height of the ground with a trace
+   (`At` in the example) instead of writing it down: the ground can then change without moving anything by hand. Each prop is an object sent to every player: stay under 200, and
+   join what never changes (a whole village) in one model.
+3. **Resources**: `SpawnResource`. **Animals**: `SpawnMob`, they walk on your ground and keep out of the water. **Crates**: `SpawnLootBag` with a `model` and `seconds: 0`. None comes back by
+   itself: keep a list, look at it every 10 seconds, place again what is gone (`Return` in the example). **Cars**: `SpawnVehicle`. **People**: `SpawnBot`.
+4. **Arriving**: with `Parachute`, or after a few seconds of waiting. Someone put on the ground before their game has loaded your model falls through it, into the sea.
+5. **Dying**: answer `OnPlayerRespawn` with a place of your map for the players of the room. Otherwise they wake up on the island's beach, under your sea.
+
+#### The same ground as the game
+
+🆕 A model can wear the ground of the island: its material uses the game's shader `shaders/legacy_ground.shader`, from version 3.2. The rock, the grass and the dirt are those of the
+game, at every graphics setting, under the rain and the snow too: you ship no texture of them, only two pictures of your map seen from above.
+
+```
+"Layer0"
+{
+	"shader"		"shaders/legacy_ground.shader"
+	"LegacySplat"		"models/my_map/ground_splat.png"
+	"LegacyWorldColor"		"models/my_map/ground_color.png"
+	"g_flLegacyNoContactShadows"		"1"
+}
+```
+
+| Picture | |
+| --- | --- |
+| `LegacySplat` | Which ground is where. Red: rock, green: grass, blue: pale grass (the island mixes the two), alpha: dirt. The four add up to 255 |
+| `LegacyWorldColor` | Its color, dark because the game's light is strong: `62, 64, 61` on rock, `49, 46, 40` on grass, `50, 47, 41` on dirt. For a beach, dirt in `80, 82, 76` |
+
+Both are laid flat on the model from above: its texture coordinates go from 0 to 1 over the whole map. 1024 pixels for 400 meters is enough, the game's textures bring the detail.
+On a cliff they stretch: give it another material, or props of rocks. For a road, use the game's own material, `models/legacy/road/road.vmat`, on a strip 10 m wide, 4 cm over the
+ground: its picture goes from one side to the other, and repeats every 14 m.
+
+#### The map of your map
+
+🆕 `room.SetMap` replaces the island's map for the players of the room. The picture is square, `.png` or `.jpg`, 2048 pixels at most, in small letters. **Its top is the world's -X and
+its right is +Y**: turn it that way, or the arrow of the player goes the wrong way. Leave sea all around: 400 meters for an island 300 m wide. `make_island.py` draws it from the same
+numbers as the ground (`draw_map`), so the two always agree. For a ground made by hand, a picture taken from above in the editor does.
+
+#### What does not work on your own ground
+
+🆕 The game tells the island's ground from a model. On yours:
+
+- **No bases**: a first foundation only goes on the island's ground, and so do the Wood Shelter, the Wood Gateway, the Large Spike Wall and `room.SpawnBase`. What else is placed (boxes,
+  barricades, camp fires) needs `room.Building = true`, as in any room.
+- `FreeSpot`, `room.Populate` and `WorldVehicles` look for the island's ground: choose your places yourself.
+- No grass that moves, no footprints, and trees placed as props cannot be cut: use wood piles.
+- `MapCell` and `FindPlace` answer for the real island.
+
+#### Share it
+
+🆕 Follow [Plugins in a Workshop addon](#plugins-in-a-workshop-addon). List your models and the picture of the map under **Resources** of the project (`models/my_map/*.vmdl`,
+`models/my_map/map.png`), or they will be missing for everyone but you.
+Players download the addon before they join: 1 to 20 MB is fine. The addon brings the map and its plugin, it does not replace the island.
 
 ### The Games window
 
@@ -2147,7 +2243,7 @@ anything. `[Name]` is added in front of every line in the plugin's colour.
 
 ### Chat lines to click
 
-🆕 Give `Reply` or `Broadcast` a `PluginChat` instead of a text: a line made of pieces, some of which run a chat command.
+Give `Reply` or `Broadcast` a `PluginChat` instead of a text: a line made of pieces, some of which run a chat command.
 
 ```csharp
 Broadcast( new PluginChat().Text( "Day or night? " ).Button( "Day", "/vote day", "wb_sunny" ).Button( "Night", "/vote night", "dark_mode" ) );
@@ -2174,7 +2270,7 @@ Reply( player, new PluginChat()
 
 ### Emojis
 
-🆕 A server can have emojis of its own: `:pepe:` in the chat becomes your picture. They are in the list behind the smiley, and typing `:pe` suggests them.
+A server can have emojis of its own: `:pepe:` in the chat becomes your picture. They are in the list behind the smiley, and typing `:pe` suggests them.
 
 **Without code**: turn on the [Chat](#chat) plugin and put pictures in `plugins/emojis/`. `pepe.png` is `:pepe:`. The folder is read every 10 seconds.
 
@@ -2957,12 +3053,12 @@ var animal = SpawnMob( "Alpha Wolf", position );
 | `Speed`, `Scale` | Multipliers, 1 = the base's |
 | `Aggressive` | `"yes"` hunts players, `"no"` flees, empty: as its base |
 | `Relentless` | `true`: it is always after the nearest player of its room, however far, and never gives up or flees (Horde's zombies). Held back for 6 s, it digs itself in and comes out nearer, where there is a way to them, never within 8 m. `false` by default |
-| `Rises` | 🆕 It comes out of the ground where it appears, in a spray of earth: about 2 s, and it can be shot meanwhile |
-| `ThrowDamage`, `ThrowRange` | 🆕 Over 0: the damage of the lump of flesh it throws at a player it cannot get to (up on a rock, locked in a room), from `ThrowRange` meters at most (25). That one goes through walls, and is slow enough to be dodged |
-| `Spits` | 🆕 With `ThrowDamage`: it throws at any player in range, with a pause of a few seconds between two throws |
-| `BlastDamage`, `BlastRadius` | 🆕 Over 0: it blows up when it reaches someone and when it dies. The damage in the middle, less further out, up to `BlastRadius` meters (4). Players, bots, mobs and vehicles only, never what players built |
-| `HitsRunning` | 🆕 A zombie only: it hits without stopping, its legs still running. Without it, it stops 2 m away for each blow |
-| `LeapRange` | 🆕 Over 0: it leaps at a target in sight, 4 m away to that many meters (12 at most), and lands where they stood |
+| `Rises` | It comes out of the ground where it appears, in a spray of earth: about 2 s, and it can be shot meanwhile |
+| `ThrowDamage`, `ThrowRange` | Over 0: the damage of the lump of flesh it throws at a player it cannot get to (up on a rock, locked in a room), from `ThrowRange` meters at most (25). That one goes through walls, and is slow enough to be dodged |
+| `Spits` | With `ThrowDamage`: it throws at any player in range, with a pause of a few seconds between two throws |
+| `BlastDamage`, `BlastRadius` | Over 0: it blows up when it reaches someone and when it dies. The damage in the middle, less further out, up to `BlastRadius` meters (4). Players, bots, mobs and vehicles only, never what players built |
+| `HitsRunning` | A zombie only: it hits without stopping, its legs still running. Without it, it stops 2 m away for each blow |
+| `LeapRange` | Over 0: it leaps at a target in sight, 4 m away to that many meters (12 at most), and lands where they stood |
 | `Tint` | A colour on its skin, `"#rrggbb"` |
 | `Loot` | What butchering it gives (`PluginMobLoot`: `Item`, `Min`, `Max`); empty: the base's |
 
@@ -3289,8 +3385,7 @@ stays.
 ### Models and sounds from the s&box cloud
 
 Every public model and sound on [sbox.game](https://sbox.game) can be used by a plugin through its package name
-(`facepunch.present_box`, `igrotronika.coin1`...). The server mounts it and the players download it when they join,
-as s&box does for maps. Packages only bring content: models, materials, sounds, never code. A package of any other type
+(`facepunch.present_box`, `igrotronika.coin1`...). The server mounts it and the players download it when they join. Packages only bring content: models, materials, sounds, never code. A package of any other type
 (a library, an addon, a game) is refused with a warning in the server console: its code would run on every player's PC.
 
 | Helper | Does |
@@ -3632,11 +3727,15 @@ For an item of the game that floats or turns, see `SetPropItem`; for people and 
 | `models/legacy/c130/c130_prop.vmdl` | 13.7 × 1.1 × 13.7 m |
 | `models/legacy/c130/c130_ramp.vmdl` | 8.5 × 9.5 × 4.8 m |
 | `models/legacy/catamount/catamount_body.vmdl` | 5.4 × 2.3 × 1.4 m |
+| `models/legacy/catamount/catamount_body_convertible.vmdl` | 5.4 × 2.3 × 1.4 m |
 | `models/legacy/catamount/catamount_body_open.vmdl` | 5.4 × 2.3 × 1.4 m |
+| `models/legacy/catamount/catamount_body_open_convertible.vmdl` | 5.4 × 2.3 × 1.4 m |
 | `models/legacy/catamount/catamount_glass.vmdl` | 5.1 × 2.1 × 0.9 m |
+| `models/legacy/catamount/catamount_glass_convertible.vmdl` | 5.1 × 2.1 × 0.6 m |
 | `models/legacy/catamount/catamount_wheel.vmdl` | 0.8 × 0.3 × 0.8 m |
 | `models/legacy/catamount/catamount_wreck.vmdl` | 5.4 × 2.3 × 1.4 m |
 | `models/legacy/catamount/catamount_wreck_open.vmdl` | 5.4 × 2.3 × 1.4 m |
+| `models/legacy/catamount/catamount_wreck_open_convertible.vmdl` | 5.4 × 2.3 × 1.4 m |
 | `models/legacy/catamount/catamount_wreck_wheel.vmdl` | 0.8 × 0.3 × 0.8 m |
 | `models/legacy/christmas/sleigh.vmdl` | 10.3 × 59.5 × 15.5 m |
 | `models/legacy/christmas/trimmings.vmdl` | 2.4 × 2.3 × 3.2 m |
@@ -3821,7 +3920,7 @@ Rust is not one of them. Facepunch keeps the list, and how complete each game is
 ### Plugins in a Workshop addon
 
 A plugin that needs its own models and sounds can come in an s&box Workshop addon: one item holds the plugin and its
-files, and every player downloads it before joining, as for a map.
+files, and every player downloads it before joining. To bring a map of your own, see [Make a map](#make-a-map).
 
 You only need the s&box editor (it comes with s&box). Rust Legacy's source code is not needed: the addon's plugin
 is compiled by the server when the addon loads, like a plugin of the folder. Write and test the code as a plain plugin
@@ -3888,7 +3987,7 @@ do: heavy downloads, loud sounds, garish images, and everything an admin can do 
 
 #### The plugin and its script on the player's PC
 
-From version 3.2, the two halves of an addon can talk: its `.server.csx` plugin on the server, and a shared `.csx` on each player's PC.
+🆕 From version 3.2, the two halves of an addon can talk: its `.server.csx` plugin on the server, and a shared `.csx` on each player's PC.
 
 ```csharp
 // Racing.server.csx, on the server
@@ -3905,8 +4004,8 @@ RustLegacy.PluginLink.Send( "Racing", "horn" );           // calls OnClientMessa
 
 | In the plugin | Does |
 | --- | --- |
-| `SendToClient( player, "key", value )` | A text for the script of that player, 16,384 characters at most; sent again when they join, `null` forgets it |
-| `void OnClientMessage( player, key, value )` | The script of that player sent a message |
+| `SendToClient( player, "key", value )` | 🆕 A text for the script of that player, 16,384 characters at most; sent again when they join, `null` forgets it |
+| `void OnClientMessage( player, key, value )` | 🆕 The script of that player sent a message |
 
 | On the player's PC | Does |
 | --- | --- |

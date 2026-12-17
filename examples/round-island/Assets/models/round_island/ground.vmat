@@ -1,0 +1,7 @@
+"Layer0"
+{
+	"shader"		"shaders/legacy_ground.shader"
+	"LegacySplat"		"models/round_island/ground_splat.png"
+	"LegacyWorldColor"		"models/round_island/ground_color.png"
+	"g_flLegacyNoContactShadows"		"1"
+}
