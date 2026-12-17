@@ -17,14 +17,14 @@ public class Groups : RustPlugin
 		AddTile( new PluginTile { Label = "Groups", Command = "/group", Icon = "group", AdminOnly = true, Description = "Groups and permissions" } );
 	}
 
-	/// <summary>A player online by name (start of it) or a SteamID, online or not.</summary>
+	/// <summary>A player online by their whole name or a SteamID, online or not.</summary>
 	string Who( string s )
 	{
 		if ( s == "" ) return null;
 		if ( s.Length == 17 && s.All( c => char.IsDigit( c ) ) ) return s;
 		// anyone can copy a name: two that match, and nobody gets the rights
 		var found = new List<string>();
-		foreach ( var p in Players ) if ( p.DisplayName.StartsWith( s, StringComparison.OrdinalIgnoreCase ) ) found.Add( p.SteamId );
+		foreach ( var p in Players ) if ( p.DisplayName.Equals( s, StringComparison.OrdinalIgnoreCase ) ) found.Add( p.SteamId );
 		return found.Count == 1 ? found[0] : null;
 	}
 

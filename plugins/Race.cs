@@ -13,7 +13,7 @@
 // Seven circuits come with the plugin. Assembled on flat ground: Easy Loop and Ramp Run. On the island's own road: Barn Road, half through the
 // woods, with tires, containers and spools on the way, and Midnight Run, one lap of 4 km at nightfall. Models over the sea: Skyline (a city at night), Lava Run
 // (around a volcano) and Docks (a harbour), with jumps, and a shortcut without walls.
-// With the Workshop addons Rust Motorbike and Rust Minicopter on the server, a race can also be run on those. Minicopters fly through upright
+// A race can also be run on motorbikes, and in minicopters with the Workshop addon Rust Minicopter on the server. Minicopters fly through upright
 // rings, one for each checkpoint, in order.
 // Several races run at once, even on the same circuit: each has its own room (PluginRoom), that the island and the other races never see,
 // hear or touch. Nobody is hurt and no race car takes damage; the cars go with the room.
@@ -259,8 +259,9 @@ public class Race : RustPlugin
 	/// <summary>Followed by a number from 1: one color each.</summary>
 	const string CarName = "Race Catamount";
 	const string ByCar = "Car";
-	/// <summary>Vehicles of the Workshop addons, named as there: each is offered while its addon (Rust + the name) runs.</summary>
-	static readonly string[] Extras = new string[] { "Motorbike", ByCopter };
+	/// <summary>The game's motorbike, and the minicopter of a Workshop addon, offered while that addon (Rust + the name) runs.</summary>
+	static readonly string[] Extras = new string[] { ByBike, ByCopter };
+	const string ByBike = "Motorbike";
 	const string ByCopter = "Minicopter";
 	static readonly string[] Paints = new string[] { "#a01810", "#1840a0", "#c89610", "#187830", "#c8c8c8", "#6a2090", "#d05a10", "#1890a0" };
 	/// <summary>The same on the scoreboard, light enough to read.</summary>
@@ -415,12 +416,12 @@ public class Race : RustPlugin
 		After( 1f, Addons );   // they load after this plugin; every plugin starts again when one comes or goes
 	}
 
-	/// <summary>The vehicles of the addons that run here, with nothing to ride along or to carry.</summary>
+	/// <summary>The motorbike and the vehicles of the addons that run here, with nothing to ride along or to carry.</summary>
 	void Addons()
 	{
 		foreach ( var name in Extras )
 		{
-			if ( !HasPlugin( "Rust" + name ) ) continue;
+			if ( name != ByBike && !HasPlugin( "Rust" + name ) ) continue;
 			DefineVehicle( new PluginVehicle { Name = $"Race {name}", Base = name, NoSeats = true, NoStorages = true } );
 			WorldVehicles( new PluginWorldVehicle { Vehicle = $"Race {name}", Count = 0 } );
 			_vehicles.Add( name );

@@ -1,0 +1,15 @@
+name: Idea, or something the plugin API can't do
+description: A new plugin, a change, or a missing function
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want players or server owners to be able to do?
+    validations:
+      required: true
+  - type: textarea
+    id: blocked
+    attributes:
+      label: If you are writing a plugin, what stops you today?
+      description: The function you looked for, and what you tried instead.

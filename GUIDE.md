@@ -736,8 +736,7 @@ and after a crash.
 - **Shift** with the throttle is the car's boost: 4 seconds on a gauge that fills up again in 15, and by 15 % (first) to 40 % (last) at each checkpoint. Emptied, it
   only comes back from a quarter. Close behind another car (its slipstream) it fills up in 4 seconds, even while you boost, and the bolts on the road give some of it: 20 % to the
   first, up to 50 % to the last. They stay there for everybody.
-- The vehicle is the car. The motorbike and the minicopter are offered too while their Workshop addon (Rust Motorbike, Rust Minicopter) runs on
-  the server.
+- The vehicle is the car or the motorbike. The minicopter is offered too while its Workshop addon (Rust Minicopter) runs on the server.
 - In a minicopter, each checkpoint is an upright ring in the air, 16 m wide. Fly through them in order: a ring you missed must be
   flown through before the next one counts.
 - It starts after 30 seconds (5 when nobody else is on the server), or at once when who opened it presses **Y** (`/race start`). A private race waits for
@@ -1628,6 +1627,7 @@ that returns something other than `null` decides.
 | `int? OnGather( RustPlayer player, ItemDefinition item, int amount )` | A player gathers from ore, a wood pile, a tree or a carcass; `amount` is what fits in their inventory, and a full one does not call it. Return a number to replace `amount`, what the player gets (0: nothing); the ore, tree or carcass loses the same as without it. Each plugin gets the number the previous one returned |
 | `bool? CanCraft( RustPlayer player, ItemDefinition item, int amount )` | A player starts a craft, before the resources are taken. `false`: refused |
 | `void OnCrafted( RustPlayer player, ItemDefinition item, int count )` | A craft just ended and its items were given, an instant one too. `count` is how many it made in all (5 crafts of 4 arrows: 20). Once per order of the queue; a cancelled craft calls nothing |
+| `bool? HasWorkbench( RustPlayer player )` | Is this player at a workbench? (3.2) `true` or `false` decides for the recipes that need one, the x3 speed, the crafting window and the HUD; `null`: the game's own rule. Asked twice a second for every player, so keep it cheap |
 
 #### Items
 
@@ -1657,6 +1657,7 @@ that returns something other than `null` decides.
 | `bool? CanDropItem( RustPlayer player, ItemDefinition item )` | A player is about to throw an item on the ground. `false`: they keep it |
 | `bool? CanBotTarget( HostileBot bot, RustPlayer player )` | A bot (the game's or a plugin's) is about to go after this player: seen, heard, or who hit it. `false`: it ignores them |
 | `bool? CanDamageBot( HostileBot bot, RustLegacy.DamageInfo info )` | A bot is about to lose health. `false`: no damage, and it does not turn round |
+| `void OnWipe( bool full )` | The world was just wiped (3.2): buildings, objects and inventories are gone; `full`: the blueprints too. Clear here what belongs to the old world: balances, homes, levels. A plugin that can be off at that moment also compares `WipedAt` (Unix seconds, when this world was last wiped or created; 0 while it loads: wait for another value) with the one it saved beside its data |
 | `bool? CanChangeWeather( string next )` | The weather is about to change to `"clear"`, `"rain"` or `"storm"`: a shower drawn by the game, the admin menu, `rl_rain`. `false`: it does not. A plugin's `SetWeather` always goes through |
 
 #### Vehicles
@@ -1722,6 +1723,7 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `SetLook( player, yaw, pitch )` | Turn a player's view to an angle in degrees; `pitch` is positive downwards, 0 by default |
 | `IsAdmin( player )` | The host of a lobby, or an admin of the dedicated server (`admin` claim in `users.json`, or made admin from Admin > Players). Commands with `adminOnly` use it. The server owner can also reserve a whole plugin for admins (`rl_plugins_admin_only`, section 1) |
 | `SetButton( player, "id", "label", "/command", key )`, `RemoveButton( player, "id" )` | A button in the player's inventory screen that runs a chat command. `key` 1 to 4 also binds it to **Server plugin key N** (0: no key; a key another plugin already took stays theirs). Same `id` again: the button is updated (its label can show a state, "Fly: ON") |
+| `SetKey( player, "id", "title", "M", "/command" )`, `RemoveKey( player, "id" )` | A key of its own for your plugin (3.2), with no limit of four: see **Buttons, keys and menus** |
 | `SetPauseButton( player, "id", "label", "/command" )`, `RemovePauseButton( player, "id" )` | A button at the top of the player's pause menu (Esc), over **resume**: a click closes the menu and runs the command. Three at most are shown. `SetPauseButton( player, "lobby", "Back to lobby", "/games leave" )` |
 | `ShowMenu( player, menu )`, `CloseMenu( player )` | A window with buttons, see below |
 | `Theme = "legacy"`, `AddTheme( theme )` | The look of all your plugin shows, and a look of your own: see **Themes** |
@@ -1732,7 +1734,7 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `Tiles( player )` | The tiles this player sees, from every plugin (Stations lists them) |
 | `SetFly( player, on )` | Fly like an admin (it stops at death). `player.IsFlying` tells the state |
 | `SetPractice( player, on )` | A shooting range: the player's bullets go through people, bots and animals without touching them and only hit things (`SetPropHealth`, `OnPropDamaged`), with a hit marker. Their guns never empty and show ∞, whoever stands between them and the targets is not drawn on their screen, and no prop offers them its E action. Two players at practice neither see nor hear each other: with `SetPropFor`, each has their own targets. Over when the plugins restart |
-| `SetSanta( player, on )` | Father Christmas's suit over what the player wears, seen by everyone. `Holidays` tells whether it is the season on this server (`rl_snow` 2 from 15 December to 6 January, or 1). Over when the plugins restart |
+| `SetSanta( player, on )` | Father Christmas's suit over what the player wears, seen by everyone. `Holidays` tells whether it is the season on this server (`rl_snow` 2, or 3 without snow, from 15 December to 6 January, or 1 all year). Over when the plugins restart |
 | `SetOutfit( player, new List<string> { "Kevlar Vest", "my_blue_boots" } )` | Clothes to look at, over what the player really wears: armor pieces by name, your custom ones with their `Dye`, `Tint` or `Material`, seen by everyone. Protection and inventory do not change. An empty list: bare; `null`: their own again. Over when the plugins restart |
 | `SetFrozen( player, on, look )` | Freeze a player: they cannot walk or jump, they can still look, shoot and talk (jail, AFK check, an admin's freeze). `look: true`: they cannot turn their head either, for a countdown face to face (`LookAt` still turns them, their menus still open). `player.IsFrozen` tells the state. Released when the plugins restart |
 | `SetGhost( player, on )` | A pale, see-through body that nothing hurts and bots ignore: the wait before a fight. What they hold is up to you. Over when they change room and when the plugins restart |
@@ -1787,6 +1789,8 @@ change them without knowing the game's classes:
 | `PlacedBy( steamId )` | Every object a player placed and every piece of their buildings |
 | `Demolish( placed )` | Destroy an object (its contents fall in a bag) or a piece (and what rested on it). Nothing is given back: `Give( player, PlacedItem( placed ).DisplayTitle )` first to refund it |
 | `SetDoor( door, open )` | Open or close a placed door, whatever its lock. `false` if it is not a door |
+| `AimBuilding( player, "Wood Wall" )` | Where that player would build the piece (3.2), see **Building pieces** |
+| `PlaceBuilding( player, "Wood Wall", position, yaw, near )` | Places a real building piece for that player (3.2), see **Building pieces** |
 
 ```csharp
 // /owner: an admin looks at a wall and learns whose it is
@@ -1807,6 +1811,44 @@ void WipePlayer( string steamId )
 	ResetBlueprints( steamId );
 }
 ```
+
+### Building pieces
+
+From version 3.2. `PlaceBuilding` places a real piece, as if the player had built it: same damage and protection, decay, repair, doors in its
+doorway, raid alerts, save and wipe, and it stays if your plugin is removed. A prop (`SpawnProp`) has none of that: keep props for decoration.
+
+```csharp
+// a key that builds a wall without pillars, for one Wood Wall
+public override void OnLoaded() => AddCommand( "freewall", OnFreeWall, "Build a free wall" );
+public override void OnPlayerConnected( RustPlayer player ) => SetKey( player, "wall", "Build a free wall", "M", "/freewall" );
+
+void OnFreeWall( ChatCommand cmd )
+{
+	var aim = AimBuilding( cmd.Player, "Wood Wall" );
+	if ( aim == null || !(aim.Valid || aim.NeedsSupport) ) { Reply( cmd.Player, aim == null ? "Not here." : aim.Reason ); return; }
+	if ( !TakeItem( cmd.Player, "Wood Wall", 1 ) ) { Reply( cmd.Player, "You need a Wood Wall." ); return; }
+	if ( PlaceBuilding( cmd.Player, "Wood Wall", aim.Position, aim.Yaw, aim.Building ) == null ) Give( cmd.Player, "Wood Wall" );
+}
+```
+
+| `AimBuilding( player, item )` answers | |
+| --- | --- |
+| `Valid` | The game itself would let the player build there |
+| `NeedsSupport` | Only a support is missing (pillars, a foundation), or the building is of another material: `PlaceBuilding` would place it |
+| `Reason` | Why not, in English: for a message, not to compare |
+| `Position`, `Yaw`, `Building` | What to give to `PlaceBuilding`. `Building` is null for a new building |
+
+- The aim is the player's own, also for one who joined your lobby. It costs about as much as the ghost of a piece: on a key or a
+  command, not every frame. The ghost in the player's hands stays red where the game refuses: use a key, as above.
+- `near` is the building the piece joins, or any piece of it (`aim.Building`, `Aimed( player )`); without it the piece starts a new building.
+- **On the grid** (within 2 units and 2 degrees of a place) the piece takes that place, and the game's pieces fit on it.
+  **Off the grid** it stays exactly where you put it, at any angle, and nothing snaps to it.
+- Where the game wants a support the piece holds by itself: it never falls with its neighbours. Pieces that follow the game's rules fall as usual.
+- Still refused, and it returns `null`: a place already taken, the ground and the distance to other buildings for a foundation, a player in the way, a
+  no-build zone of the map (the player is told why), and `CanBuild` or a no-build zone of a plugin, yours included (nothing is said).
+- It takes no item (`TakeItem`) and does not ask whose building it is: compare `OwnerOf( aim.Building )` with `player.SteamId` if only its owner may build.
+- It calls `OnBuilt`, like any piece: do not place another one from there without a test that ends it.
+- A custom item based on a piece (`Base = "Wood Wall"`) can have its own `Model`, a triangle or a round wall, solid as it is drawn.
 
 ### Zones
 
@@ -2174,6 +2216,18 @@ void OnShop( ChatCommand cmd )
 	ShowMenu( cmd.Player, menu );
 }
 ```
+
+From version 3.2 a plugin can also have keys of its own, without taking one of the four **Server plugin keys**:
+
+```csharp
+SetKey( player, "drop", "Drop what I hold", "M", "/dropit" );
+```
+
+The fourth text is the default key. If the game or another plugin already uses it, it stays unset until the player chooses one, rather than doing two
+things at once: H, J, K and N are the four **Server plugin keys**. I, M and Z are free by default.
+A letter names the place of the key on a QWERTY keyboard: `"Q"` is the key marked A on an AZERTY one, and the options show the player their own. F1 to F12 do not work: s&box keeps them for itself.
+The player sees your title in **Options > input**, under **Plugins and addons of this server**, and can change the key there; the choice is kept on their PC. The key does
+nothing while they type or have a menu open. Set it in `OnPlayerConnected`, and in `OnLoaded` for who is already there, like a button.
 
 | `PluginMenu` | |
 | --- | --- |
@@ -2704,7 +2758,7 @@ Give( player, "Golden M4" );
 | `Tracer`, `TracerSize`, `TracerLength` | Weapons: the trail of its shots, which every player sees: a color, `"#4fc3ff"`, or `"none"` to hide it; then its thickness (0.1 to 10) and its length (0.1 to 4), times the game's. It is light: a dark color barely shows, black not at all. Also the streak behind a bow's arrow. A silencer still hides it |
 | `Crosshair` | The crosshair while it is in hand, a `PluginCrosshair` (see **Notices, HUD and minimap**), whatever the player's options: `new PluginCrosshair { Shape = "circle", Color = "#ff4040", Aiming = true }` |
 | `Stats` | Values changed, by name: `Damage`, `DamageMin`, `Spread`, `FireRate`, `ClipSize`, `MaxStack`, `ReloadTime`, `Range`, `MaxUses`, `MaxHealth`... any number of the item's definition (weapons: see **Weapon numbers** below). `SmokeRadius` (meters) turns a thrown item into a smoke grenade: a cloud for 20 seconds that bots do not see through |
-| `Model` | Objects you place only: its model once placed, a model package of the s&box cloud (see **Models and sounds from the s&box cloud**) or a model path of the game; empty: the base's. Not for doors and window bars, whose frame fits the base's model. Its collision is the model's bounding box. While placing, the ghost and the room checks are the base's: pick a base about the model's size |
+| `Model` | Objects you place and, from 3.2, building pieces (solid as the model is drawn, see **Building pieces**): its model once placed, a model package of the s&box cloud (see **Models and sounds from the s&box cloud**) or a model path of the game; empty: the base's. Not for doors and window bars, whose frame fits the base's model. An object's collision is the model's bounding box. While placing, the ghost and the room checks are the base's: pick a base about the model's size |
 | `UseLabel` | Objects you place only: an action in the use menu (E), `"Open shop"`. Choosing it calls `OnDeployableUse` |
 | `Light`, `LightRadius` | Objects you place: once placed it lights the place around it, `"#ffb347"` (a lantern), within `LightRadius` meters (6 by default, 1 to 30). Every player sees it, also after the world is loaded again. On head armor (`Base = "Leather Helmet"`): a lamp its wearer switches with the flashlight key, as [Headlamp](#headlamp) |
 | `Zoom` | Right click zooms to that field of view in degrees, whatever the base (binoculars from a flare: `Zoom = 15`; the right click then zooms instead of throwing the flare). The item hides while zoomed in |
@@ -3128,14 +3182,14 @@ removed, the cars already out keep their model, color and speed, and only new on
 ### Recipes, loot and weather
 
 **Stack sizes.** `SetStackSize( "Wood", 1000 )` in `OnLoaded` changes how many of a game item one slot holds, for everyone, from 1 to
-1,000,000. The game's size is back when the plugin is turned off. A stack that is bigger than the new size stays as it is in its slot
+1,000,000. The server's size (the game's, times `rl_stack_size`) is back when the plugin is turned off. A stack that is bigger than the new size stays as it is in its slot
 and in the save: nothing can be added to it, and a quick move (Shift + click, Take All) splits it. Weapons, tools, armor and items with uses
 cannot stack: each has its own rounds, wear or accessories. A custom item keeps its own size, `Stats["MaxStack"]`.
 
 ```csharp
-// every resource in stacks ten times the game's
+// every resource in stacks of 2,500, whatever rl_stack_size says
 foreach ( var item in ItemDatabase.Items )
-	if ( item.Kind == ItemKind.Resource ) SetStackSize( item.Title, item.MaxStack * 10 );
+	if ( item.Kind == ItemKind.Resource ) SetStackSize( item.Title, 2500 );
 ```
 
 **Recipes.** `DefineRecipe( new PluginRecipe { ... } )` in `OnLoaded` adds a recipe or replaces one:
@@ -3584,7 +3638,7 @@ For an item of the game that floats or turns, see `SetPropItem`; for people and 
 | `models/legacy/catamount/catamount_wreck.vmdl` | 5.4 × 2.3 × 1.4 m |
 | `models/legacy/catamount/catamount_wreck_open.vmdl` | 5.4 × 2.3 × 1.4 m |
 | `models/legacy/catamount/catamount_wreck_wheel.vmdl` | 0.8 × 0.3 × 0.8 m |
-| `models/legacy/christmas/sleigh.vmdl` | 10.3 × 59.2 × 15.5 m |
+| `models/legacy/christmas/sleigh.vmdl` | 10.3 × 59.5 × 15.5 m |
 | `models/legacy/christmas/trimmings.vmdl` | 2.4 × 2.3 × 3.2 m |
 | `models/legacy/debris/metal_debris.vmdl` | 0.7 × 1.3 × 0.2 m |
 | `models/legacy/debris/wood_debris.vmdl` | 0.7 × 1.3 × 0.2 m |
@@ -3827,10 +3881,42 @@ do: heavy downloads, loud sounds, garish images, and everything an admin can do 
 - **An update by its author blocks new players until the server restarts.** The Workshop only serves the latest version,
   and s&box refuses a player whose version of the addon differs from the server's.
 - **A shared `.csx` that does not compile on a player's PC disconnects him.** For an addon made for Rust Legacy, any
-  change to the game's public classes can break it: only the `RustPlugin` API is promised. Keep the code in `.server.csx`
+  change to the game's public classes can break it: only the `RustPlugin` API, `PluginLink` and `PluginKeys` are promised. Keep the code in `.server.csx`
   files.
 - **There is no pinned revision** (unlike `plugins/packages.json` for cloud packages), **and the author can delete his item.**
 - None of this touches a server that turns on no addon. The official servers load none.
+
+#### The plugin and its script on the player's PC
+
+From version 3.2, the two halves of an addon can talk: its `.server.csx` plugin on the server, and a shared `.csx` on each player's PC.
+
+```csharp
+// Racing.server.csx, on the server
+SendToClient( player, "lap", "3" );                       // only to that player, kept until you change it; null forgets it
+public override void OnClientMessage( RustPlayer player, string key, string value )
+{
+	if ( key == "horn" ) Broadcast( "Beep!" );
+}
+
+// RacingHud.csx, on the player's PC
+var lap = RustLegacy.PluginLink.Get( "Racing", "lap" );   // null: the plugin does not run here
+RustLegacy.PluginLink.Send( "Racing", "horn" );           // calls OnClientMessage of Racing
+```
+
+| In the plugin | Does |
+| --- | --- |
+| `SendToClient( player, "key", value )` | A text for the script of that player, 16,384 characters at most; sent again when they join, `null` forgets it |
+| `void OnClientMessage( player, key, value )` | The script of that player sent a message |
+
+| On the player's PC | Does |
+| --- | --- |
+| `PluginLink.Get( "Plugin", "key" )` | The last value that plugin sent under that key, 16,384 characters at most |
+| `PluginLink.Send( "Plugin", "key", "value" )` | A message to the plugin: 64 characters for the key, 1,024 for the value, about 20 a second. More than that is dropped |
+| `PluginKeys.Add( "Racing.horn", "Horn", "M" )` | A key of the script, changed by the player in **Options > input** like those of `SetKey` |
+| `PluginKeys.Pressed( id )`, `Down( id )`, `KeyOf( id )` | Just pressed, held, and its name on a QWERTY keyboard (`""`: none; for a hint, `Input.Keyboard.GetGlyph( name )` is its picture on the player's own). False while the player types or is in the pause menu |
+
+- **Never trust a message:** it comes from the player's PC, which may be modified. Check the distance, the price and the item on the server, as for a chat command.
+- `PluginLink` and `PluginKeys` are promised to addons like `RustPlugin`: an update of the game keeps them.
 
 ### Plugins that work together
 
@@ -3919,7 +4005,8 @@ with.
 
 The ready-made plugins and this guide are on GitHub, under the MIT license:
 [rustlegacyio/rustlegacy-plugins](https://github.com/rustlegacyio/rustlegacy-plugins). Bug reports and pull requests
-are welcome there.
+are welcome there for plugins of one `.cs` file. **An addon** (shared `.csx` scripts, its own files) goes on the Steam Workshop, from your own s&box editor:
+that repository is a copy of the game's plugins folder, and an addon in it would reach no player.
 
 A plugin list is planned, so players and server owners can find them in one place. What it will need from authors:
 

@@ -1,0 +1,38 @@
+# Files in the right place, C# that parses, nothing the script engine is known to refuse (.github/check.cs).
+# The full build needs the game's private code: maintainers run it during the review.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          # the base branch's check, not the one a pull request could bring
+          git show HEAD^1:.github/check.cs > "$RUNNER_TEMP/check.cs"
+          git diff -z --name-only --no-renames --diff-filter=d HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+          dotnet run --file "$RUNNER_TEMP/check.cs" -- --changed "$RUNNER_TEMP/changed"
+      - name: All plugins
+        if: github.event_name == 'push'
+        run: dotnet run --file .github/check.cs -- plugins examples

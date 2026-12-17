@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question, or a bug of the game itself
+    url: https://discord.gg/4ASt3cURrD
+    about: This repository is for the plugins. For everything else, ask on Discord.
+  - name: Plugin guide
+    url: https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/GUIDE.md
+    about: Every hook and function, with examples.

@@ -111,6 +111,7 @@ public class Chat : RustPlugin
 		if ( words.Count == 0 ) { Reply( cmd.Player, "Usage: /mute <player> [minutes]" ); return; }
 		var target = FindPlayer( string.Join( " ", words ) );
 		if ( target == null ) { Reply( cmd.Player, "No such player online: their name or SteamID." ); return; }
+		if ( target != cmd.Player && IsAdmin( target ) && !AdminMenu.IsOwnerConnection( cmd.Player.Network.Owner ) ) { Reply( cmd.Player, "Admins are out of reach." ); return; }
 		_data.Muted[target.SteamId] = Now() + Math.Max( 1, minutes ) * 60L;
 		SaveData( _data );
 		Reply( cmd.Player, $"{target.DisplayName} is muted for {Math.Max( 1, minutes )} min." );

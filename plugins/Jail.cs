@@ -201,6 +201,7 @@ public class Jail : RustPlugin
 
 	void Sentence( RustPlayer admin, RustPlayer p, int minutes, string reason )
 	{
+		if ( p != admin && IsAdmin( p ) && !AdminMenu.IsOwnerConnection( admin.Network.Owner ) ) { Reply( admin, "Admins are out of reach." ); return; }
 		var term = InJail( p ) ? _data.Prisoners[p.SteamId] : new JailTerm { Return = p.WorldPosition, Wipe = Wipe() };   // a second sentence keeps the way back
 		term.Name = Plain( p.DisplayName );
 		term.Seconds = minutes * 60f;

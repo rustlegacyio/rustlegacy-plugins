@@ -1,0 +1,38 @@
+name: Bug in a plugin
+description: A plugin does something wrong
+labels: [bug]
+body:
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin
+      placeholder: Arena
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+      description: The steps to see it again help the most.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options: [Dedicated server, Lobby]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Rust Legacy version
+      description: On the main menu.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Server console
+      description: The lines with the plugin's name. Remove IP addresses, keys and webhook URLs first.
+      render: text

@@ -722,7 +722,7 @@ a crate that breaks in stages and [ChatPoll](examples/ChatPoll.cs) a question wi
 
 Bug reports, fixes and new plugins are welcome as issues and pull requests. These plugins ship with the game, so the
 files here are synced from the game's repository: we port merged pull requests there, and say which Rust Legacy version
-a change needs. Say which version you tested with in your PR.
+a change needs. Read [CONTRIBUTING](.github/CONTRIBUTING.md) first: what goes here, what we look at, and the check to run.
 
 ## 📄 License
 
