@@ -2062,7 +2062,8 @@ parachute.
 
 🆕 [round-island](https://github.com/rustlegacyio/rustlegacy-plugins/tree/main/examples/round-island) is an addon project to open, try and change: an island 300 m wide in its
 own sea, with a beach, a road all the way round, a walled monument in the middle, ores and wood to gather, animals, crates that fill again and a car. `/roundisland` goes there
-by parachute, the same command comes back. It needs version 3.2 of the game.
+by parachute, the same command comes back. It needs version 3.2 of the game. To try it first, as it is: [Round Island on the Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857970819), an addon like any other
+(see [Plugins in a Workshop addon](#plugins-in-a-workshop-addon)).
 
 | File | |
 | --- | --- |

@@ -2,3 +2,4 @@
 .vscode/
 *.slnx
 *_c
+*.meta

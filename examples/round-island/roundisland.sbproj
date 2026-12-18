@@ -1,7 +1,7 @@
 {
   "Title": "Round Island",
   "Type": "addon",
-  "Org": "local",
+  "Org": "redfive",
   "OrgTitle": null,
   "Ident": "roundisland",
   "Schema": 1,
@@ -16,6 +16,7 @@
     "EnableMcpCommunication": true
   },
   "Metadata": {
-    "ParentPackage": "redfive.rustlegacy"
+    "ParentPackage": "redfive.rustlegacy",
+    "WorkshopId": 3857970819
   }
 }

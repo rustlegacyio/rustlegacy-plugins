@@ -713,7 +713,7 @@ respawns); [Creative.cs](plugins/Creative.cs) and [Give.cs](plugins/Give.cs) are
 models of another installed game, [SecondIsland](examples/SecondIsland.cs) a second island with another life for each player,
 [RoadsideShop](examples/RoadsideShop.cs) a shop you walk up to with a car to buy, [BreakableCrate](examples/BreakableCrate.cs)
 a crate that breaks in stages and [ChatPoll](examples/ChatPoll.cs) a question with buttons in the chat. [round-island](examples/round-island) is a whole map to
-start yours from: an addon with its own ground, sea, road, animals and map; the files of [examples](examples) do not come with the game.
+start yours from: an addon with its own ground, sea, road, animals and map, also [on the Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857970819) to try it as it is; the files of [examples](examples) do not come with the game.
 
 > [!NOTE]
 > Plugins run on the server only, inside s&box's script sandbox: they cannot read files outside the game's data folder,
