@@ -39,6 +39,7 @@ their own texture. Items sharing a line share their models, so one skin fits the
 | Dollar | [dollar.png](dollar.png) (1024 × 1024) | [dollar.png](dollar.png) (1024 × 1024) |
 | F1 Grenade | [f1.png](f1.png) (512 × 512) | [f1.png](f1.png) (512 × 512) |
 | Flare | [flare.png](flare.png) (256 × 512) | [flare.png](flare.png) (256 × 512) |
+| Hammer, Uber Hammer | [hammer.png](hammer.png) (512 × 512) | [hammer.png](hammer.png) (512 × 512) |
 | HandCannon | [handcannon.png](handcannon.png) (1024 × 1024) | [handcannon.png](handcannon.png) (1024 × 1024) |
 | Hatchet, Uber Hatchet, Uber Thunder Hatchet | [hatchet.png](hatchet.png) (512 × 512) | [hatchet.png](hatchet.png) (512 × 512) |
 | Hunting Bow, Uber Hunting Bow | [huntingbow_first_person.png](huntingbow_first_person.png) (2048 × 1024) | [huntingbow_world.png](huntingbow_world.png) (256 × 128) |
@@ -52,7 +53,7 @@ their own texture. Items sharing a line share their models, so one skin fits the
 | Rock | [rock_first_person.png](rock_first_person.png) (1024 × 1024) | [rock_world.png](rock_world.png) (256 × 256) |
 | Shotgun | [fp6.png](fp6.png) (1024 × 1024) | [fp6.png](fp6.png) (1024 × 1024) |
 | Small Medkit | [small_medkit.png](small_medkit.png) (256 × 256) | [small_medkit.png](small_medkit.png) (256 × 256) |
-| Stone Hatchet, Uber Stone Hatchet | [stonehatchet.png](stonehatchet.png) (1024 × 1024) | [stonehatchet.png](stonehatchet.png) (1024 × 1024) |
+| Stone Hatchet | [stonehatchet.png](stonehatchet.png) (1024 × 1024) | [stonehatchet.png](stonehatchet.png) (1024 × 1024) |
 | Supply Signal | [supplysignal.png](supplysignal.png) (512 × 512) | [supplysignal.png](supplysignal.png) (512 × 512) |
 | Torch | [torch.png](torch.png) (1024 × 512) | [torch.png](torch.png) (1024 × 512) |
 

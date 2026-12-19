@@ -1627,7 +1627,7 @@ that returns something other than `null` decides.
 | `int? OnGather( RustPlayer player, ItemDefinition item, int amount )` | A player gathers from ore, a wood pile, a tree or a carcass; `amount` is what fits in their inventory, and a full one does not call it. Return a number to replace `amount`, what the player gets (0: nothing); the ore, tree or carcass loses the same as without it. Each plugin gets the number the previous one returned |
 | `bool? CanCraft( RustPlayer player, ItemDefinition item, int amount )` | A player starts a craft, before the resources are taken. `false`: refused |
 | `void OnCrafted( RustPlayer player, ItemDefinition item, int count )` | A craft just ended and its items were given, an instant one too. `count` is how many it made in all (5 crafts of 4 arrows: 20). Once per order of the queue; a cancelled craft calls nothing |
-| `bool? HasWorkbench( RustPlayer player )` | 🆕 Is this player at a workbench? (3.2) `true` or `false` decides for the recipes that need one, the x3 speed, the crafting window and the HUD; `null`: the game's own rule. Asked twice a second for every player, so keep it cheap |
+| `bool? HasWorkbench( RustPlayer player )` | Is this player at a workbench? (3.2) `true` or `false` decides for the recipes that need one, the x3 speed, the crafting window and the HUD; `null`: the game's own rule. Asked twice a second for every player, so keep it cheap |
 
 #### Items
 
@@ -1657,7 +1657,7 @@ that returns something other than `null` decides.
 | `bool? CanDropItem( RustPlayer player, ItemDefinition item )` | A player is about to throw an item on the ground. `false`: they keep it |
 | `bool? CanBotTarget( HostileBot bot, RustPlayer player )` | A bot (the game's or a plugin's) is about to go after this player: seen, heard, or who hit it. `false`: it ignores them |
 | `bool? CanDamageBot( HostileBot bot, RustLegacy.DamageInfo info )` | A bot is about to lose health. `false`: no damage, and it does not turn round |
-| `void OnWipe( bool full )` | 🆕 The world was just wiped (3.2): buildings, objects and inventories are gone; `full`: the blueprints too. Clear here what belongs to the old world: balances, homes, levels. A plugin that can be off at that moment also compares `WipedAt` (Unix seconds, when this world was last wiped or created; 0 while it loads: wait for another value) with the one it saved beside its data |
+| `void OnWipe( bool full )` | The world was just wiped (3.2): buildings, objects and inventories are gone; `full`: the blueprints too. Clear here what belongs to the old world: balances, homes, levels. A plugin that can be off at that moment also compares `WipedAt` (Unix seconds, when this world was last wiped or created; 0 while it loads: wait for another value) with the one it saved beside its data |
 | `bool? CanChangeWeather( string next )` | The weather is about to change to `"clear"`, `"rain"` or `"storm"`: a shower drawn by the game, the admin menu, `rl_rain`. `false`: it does not. A plugin's `SetWeather` always goes through |
 
 #### Vehicles
@@ -1723,7 +1723,7 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `SetLook( player, yaw, pitch )` | Turn a player's view to an angle in degrees; `pitch` is positive downwards, 0 by default |
 | `IsAdmin( player )` | The host of a lobby, or an admin of the dedicated server (`admin` claim in `users.json`, or made admin from Admin > Players). Commands with `adminOnly` use it. The server owner can also reserve a whole plugin for admins (`rl_plugins_admin_only`, section 1) |
 | `SetButton( player, "id", "label", "/command", key )`, `RemoveButton( player, "id" )` | A button in the player's inventory screen that runs a chat command. `key` 1 to 4 also binds it to **Server plugin key N** (0: no key; a key another plugin already took stays theirs). Same `id` again: the button is updated (its label can show a state, "Fly: ON") |
-| `SetKey( player, "id", "title", "M", "/command" )`, `RemoveKey( player, "id" )` | 🆕 A key of its own for your plugin (3.2), with no limit of four: see **Buttons, keys and menus** |
+| `SetKey( player, "id", "title", "M", "/command" )`, `RemoveKey( player, "id" )` | A key of its own for your plugin (3.2), with no limit of four: see **Buttons, keys and menus** |
 | `SetPauseButton( player, "id", "label", "/command" )`, `RemovePauseButton( player, "id" )` | A button at the top of the player's pause menu (Esc), over **resume**: a click closes the menu and runs the command. Three at most are shown. `SetPauseButton( player, "lobby", "Back to lobby", "/games leave" )` |
 | `ShowMenu( player, menu )`, `CloseMenu( player )` | A window with buttons, see below |
 | `Theme = "legacy"`, `AddTheme( theme )` | The look of all your plugin shows, and a look of your own: see **Themes** |
@@ -1762,7 +1762,7 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `ItemImage( "M4", white )` | The picture of a weapon or tool seen from the side, its whole length, muzzle to the right, for the `Icon` of a notice, a HUD block or a map icon; `white` (optional, `false`): with `true`, a white shape. Another item: its inventory icon. `""` when there is no such item. An icon is square: widen it with `IconCss = "width: 120px"` |
 | `FindPlace( "factory" )` | A place of the map by the start of its name (Big Rad Town, Factory Radtown, Small Rad Town, Tanks, Hangar), in the middle of its buildings, on the ground; `null` when there is none |
 | `PlaceNames` | The names of those places |
-| `SpawnResource( "Metal Ore", position )` | 🆕 From version 3.2. An ore or a wood pile of the game (`Sulfur Ore`, `Metal Ore`, `Stone Ore`, `Wood Pile`), on any ground, a [map of yours](#make-a-map) too. Same tools and same yield as the island's. It does not come back once gathered and is not saved: place it again yourself. Closing a room takes away those in it; on the island, destroy yours in `OnUnloaded`, or a restart of the plugins adds new ones on top. Returns its `GameObject`; `null`: unknown name, or no ground there |
+| `SpawnResource( "Metal Ore", position )` | From version 3.2. An ore or a wood pile of the game (`Sulfur Ore`, `Metal Ore`, `Stone Ore`, `Wood Pile`), on any ground, a [map of yours](#make-a-map) too. Same tools and same yield as the island's. It does not come back once gathered and is not saved: place it again yourself. Closing a room takes away those in it; on the island, destroy yours in `OnUnloaded`, or a restart of the plugins adds new ones on top. Returns its `GameObject`; `null`: unknown name, or no ground there |
 | `FreeSpot( center, meters )` | A random point around `center` where a player can stand: the island's ground under the open sky, nearly flat, out of the water, nothing in the way. `null` when none was found |
 | `RegisterPermission( "kits.vip" )` | Declare a permission of your plugin (listed by `rl_perm list`) |
 | `HasPermission( steamId, "kits.vip" )` | May this player use it? Admins may use everything |
@@ -1790,8 +1790,8 @@ change them without knowing the game's classes:
 | `PlacedBy( steamId )` | Every object a player placed and every piece of their buildings |
 | `Demolish( placed )` | Destroy an object (its contents fall in a bag) or a piece (and what rested on it). Nothing is given back: `Give( player, PlacedItem( placed ).DisplayTitle )` first to refund it |
 | `SetDoor( door, open )` | Open or close a placed door, whatever its lock. `false` if it is not a door |
-| `AimBuilding( player, "Wood Wall" )` | 🆕 Where that player would build the piece (3.2), see **Building pieces** |
-| `PlaceBuilding( player, "Wood Wall", position, yaw, near )` | 🆕 Places a real building piece for that player (3.2), see **Building pieces** |
+| `AimBuilding( player, "Wood Wall" )` | Where that player would build the piece (3.2), see **Building pieces** |
+| `PlaceBuilding( player, "Wood Wall", position, yaw, near )` | Places a real building piece for that player (3.2), see **Building pieces** |
 
 ```csharp
 // /owner: an admin looks at a wall and learns whose it is
@@ -1815,7 +1815,7 @@ void WipePlayer( string steamId )
 
 ### Building pieces
 
-🆕 From version 3.2. `PlaceBuilding` places a real piece, as if the player had built it: same damage and protection, decay, repair, doors in its
+From version 3.2. `PlaceBuilding` places a real piece, as if the player had built it: same damage and protection, decay, repair, doors in its
 doorway, raid alerts, save and wipe, and it stays if your plugin is removed. A prop (`SpawnProp`) has none of that: keep props for decoration.
 
 ```csharp
@@ -1832,7 +1832,7 @@ void OnFreeWall( ChatCommand cmd )
 }
 ```
 
-| `AimBuilding( player, item )` answers | 🆕 |
+| `AimBuilding( player, item )` answers | |
 | --- | --- |
 | `Valid` | The game itself would let the player build there |
 | `NeedsSupport` | Only a support is missing (pillars, a foundation), or the building is of another material: `PlaceBuilding` would place it |
@@ -2049,7 +2049,7 @@ parachute.
 
 ### Make a map
 
-🆕 Pick the kind of map you want first: they do not ask for the same work.
+Pick the kind of map you want first: they do not ask for the same work.
 
 | You want | How | Code |
 | --- | --- | --- |
@@ -2060,7 +2060,7 @@ parachute.
 
 #### The round island, a complete example
 
-🆕 [round-island](https://github.com/rustlegacyio/rustlegacy-plugins/tree/main/examples/round-island) is an addon project to open, try and change: an island 300 m wide in its
+[round-island](https://github.com/rustlegacyio/rustlegacy-plugins/tree/main/examples/round-island) is an addon project to open, try and change: an island 300 m wide in its
 own sea, with a beach, a road all the way round, a walled monument in the middle, ores and wood to gather, animals, crates that fill again and a car. `/roundisland` goes there
 by parachute, the same command comes back. It needs version 3.2 of the game. To try it first, as it is: [Round Island on the Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857970819), an addon like any other
 (see [Plugins in a Workshop addon](#plugins-in-a-workshop-addon)).
@@ -2098,7 +2098,7 @@ room.SetMap( "models/my_map/map.png", middle, 400f );             // what the pl
 
 #### The same ground as the game
 
-🆕 A model can wear the ground of the island: its material uses the game's shader `shaders/legacy_ground.shader`, from version 3.2. The rock, the grass and the dirt are those of the
+A model can wear the ground of the island: its material uses the game's shader `shaders/legacy_ground.shader`, from version 3.2. The rock, the grass and the dirt are those of the
 game, at every graphics setting, under the rain and the snow too: you ship no texture of them, only two pictures of your map seen from above.
 
 ```
@@ -2122,13 +2122,13 @@ ground: its picture goes from one side to the other, and repeats every 14 m.
 
 #### The map of your map
 
-🆕 `room.SetMap` replaces the island's map for the players of the room. The picture is square, `.png` or `.jpg`, 2048 pixels at most, in small letters. **Its top is the world's -X and
+`room.SetMap` replaces the island's map for the players of the room. The picture is square, `.png` or `.jpg`, 2048 pixels at most, in small letters. **Its top is the world's -X and
 its right is +Y**: turn it that way, or the arrow of the player goes the wrong way. Leave sea all around: 400 meters for an island 300 m wide. `make_island.py` draws it from the same
 numbers as the ground (`draw_map`), so the two always agree. For a ground made by hand, a picture taken from above in the editor does.
 
 #### What does not work on your own ground
 
-🆕 The game tells the island's ground from a model. On yours:
+The game tells the island's ground from a model. On yours:
 
 - **No bases**: a first foundation only goes on the island's ground, and so do the Wood Shelter, the Wood Gateway, the Large Spike Wall and `room.SpawnBase`. What else is placed (boxes,
   barricades, camp fires) needs `room.Building = true`, as in any room.
@@ -2138,7 +2138,7 @@ numbers as the ground (`draw_map`), so the two always agree. For a ground made b
 
 #### Share it
 
-🆕 Follow [Plugins in a Workshop addon](#plugins-in-a-workshop-addon). List your models and the picture of the map under **Resources** of the project (`models/my_map/*.vmdl`,
+Follow [Plugins in a Workshop addon](#plugins-in-a-workshop-addon). List your models and the picture of the map under **Resources** of the project (`models/my_map/*.vmdl`,
 `models/my_map/map.png`), or they will be missing for everyone but you.
 Players download the addon before they join: 1 to 20 MB is fine. The addon brings the map and its plugin, it does not replace the island.
 
@@ -3988,7 +3988,7 @@ do: heavy downloads, loud sounds, garish images, and everything an admin can do 
 
 #### The plugin and its script on the player's PC
 
-🆕 From version 3.2, the two halves of an addon can talk: its `.server.csx` plugin on the server, and a shared `.csx` on each player's PC.
+From version 3.2, the two halves of an addon can talk: its `.server.csx` plugin on the server, and a shared `.csx` on each player's PC.
 
 ```csharp
 // Racing.server.csx, on the server
@@ -4005,8 +4005,8 @@ RustLegacy.PluginLink.Send( "Racing", "horn" );           // calls OnClientMessa
 
 | In the plugin | Does |
 | --- | --- |
-| `SendToClient( player, "key", value )` | 🆕 A text for the script of that player, 16,384 characters at most; sent again when they join, `null` forgets it |
-| `void OnClientMessage( player, key, value )` | 🆕 The script of that player sent a message |
+| `SendToClient( player, "key", value )` | A text for the script of that player, 16,384 characters at most; sent again when they join, `null` forgets it |
+| `void OnClientMessage( player, key, value )` | The script of that player sent a message |
 
 | On the player's PC | Does |
 | --- | --- |
