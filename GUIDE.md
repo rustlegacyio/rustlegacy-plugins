@@ -1704,7 +1704,7 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `AddCommand( "name", cmd => ..., "help", adminOnly, "args" )` | Chat command `/name`. `cmd.Player` typed it, `cmd.Args` holds the words after it, `cmd.Arg( 0 )` the first one in lower case ("" if missing). It shows in `/help` and in the chat's suggestions while typing, with `args` (for example `"join \| leave"`). A name of the game's own (`help`, `w`, `r`, `discord`) replaces that command and its other spellings (`/?`, `/commands`); `/report` always stays the game's |
 | `After( seconds, () => ... )`, `Every( seconds, () => ... )` | Run code later, once or repeatedly |
 | `Reply( player, text )`, `Broadcast( text )` | Chat line for one player, or everyone, starting with `[Name]`. Rich text: see below |
-| `Reply( player, line )`, `Broadcast( line )` | The same with a `PluginChat`: links, buttons and icons, see **Chat lines to click** |
+| `Reply( player, line )`, `Broadcast( line )` | The same with a `PluginChat`: links, buttons, item pictures and styles, see **Chat lines** |
 | `AddEmoji( "pepe", image )`, `AddEmojis( "emojis" )` | Emojis of your own for the chat, `:pepe:`: one picture, or every picture of a folder. See **Emojis** |
 | `T( player, "text", values )` | The text in the language this player reads, with `{0}`, `{1}`... replaced by the values. See **Translate your plugin** |
 | `AddTranslations( "fr", texts )` | Your plugin's texts in another language: the English text, then its translation. In `OnLoaded` |
@@ -2242,9 +2242,10 @@ slider, a tile. To see your plugin in another language, pick a flag at the botto
 `<color=orange>`), `<size=20>size</size>` (8 to 40). Any other tag is shown as typed, so a player's name cannot inject
 anything. `[Name]` is added in front of every line in the plugin's colour.
 
-### Chat lines to click
+### Chat lines
 
-Give `Reply` or `Broadcast` a `PluginChat` instead of a text: a line made of pieces, some of which run a chat command.
+🆕 Give `Reply` or `Broadcast` a `PluginChat` instead of a text: a line made of pieces. Some show an item's picture, some run a chat
+command when clicked, some have a look of their own.
 
 ```csharp
 Broadcast( new PluginChat().Text( "Day or night? " ).Button( "Day", "/vote day", "wb_sunny" ).Button( "Night", "/vote night", "dark_mode" ) );
@@ -2257,17 +2258,80 @@ Reply( player, new PluginChat()
 | Piece | |
 | --- | --- |
 | `.Text( text, color, bold )` | Plain text: the tags of **Rich text** show as typed, `:emojis:` work. `color` and `bold` are optional |
+| `.Item( "M4", amount, tooltip )` | An item's picture by its name in the admin menu, then ` x2` when `amount` is above 0. The tooltip is the item's name unless you give one (3.4.0) |
 | `.Link( text, "/command", tooltip, color )` | Underlined text to click |
 | `.Button( label, "/command", icon, tooltip, color )` | A small button, with an icon before its label if you give one |
 | `.Icon( icon, color, tooltip )` | A [Material icon](https://fonts.google.com/icons) (`"star"`), an item's picture by its name (`"M4"`), or an image (see **Images**) |
+| `.NewLine()` | What follows goes below, in the same chat line |
+| `.Style( css )` | CSS on the piece just before it: see **A look of your own** below (3.4.0) |
+
+#### Items in the chat
+
+🆕 Only the item's name crosses the network; each player's machine finds its picture, on the grey square of the inventory. A name
+the game does not know is read as a Material icon, and shows nothing if none has that name: use the names of the admin menu
+(`"Wood"`, `"Large Medkit"`, `"M4"`).
+
+```csharp
+// "Bob opened a crate: [M4] x1  [556 Ammo] x60"
+var loot = new Dictionary<string, int> { ["M4"] = 1, ["556 Ammo"] = 60 };
+var line = new PluginChat().Text( $"{player.DisplayName} opened a crate: ", "#ffffff" );
+foreach ( var (item, amount) in loot ) line.Item( item, amount ).Text( "  " );
+Broadcast( line );
+
+// a pack on its own row, under the sentence
+Reply( player, new PluginChat().Text( "Your daily kit:" ).NewLine().Item( "Wood", 500 ).Text( "  " ).Item( "Stones", 300 ) );
+```
+
+#### A look of your own
+
+🆕 `.Style( css )` gives the piece just before it some CSS: a background, an edge, rounded corners, a font. After `.Item( name, amount )`, it goes on the picture, not on the amount. A styled text stays whole
+(it does not wrap in its middle), so keep it short: a tag, a price, a rank.
+
+```csharp
+Broadcast( new PluginChat()
+	.Text( "RAID", "#ffffff", true ).Style( "background-color: #b3261e; border-radius: 3px; padding: 0 4px" )
+	.Text( " Bob's base is under attack at " )
+	.Text( "G12", "#ffd200" ).Style( "border: 1px solid #ffd200; padding: 0 3px" ) );
+
+// a gold edge around an item's picture
+Reply( player, new PluginChat().Item( "Supply Signal" ).Style( "border: 2px solid #ffd200; border-radius: 4px" ).Text( " is yours." ) );
+```
+
+Each player's machine filters the CSS as it does a theme's: colours, gradients, borders, rounded corners, shadows, fonts, letter
+spacing and a little padding. Anything that would move a piece, hide it, make it huge or load a file (`position`, `display`,
+`width`, `transform`, `url( ... )`) is left out, and a style over 200 characters is dropped whole. A line of the chat cannot cover
+the screen or pass for a window of the game.
+
+The chat itself, for one player, is restyled like the rest of the HUD, with `SetHudStyle` (see **Notices, HUD and minimap**):
+
+| Part | |
+| --- | --- |
+| `chat` | The whole list of lines, while the chat is closed |
+| `chat.line` | Each line |
+| `chat.name` | A player's name, `Bob:`; a plugin's `[Name]` is part of its text (3.4.0) |
+| `chat.text` | What each line says, the players' and the plugins' (3.4.0) |
+| `chat.icon` | Each picture of a plugin's line: `.Icon` and `.Item` (3.4.0) |
+
+```csharp
+// bigger text, names in capitals, item pictures a little larger
+SetHudStyle( player, "chat.text", "font-size: 18px" );
+SetHudStyle( player, "chat.name", "text-transform: uppercase; font-weight: 700" );
+SetHudStyle( player, "chat.icon", "padding: 2px" );
+```
+
+Plugins cannot send a stylesheet of their own nor aim at the chat's class names: s&box does not load a server's style sheet on the
+players' machines. The named parts above and `.Style` are the way in; ask for a part that is missing.
+
+#### Clicks and limits
 
 - The mouse is free while the chat is open: players press Enter, then click. With the chat closed, the end of the line says so ("[RETURN] to click").
 - A click runs a command of a plugin with the player's own rights, as if they had typed it, and closes the chat. Anyone can type that command
   too, at any time: check in it that the vote is still open, that they have the money, that the invitation was theirs.
-- What a player writes or is called is always plain text, in their own lines and in a `.Text`: nobody can make a button but your code.
-- 40 pieces and 600 characters a line at most; a command has 256 characters at most.
+- What a player writes or is called is always plain text, in their own lines and in a `.Text`: nobody can make a button, show an item
+  or add a style but your code. Only the server sends a `PluginChat`.
+- 40 pieces and 600 characters a line at most; a command has 256 characters at most, a style 200.
 
-[ChatPoll.cs](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/examples/ChatPoll.cs) is a complete example: a question with Yes and No buttons.
+🆕 A complete example: [ChatPoll.cs](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/examples/ChatPoll.cs), a question with Yes and No buttons.
 
 ### Emojis
 
@@ -2631,6 +2695,7 @@ The parts of the HUD for `SetHudStyle`:
 | `notice` | The game's popups: `notice.background`, `notice.icon`, `notice.tag`, `notice.text` |
 | `gain` | "3 x Wood": `gain.icon`, `gain.text` |
 | `compass`, `chat`, `chat.line`, `marker` | `chat` does not apply while the player types; `marker` is the label of `SetMarker` |
+| `chat.name`, `chat.text`, `chat.icon` | The sender's name, what a line says, the pictures of a plugin's line (see **Chat lines**) |
 | `ribbon`, `admin` | The green rustlegacy.io ribbon, top right; the icons of the admin modes that are on (god mode, night vision...) beside it |
 | `use`, `build` | The dots and texts of the E key; the help shown with a building part in hand |
 | `names`, `damage`, `voice`, `tutorial` | The players' and bots' names and the teammates' arrows; the marks pointing to who hurt you; who is talking; the tutorial box |
