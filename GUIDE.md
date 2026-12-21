@@ -1590,6 +1590,7 @@ that returns something other than `null` decides.
 | `string CanRunCommand( RustPlayer player, string command, string[] args )` | A player runs a plugin's command, typed or from a button, a menu or a key. Return a text to refuse it with that reason (no `/home` during a raid), `null` to let it run. `command` is in lower case, without the `/` |
 | `void OnMenuDrop( RustPlayer player, string card, string from, string to )` | A player dragged a card to another box in a window of your plugin: the `Id` of the card, of the box it left and of the one it goes to. See **Boxes and cards** |
 | `string OnPluginCall( string method, string[] args )` | Another plugin asks yours something, see **Plugins that work together** |
+| `object OnPluginCall( string method, object[] args )` | The same with values as they are (a player, a `Vector3`, a number), for `CallPlugin<T>`. Write only one of the two: each answers both kinds of call |
 
 #### Combat, death and respawn
 
@@ -1788,6 +1789,9 @@ change them without knowing the game's classes:
 | `PlacedItem( placed )` | The item a placed object or piece is made of (`.DisplayTitle`, `.Title`), a custom item's too; null otherwise |
 | `IsItem( placed, "id" )` | Is this placed object or piece your custom item `id`? |
 | `PlacedBy( steamId )` | Every object a player placed and every piece of their buildings |
+| `PlacedIn( corner, opposite )` | Every object and piece on the island, whoever placed it, in the box between two opposite corners: an area a player marked, a plot |
+| `PlacedNear( center, meters )` | The same within `meters` of a point |
+| `BuildingOf( placed )` | A whole building from any of its pieces, or from an object it carries: its pieces, then the objects that stand on them or hang from them (doors, boxes, furnaces, beds). Empty for anything else |
 | `Demolish( placed )` | Destroy an object (its contents fall in a bag) or a piece (and what rested on it). Nothing is given back: `Give( player, PlacedItem( placed ).DisplayTitle )` first to refund it |
 | `SetDoor( door, open )` | Open or close a placed door, whatever its lock. `false` if it is not a door |
 | `AimBuilding( player, "Wood Wall" )` | Where that player would build the piece (3.2), see **Building pieces** |
@@ -1812,6 +1816,19 @@ void WipePlayer( string steamId )
 	ResetBlueprints( steamId );
 }
 ```
+
+```csharp
+// what a base cost: the recipes of every piece and object of the building the player looks at
+var counts = new Dictionary<string, int>();
+foreach ( var placed in BuildingOf( Aimed( player, 10f ) ) )
+{
+	var name = PlacedItem( placed )?.DisplayTitle;
+	if ( name != null ) counts[name] = (counts.ContainsKey( name ) ? counts[name] : 0) + 1;
+}
+```
+
+[BuildCost.cs](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/examples/BuildCost.cs) is a complete example: a
+player looks at their base, or marks an area at two corners, and reads what it cost, down to the raw resources.
 
 ### Building pieces
 
@@ -4200,6 +4217,27 @@ if ( HasPlugin( "Economy" ) && CallPlugin( "Economy", "take", player.SteamId, "5
 // in the plugin that answers
 public override string OnPluginCall( string method, string[] args ) => method == "points" ? PointsOf( args[0] ).ToString() : null;
 ```
+
+The call is direct (no reflection): a lookup by name, then a plain method call. Text only costs a `ToString` and a parse, which
+is nothing for an occasional call. For a call made very often, or to pass a player or a position, use the typed version:
+
+| Helper | Does |
+| --- | --- |
+| `CallPlugin<T>( "Economy", "balance", player )` | The same call with values as they are; the answer comes back as `T`, or `default` when the plugin does not run, does not know the method or its answer does not read as `T` |
+
+```csharp
+// caller: no strings to build or parse
+int balance = CallPlugin<int>( "Economy", "balance", player );
+bool inZone = CallPlugin<bool>( "Zones", "inside", player, player.WorldPosition );
+
+// the plugin that answers, values as they are
+public override object OnPluginCall( string method, object[] args ) =>
+	method == "inside" && args.Length == 2 && args[0] is RustPlayer p && args[1] is Vector3 at ? IsInside( p, at ) : null;
+```
+
+The two kinds mix: a typed call reaches a plugin that only answers in text (a player becomes their SteamId, numbers are
+written with a dot), and a text answer is read into `T` (`"50"` becomes `50`). Plugins are separate scripts that reload
+on their own, so pass game values (players, positions, numbers, lists), never an object of a class declared in your plugin.
 
 [Economy](#economy) answers `balance`, `take`, `give` and `format`; [MapMaker](#mapmaker) `maps`, `load` and `places`.
 

@@ -53,6 +53,7 @@ their own texture. Items sharing a line share their models, so one skin fits the
 | Rock | [rock_first_person.png](rock_first_person.png) (1024 × 1024) | [rock_world.png](rock_world.png) (256 × 256) |
 | Shotgun | [fp6.png](fp6.png) (1024 × 1024) | [fp6.png](fp6.png) (1024 × 1024) |
 | Small Medkit | [small_medkit.png](small_medkit.png) (256 × 256) | [small_medkit.png](small_medkit.png) (256 × 256) |
+| Spray Can | [spray_can.png](spray_can.png) (512 × 512) | [spray_can.png](spray_can.png) (512 × 512) |
 | Stone Hatchet | [stonehatchet.png](stonehatchet.png) (1024 × 1024) | [stonehatchet.png](stonehatchet.png) (1024 × 1024) |
 | Supply Signal | [supplysignal.png](supplysignal.png) (512 × 512) | [supplysignal.png](supplysignal.png) (512 × 512) |
 | Torch | [torch.png](torch.png) (1024 × 512) | [torch.png](torch.png) (1024 × 512) |

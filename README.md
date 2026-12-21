@@ -434,6 +434,10 @@ Tags on walls, floors and rocks, among the pictures the server owner lists. Admi
 </tr>
 </table>
 
+> 📐 **[BuildCost](examples/BuildCost.cs)**, an example to copy into your `plugins` folder (it needs the game update after 3.5.0): what a base cost to build.
+> Look at a building, or mark an area at two corners, and read its pieces, what they are made of and the raw resources.<br>
+> <code>/buildcost</code> <code>/buildcost 1</code> <code>/buildcost 2</code> <code>/buildcost radius 20</code> <code>/buildcost mine</code>
+
 ### 🌍 World, events and items
 
 <table>
@@ -712,7 +716,7 @@ on your own computer. The [📖 plugin guide](GUIDE.md) covers it all:
 respawns); [Creative.cs](plugins/Creative.cs) and [Give.cs](plugins/Give.cs) are short ones. [MountCamp](examples/MountCamp.cs) shows
 models of another installed game, [SecondIsland](examples/SecondIsland.cs) a second island with another life for each player,
 [RoadsideShop](examples/RoadsideShop.cs) a shop you walk up to with a car to buy, [BreakableCrate](examples/BreakableCrate.cs)
-a crate that breaks in stages, [ChatPoll](examples/ChatPoll.cs) a question with buttons in the chat and
+a crate that breaks in stages, [BuildCost](examples/BuildCost.cs) what a base cost to build, [ChatPoll](examples/ChatPoll.cs) a question with buttons in the chat and
 [ModelLooks](examples/ModelLooks.cs) models of your own on mobs and players. [round-island](examples/round-island) is a whole map to
 start yours from: an addon with its own ground, sea, road, animals and map, also [on the Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857970819) to try it as it is; the files of [examples](examples) do not come with the game.
 
