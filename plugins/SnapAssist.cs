@@ -1,4 +1,4 @@
-// SnapAssist. Tested with Rust Legacy on s&box, assembly 0.0.101.0.
+// SnapAssist. Needs Rust Legacy 3.2 (PlaceBuilding).
 using System;
 using System.Collections.Generic;
 using RustLegacy;
@@ -85,7 +85,7 @@ public class SnapAssist : RustPlugin
 		foreach ( var player in Players )
 		{
 			_held.TryGetValue( player.SteamId, out var held );
-			if ( (triangleBuilding && !Enabled( player.SteamId )) || player.IsDead || player.Inventory == null || player.UiOpen || Playing( player ) != ""
+			if ( (triangleBuilding && !Enabled( player.SteamId )) || player.IsDead || player.Seated || player.Inventory == null || player.UiOpen || Playing( player ) != ""
 				|| (held == null ? !string.IsNullOrEmpty( player.PlacingTool ) : !StillHolding( player, held )) )
 			{
 				EndHeldFoundation( player );
@@ -303,30 +303,17 @@ public class SnapAssist : RustPlugin
 		if ( !_held.TryGetValue( player.SteamId, out var held ) || string.IsNullOrEmpty( held.Tool )
 			|| !StillHolding( player, held ) || PlacementStillPressed( player, held ) ) return;
 		var placement = FindNativeSnap( player, held.Item );
-		if ( !placement.Valid || !PluginHost.CanBuild( player, held.Item, placement.Position ) ) return;
-		var master = placement.Master;
-		bool newGrid = !master.IsValid();
-		if ( newGrid )
+		if ( !placement.Valid || !player.Inventory.TakeFromSlot( held.Slot, 1 ) ) return;
+		// the game checks the ground, people, other bases and no-build zones again, and tells the player why it refuses
+		if ( PlaceBuilding( player, held.Item.Title, placement.Position, placement.Rotation.Yaw(), placement.Master.IsValid() ? placement.Master.GameObject : null ) == null )
 		{
-			master = StructureMaster.Create( player.Scene, placement.Position, placement.Rotation.Yaw() );
-			if ( !master.IsValid() ) return;
-			master.OwnerSteamId = player.SteamId;
-		}
-		var built = master.Spawn( held.Item, placement.X, placement.Level, placement.Y, 0 );
-		if ( !built.IsValid() || !player.Inventory.TakeFromSlot( held.Slot, 1 ) )
-		{
-			if ( newGrid ) master.GameObject.Destroy();
-			else if ( built.IsValid() ) built.Demolish();
+			Give( player, held.Item.Title, 1 );
 			return;
 		}
 		held.PlacedThisPress = true;
 		held.NextPlacement = 0.15f;
 		if ( held.Preview.IsValid() ) RemoveProp( held.Preview );
 		held.Preview = null;
-		built.PlacedBy = player.SteamId;
-		built.PlacedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-		PluginHost.Built( player, built.GameObject );
-		SaveWorldSoon();
 	}
 
 	void Toggle( ChatCommand command )
