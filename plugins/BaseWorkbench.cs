@@ -1,4 +1,4 @@
-// BaseWorkbench. Tested with Rust Legacy on s&box, assembly 0.0.101.0.
+// BaseWorkbench. Needs Rust Legacy 3.2 (HasWorkbench).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,150 +7,83 @@ using Sandbox;
 
 public class BaseWorkbench : RustPlugin
 {
-	bool _reportedLayoutError;
-	readonly HashSet<int> _benchRecipes = new HashSet<int>();
-	readonly Dictionary<string, string> _coverageHud = new Dictionary<string, string>();
-	readonly Dictionary<string, ItemDefinition> _structureModels = new Dictionary<string, ItemDefinition>( StringComparer.OrdinalIgnoreCase );
+	// pieces that decay or are picked up call no event: they are seen at the next rebuild
+	const float RefreshSeconds = 10f;
+	const float ChangedSeconds = 1f;
 
-	public override string Description => "Bancadas atendem cômodos ligados por portas e fundações em áreas abertas.";
+	// one per room (0: the island), shared by everyone in it
+	readonly Dictionary<int, BaseWorkbenchLayout> _layouts = new Dictionary<int, BaseWorkbenchLayout>();
+	bool _changed;
+
+	public override string Description => "Workbenches serve the rooms linked by doors and the open foundations around them.";
 
 	public override void OnLoaded()
 	{
-		AddTranslations( "pt", new Dictionary<string, string> { ["WORKBENCH"] = "BANCADA" } );
-		foreach ( var blueprint in ItemDatabase.Blueprints.ToArray() )
+		AddTranslations( "pt", new Dictionary<string, string>
 		{
-			if ( blueprint.Result == null || !blueprint.RequireWorkbench ) continue;
-			var recipe = RecipeOf( blueprint.Result.Title );
-			if ( recipe == null ) continue;
-			_benchRecipes.Add( blueprint.Result.ItemId );
-			recipe.Workbench = false;
-			DefineRecipe( recipe );
-		}
-
-		foreach ( var grade in new[] { "Wood", "Metal" } )
-		foreach ( var kind in new[] { "Foundation", "Ceiling", "Wall", "Doorway", "Window" } )
+			[Description] = "Bancadas atendem cômodos ligados por portas e fundações em áreas abertas."
+		} );
+		Every( ChangedSeconds, () =>
 		{
-			var item = ItemDatabase.Find( $"{grade} {kind}" );
-			if ( item?.PlaceModel != null ) _structureModels[item.PlaceModel.Name] = item;
-		}
-		Every( 0.75f, UpdateCoverageHud );
+			if ( !_changed ) return;
+			_changed = false;
+			_layouts.Clear();
+		} );
 	}
 
-	public override bool? CanCraft( RustPlayer player, ItemDefinition item, int amount )
+	public override void OnBuilt( RustPlayer player, GameObject placed ) => _changed = true;
+	public override void OnBuildingDestroyed( GameObject target, RustPlayer attacker, RustLegacy.DamageInfo info ) => _changed = true;
+	public override void OnWipe( bool full ) => _layouts.Clear();
+
+	public override bool? HasWorkbench( RustPlayer player )
 	{
-		if ( item == null || !_benchRecipes.Contains( item.ItemId ) ) return null;
-		return HasWorkbenchAccess( player ) ? null : false;
+		if ( player.IsDead || Playing( player ) != "" ) return null;
+		int room = Rooms.Of( player.GameObject ) ?? 0;
+		if ( !_layouts.TryGetValue( room, out var layout ) || layout.Age > RefreshSeconds )
+			_layouts[room] = layout = ReadLayout( player.Scene, room );
+		return layout.IsServed( player.WorldPosition );
 	}
 
-	public override string OnPluginCall( string method, string[] args )
+	BaseWorkbenchLayout ReadLayout( Scene scene, int room )
 	{
-		if ( method != "workbench-access" || args.Length != 1 ) return null;
-		var player = FindPlayer( args[0] );
-		return player == null ? null : HasWorkbenchAccess( player ) ? "1" : "0";
-	}
-
-	bool HasWorkbenchAccess( RustPlayer player )
-	{
-		if ( player?.Crafting == null || player.IsDead ) return false;
-		if ( Playing( player ) != "" ) return player.Crafting.NearWorkbench();
-		try
-		{
-			return HasBaseWorkbench( player );
-		}
-		catch ( Exception error )
-		{
-			if ( !_reportedLayoutError )
-			{
-				_reportedLayoutError = true;
-				Puts( $"Falha ao verificar o alcance da bancada: {error.Message}" );
-			}
-		}
-		return false;
-	}
-
-	void UpdateCoverageHud()
-	{
-		foreach ( var player in Players )
-		{
-			bool native = player.Crafting != null && !player.IsDead && player.Crafting.NearWorkbench();
-			bool allowed = HasWorkbenchAccess( player );
-			string next = native == allowed ? null : allowed ? "coverage" : "blocked";
-			_coverageHud.TryGetValue( player.SteamId, out var previous );
-			if ( previous == next ) continue;
-			if ( previous != null ) RemoveHud( player, previous );
-			if ( next == null ) { _coverageHud.Remove( player.SteamId ); continue; }
-			_coverageHud[player.SteamId] = next;
-			SetHud( player, next, new PluginHudBlock { Css = "display: none", Text = T( player, "WORKBENCH" ) } );
-		}
-	}
-
-	public override void OnPlayerDisconnected( RustPlayer player ) => _coverageHud.Remove( player.SteamId );
-
-	public override void OnUnloaded()
-	{
-		foreach ( var player in Players )
-		{
-			RemoveHud( player, "coverage" );
-			RemoveHud( player, "blocked" );
-		}
-	}
-
-	bool HasBaseWorkbench( RustPlayer player )
-	{
-		var benches = new List<Vector3>();
-		var nearbyBenches = new List<Vector3>();
-		var doors = new BaseWorkbenchSpatial();
-		foreach ( var deployable in player.Scene.GetAllComponents<DeployableObject>() )
-		{
-			if ( !deployable.IsValid() || Rooms.Apart( player.GameObject, deployable.GameObject ) ) continue;
-			if ( deployable.Type == DeployableType.Workbench )
-			{
-				benches.Add( deployable.WorldPosition );
-				if ( deployable.InZone( player.Crafting.WorldPosition, 16f, 72f ) ) nearbyBenches.Add( deployable.WorldPosition );
-			}
-			if ( deployable.Type == DeployableType.Door ) doors.Add( deployable.WorldPosition, deployable );
-		}
-		if ( benches.Count == 0 ) return false;
-
 		var layout = new BaseWorkbenchLayout();
-		foreach ( var piece in player.Scene.GetAllComponents<StructurePiece>() )
+		foreach ( var deployable in Rooms.All<DeployableObject>( scene, room ) )
 		{
-			if ( piece.IsValid() && piece.Definition != null && !Rooms.Apart( player.GameObject, piece.GameObject ) )
+			if ( deployable.Type == DeployableType.Workbench ) layout.AddBench( deployable );
+			else if ( deployable.Type == DeployableType.Door ) layout.AddDoor( deployable );
+		}
+		if ( !layout.HasBenches ) return layout;
+		foreach ( var piece in Rooms.All<StructurePiece>( scene, room ) )
+			if ( piece.IsValid() && piece.Definition != null )
 				layout.AddStructure( piece.Definition, piece.WorldPosition, piece.WorldRotation, piece.GameObject );
-		}
-
-		// Construction plugins expose their placed pieces as solid networked props.
-		foreach ( var prop in player.Scene.GetAllComponents<PluginProp>() )
-		{
-			if ( !prop.IsValid() || !prop.Solid || (prop.Plugin != "TriangleBuilding" && prop.Plugin != "NoPillars") ) continue;
-			if ( Rooms.Apart( player.GameObject, prop.GameObject ) ) continue;
-
-			switch ( prop.Asset )
-			{
-				case "models/triangular_building/foundation.vmdl":
-					layout.AddFloor( prop.WorldPosition, prop.WorldRotation, true, false );
-					break;
-				case "models/triangular_building/roof.vmdl":
-					layout.AddFloor( prop.WorldPosition, prop.WorldRotation, true, true );
-					break;
-				default:
-					if ( prop.Asset != null && _structureModels.TryGetValue( prop.Asset, out var definition ) )
-						layout.AddStructure( definition, prop.WorldPosition, prop.WorldRotation, prop.GameObject );
-					break;
-			}
-		}
-
-		return layout.IsServed( player.WorldPosition, benches, nearbyBenches, doors );
+		layout.PlaceBenches();
+		return layout;
 	}
-
 }
 
 sealed class BaseWorkbenchLayout
 {
-	readonly List<BaseWorkbenchCell> _cells = new List<BaseWorkbenchCell>();
+	readonly BaseWorkbenchSpatial _cells = new BaseWorkbenchSpatial( 200f );
+	readonly List<DeployableObject> _benches = new List<DeployableObject>();
+	readonly HashSet<BaseWorkbenchCell> _benchCells = new HashSet<BaseWorkbenchCell>();
+	readonly BaseWorkbenchSpatial _doors = new BaseWorkbenchSpatial();
+	readonly Dictionary<BaseWorkbenchCell, bool> _covered = new Dictionary<BaseWorkbenchCell, bool>();
+	readonly Dictionary<BaseWorkbenchCell, bool> _enclosed = new Dictionary<BaseWorkbenchCell, bool>();
+	readonly double _readAt = RealTime.NowDouble;
 	readonly BaseWorkbenchSpatial _roofs = new BaseWorkbenchSpatial();
 	readonly BaseWorkbenchSpatial _edges = new BaseWorkbenchSpatial();
 	readonly BaseWorkbenchSpatial _walls = new BaseWorkbenchSpatial();
+
+	public double Age => RealTime.NowDouble - _readAt;
+	public bool HasBenches => _benches.Count > 0;
+	public void AddBench( DeployableObject bench ) => _benches.Add( bench );
+	public void AddDoor( DeployableObject door ) => _doors.Add( door.WorldPosition, door );
+
+	public void PlaceBenches()
+	{
+		foreach ( var bench in _benches )
+			if ( FindCell( bench.WorldPosition ) is { } cell ) _benchCells.Add( cell );
+	}
 
 	public void AddStructure( ItemDefinition definition, Vector3 anchor, Rotation rotation, GameObject source )
 	{
@@ -158,10 +91,10 @@ sealed class BaseWorkbenchLayout
 		{
 			case StructureType.Foundation:
 				float trim = definition.Title == "Wood Foundation" ? 4f : 0f;
-				AddFloor( anchor + Vector3.Up * (definition.PlaceModel.Bounds.Maxs.z - trim), rotation, false, false );
+				AddFloor( anchor + Vector3.Up * (definition.PlaceModel.Bounds.Maxs.z - trim), rotation, false );
 				break;
 			case StructureType.Ceiling:
-				AddFloor( anchor, rotation, false, true );
+				AddFloor( anchor, rotation, true );
 				break;
 			case StructureType.Wall:
 			case StructureType.WindowWall:
@@ -171,34 +104,30 @@ sealed class BaseWorkbenchLayout
 		}
 	}
 
-	public void AddFloor( Vector3 anchor, Rotation rotation, bool triangle, bool roof )
+	public void AddFloor( Vector3 anchor, Rotation rotation, bool roof )
 	{
-		if ( roof ) _roofs.Add( anchor, new BaseWorkbenchCell( anchor, rotation, triangle, false ) );
-		var floor = new BaseWorkbenchCell( roof ? anchor + Vector3.Up * BaseWorkbenchGeometry.StoryHeight : anchor, rotation, triangle, !roof );
-		_cells.Add( floor );
+		if ( roof ) _roofs.Add( anchor, new BaseWorkbenchCell( anchor, rotation, false ) );
+		var floor = new BaseWorkbenchCell( roof ? anchor + Vector3.Up * BaseWorkbenchGeometry.StoryHeight : anchor, rotation, !roof );
+		_cells.Add( floor.Center, floor );
 		foreach ( var edge in floor.Edges ) _edges.Add( edge.Center, edge );
 	}
 
-	public bool IsServed( Vector3 feet, List<Vector3> benches, List<Vector3> nearbyBenches, BaseWorkbenchSpatial doors )
+	public bool IsServed( Vector3 feet )
 	{
+		if ( _benches.Count == 0 ) return false;
 		var start = FindCell( feet );
-		if ( start != null && IsCoveredByLayout( start, benches, doors ) ) return true;
-		if ( nearbyBenches.Count == 0 || IsEnclosed( start, doors ) ) return false;
-		foreach ( var bench in nearbyBenches )
-			if ( !IsEnclosed( FindCell( bench ), doors ) ) return true;
+		if ( start != null && _benchCells.Count > 0 )
+		{
+			if ( !_covered.TryGetValue( start, out var covered ) ) _covered[start] = covered = IsCoveredByLayout( start );
+			if ( covered ) return true;
+		}
+		foreach ( var bench in _benches )
+			if ( bench.IsValid() && bench.InZone( feet ) && !IsEnclosed( start ) && !IsEnclosed( FindCell( bench.WorldPosition ) ) ) return true;
 		return false;
 	}
 
-	bool IsCoveredByLayout( BaseWorkbenchCell start, List<Vector3> benches, BaseWorkbenchSpatial doors )
+	bool IsCoveredByLayout( BaseWorkbenchCell start )
 	{
-		var benchCells = new HashSet<BaseWorkbenchCell>();
-		foreach ( var bench in benches )
-		{
-			var cell = FindCell( bench );
-			if ( cell != null ) benchCells.Add( cell );
-		}
-		if ( benchCells.Count == 0 ) return false;
-
 		var checkedCells = new HashSet<BaseWorkbenchCell>();
 		var linkedRooms = new Queue<BaseWorkbenchCell>();
 		linkedRooms.Enqueue( start );
@@ -207,22 +136,27 @@ sealed class BaseWorkbenchLayout
 			var first = linkedRooms.Dequeue();
 			if ( !checkedCells.Add( first ) ) continue;
 
-			var room = ReadRoom( first, doors, checkedCells );
+			var room = ReadRoom( first, checkedCells );
 			if ( !room.Enclosed )
 			{
-				if ( first == start ) return HasExposedWorkbench( start, benchCells, doors );
+				if ( first == start ) return HasExposedWorkbench( start );
 				continue;
 			}
-			if ( room.Cells.Any( benchCells.Contains ) ) return true;
+			if ( room.Cells.Any( _benchCells.Contains ) ) return true;
 			foreach ( var portal in room.Portals ) linkedRooms.Enqueue( portal );
 		}
 		return false;
 	}
 
-	bool IsEnclosed( BaseWorkbenchCell cell, BaseWorkbenchSpatial doors ) =>
-		cell != null && ReadRoom( cell, doors, new HashSet<BaseWorkbenchCell> { cell } ).Enclosed;
+	bool IsEnclosed( BaseWorkbenchCell cell )
+	{
+		if ( cell == null ) return false;
+		if ( !_enclosed.TryGetValue( cell, out var enclosed ) )
+			_enclosed[cell] = enclosed = ReadRoom( cell, new HashSet<BaseWorkbenchCell> { cell } ).Enclosed;
+		return enclosed;
+	}
 
-	BaseWorkbenchRoom ReadRoom( BaseWorkbenchCell first, BaseWorkbenchSpatial doors, HashSet<BaseWorkbenchCell> visited )
+	BaseWorkbenchRoom ReadRoom( BaseWorkbenchCell first, HashSet<BaseWorkbenchCell> visited )
 	{
 		var result = new BaseWorkbenchRoom();
 		var queue = new Queue<BaseWorkbenchCell>();
@@ -237,7 +171,7 @@ sealed class BaseWorkbenchLayout
 				var neighbor = Neighbor( edge );
 				var wall = WallAt( edge );
 				if ( wall != null && !wall.Doorway ) continue;
-				if ( wall != null && HasDoor( wall, doors ) )
+				if ( wall != null && HasDoor( wall ) )
 				{
 					if ( neighbor != null ) result.Portals.Add( neighbor );
 					continue;
@@ -249,7 +183,7 @@ sealed class BaseWorkbenchLayout
 		return result;
 	}
 
-	bool HasExposedWorkbench( BaseWorkbenchCell start, HashSet<BaseWorkbenchCell> benches, BaseWorkbenchSpatial doors )
+	bool HasExposedWorkbench( BaseWorkbenchCell start )
 	{
 		if ( !start.Foundation ) return false;
 		var visited = new HashSet<BaseWorkbenchCell> { start };
@@ -259,13 +193,13 @@ sealed class BaseWorkbenchLayout
 		while ( foundations.Count > 0 )
 		{
 			var cell = foundations.Dequeue();
-			if ( benches.Contains( cell ) ) return true;
+			if ( _benchCells.Contains( cell ) ) return true;
 			foreach ( var edge in cell.Edges )
 			{
 				var neighbor = Neighbor( edge );
 				if ( neighbor == null || !neighbor.Foundation ) continue;
 				var wall = WallAt( edge );
-				if ( wall != null && (!wall.Doorway || HasDoor( wall, doors )) ) continue;
+				if ( wall != null && (!wall.Doorway || HasDoor( wall )) ) continue;
 				if ( visited.Add( neighbor ) ) foundations.Enqueue( neighbor );
 			}
 		}
@@ -275,7 +209,7 @@ sealed class BaseWorkbenchLayout
 	BaseWorkbenchCell FindCell( Vector3 position )
 	{
 		BaseWorkbenchCell best = null;
-		foreach ( var cell in _cells )
+		foreach ( BaseWorkbenchCell cell in _cells.Near( position ) )
 		{
 			if ( best != null && cell.Center.z < best.Center.z ) continue;
 			if ( cell.Contains( position ) ) best = cell;
@@ -317,10 +251,11 @@ sealed class BaseWorkbenchLayout
 		return false;
 	}
 
-	static bool HasDoor( BaseWorkbenchWall wall, BaseWorkbenchSpatial doors )
+	bool HasDoor( BaseWorkbenchWall wall )
 	{
-		foreach ( DeployableObject door in doors.Near( wall.Position ) )
+		foreach ( DeployableObject door in _doors.Near( wall.Position ) )
 		{
+			if ( !door.IsValid() ) continue;
 			if ( door.Socket == wall.Source ) return true;
 			if ( door.Socket != null && door.Socket.Parent == wall.Source ) return true;
 			if ( door.Socket == null && BaseWorkbenchGeometry.Near( wall.Position, door.WorldPosition ) ) return true;
@@ -342,14 +277,12 @@ sealed class BaseWorkbenchCell
 	public readonly BaseWorkbenchEdge[] Edges;
 	public readonly bool Foundation;
 
-	public BaseWorkbenchCell( Vector3 center, Rotation rotation, bool triangle, bool foundation )
+	public BaseWorkbenchCell( Vector3 center, Rotation rotation, bool foundation )
 	{
 		Center = center;
 		Foundation = foundation;
-		var corners = triangle
-			? new[] { new Vector3( -BaseWorkbenchGeometry.HalfEdge, -BaseWorkbenchGeometry.TriangleInset, 0 ), new Vector3( BaseWorkbenchGeometry.HalfEdge, -BaseWorkbenchGeometry.TriangleInset, 0 ), new Vector3( 0, 2f * BaseWorkbenchGeometry.TriangleInset, 0 ) }
-			: new[] { new Vector3( -BaseWorkbenchGeometry.HalfEdge, -BaseWorkbenchGeometry.HalfEdge, 0 ), new Vector3( BaseWorkbenchGeometry.HalfEdge, -BaseWorkbenchGeometry.HalfEdge, 0 ),
-				new Vector3( BaseWorkbenchGeometry.HalfEdge, BaseWorkbenchGeometry.HalfEdge, 0 ), new Vector3( -BaseWorkbenchGeometry.HalfEdge, BaseWorkbenchGeometry.HalfEdge, 0 ) };
+		const float half = BaseWorkbenchGeometry.HalfEdge;
+		var corners = new[] { new Vector3( -half, -half, 0 ), new Vector3( half, -half, 0 ), new Vector3( half, half, 0 ), new Vector3( -half, half, 0 ) };
 		for ( int i = 0; i < corners.Length; i++ ) corners[i] = center + rotation * corners[i];
 		Edges = new BaseWorkbenchEdge[corners.Length];
 		for ( int i = 0; i < corners.Length; i++ ) Edges[i] = new BaseWorkbenchEdge( this, corners[i], corners[(i + 1) % corners.Length] );
@@ -413,7 +346,6 @@ sealed class BaseWorkbenchWall
 static class BaseWorkbenchGeometry
 {
 	public const float HalfEdge = 98.425f;
-	public const float TriangleInset = 56.8257f;
 	public const float StoryHeight = 157.48f;
 	public const float JoinTolerance = 10f;
 
@@ -424,9 +356,11 @@ sealed class BaseWorkbenchSpatial
 {
 	readonly Dictionary<long, List<object>> _buckets = new Dictionary<long, List<object>>();
 
-	const float BucketSize = 32f;
+	readonly float _size;
 
-	static int Bucket( float at ) => (int)MathF.Floor( at / BucketSize );
+	public BaseWorkbenchSpatial( float size = 32f ) => _size = size;
+
+	int Bucket( float at ) => (int)MathF.Floor( at / _size );
 	static long Key( int x, int y ) => ((long)x << 32) | (uint)y;
 
 	public void Add( Vector3 position, object entry )
