@@ -1,4 +1,4 @@
-// CraftSprint. Tested with Rust Legacy on s&box, assembly 0.0.101.0.
+// CraftSprint. Runs on the server only: the game clears the sprint key of a player who crafts, so another key turns this on or off.
 using System;
 using System.Collections.Generic;
 using RustLegacy;
@@ -12,47 +12,47 @@ public class CraftSprintMovement
 
 public class CraftSprint : RustPlugin
 {
-	readonly Dictionary<RustPlayer, RealTimeUntil> _requests = new Dictionary<RustPlayer, RealTimeUntil>();
+	readonly HashSet<string> _on = new HashSet<string>();
 	readonly Dictionary<RustPlayer, CraftSprintMovement> _movement = new Dictionary<RustPlayer, CraftSprintMovement>();
 
-	public override string Description => "Keep sprinting while crafting with the Craft Sprint client addon.";
+	public override string Description => "Sprint while crafting: press the key to turn it on or off, then walk forward.";
 
 	public override void OnLoaded()
 	{
-		AddTranslations( "pt", new Dictionary<string, string> { [Description] = "Corra enquanto fabrica com o addon Craft Sprint." } );
-		AddCommand( "craftsprint", Request, Description, false, "<run|stop>" );
+		AddTranslations( "pt", new Dictionary<string, string>
+		{
+			[Description] = "Corra enquanto fabrica: aperte a tecla para ligar ou desligar, depois ande para a frente.",
+			["Sprint while crafting"] = "Correr enquanto fabrica",
+			["Sprint while crafting: on"] = "Correr enquanto fabrica: ligado",
+			["Sprint while crafting: off"] = "Correr enquanto fabrica: desligado"
+		} );
+		AddCommand( "craftsprint", Toggle, Description );
 		foreach ( var player in Players ) OnPlayerConnected( player );
 		Every( 0.05f, UpdateMovement );
 	}
 
 	public override void OnPlayerConnected( RustPlayer player ) =>
-		SetHud( player, "enabled", new PluginHudBlock { Text = "1", Css = "display: none" } );
+		SetKey( player, "toggle", T( player, "Sprint while crafting" ), "M", "/craftsprint" );
+
+	void Toggle( ChatCommand command )
+	{
+		var player = command.Player;
+		bool on = _on.Add( player.SteamId );
+		if ( !on ) _on.Remove( player.SteamId );
+		Notify( player, new PluginNotice { Text = T( player, on ? "Sprint while crafting: on" : "Sprint while crafting: off" ), Seconds = 1.5f } );
+	}
 
 	public override void OnPlayerDisconnected( RustPlayer player ) => Stop( player );
 
 	public override void OnUnloaded()
 	{
-		foreach ( var player in Players )
-		{
-			Stop( player );
-			RemoveHud( player, "enabled" );
-		}
-	}
-
-	void Request( ChatCommand command )
-	{
-		var player = command.Player;
-		if ( player == null ) return;
-		if ( command.Arg( 0 ) == "stop" ) { Stop( player ); return; }
-		if ( command.Arg( 0 ) != "run" || !CanSprint( player, out var strafing ) ) return;
-		_requests[player] = 0.8f;
-		Apply( player, strafing );
+		foreach ( var player in Players ) Stop( player );
 	}
 
 	bool CanSprint( RustPlayer player, out bool strafing )
 	{
 		strafing = false;
-		if ( !player.IsValid() || player.IsDead || player.IsInjured || player.Watching || player.Seated || player.Parachuting
+		if ( !player.IsValid() || !_on.Contains( player.SteamId ) || player.IsDead || player.IsInjured || player.Watching || player.Seated || player.Parachuting
 			|| player.Crafting?.IsCrafting != true || Playing( player ) != "" || BodyOf( player ) != "" ) return false;
 		var controller = player.Controller;
 		if ( !controller.IsValid() || !controller.UseInputControls || controller.IsSwimming || controller.IsDucking
@@ -66,10 +66,10 @@ public class CraftSprint : RustPlugin
 
 	void UpdateMovement()
 	{
-		foreach ( var player in new List<RustPlayer>( _requests.Keys ) )
+		foreach ( var player in Players )
 		{
-			if ( _requests[player] || !CanSprint( player, out var strafing ) ) Stop( player );
-			else Apply( player, strafing );
+			if ( CanSprint( player, out var strafing ) ) Apply( player, strafing );
+			else Stop( player );
 		}
 	}
 
@@ -89,7 +89,6 @@ public class CraftSprint : RustPlugin
 
 	void Stop( RustPlayer player )
 	{
-		_requests.Remove( player );
 		if ( !_movement.Remove( player, out var movement ) || !player.IsValid() || player.PluginMovement != movement.Applied ) return;
 		var original = movement.Original;
 		SetMovement( player, original.x, original.y, original.z );
