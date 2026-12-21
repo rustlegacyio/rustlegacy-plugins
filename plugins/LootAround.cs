@@ -1,7 +1,6 @@
-// LootAround. Tested with Rust Legacy on s&box, assembly 0.0.101.0.
+// LootAround. Runs on the server only: a button in the inventory opens a window with the dropped items around the player.
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using RustLegacy;
 using Sandbox;
@@ -16,25 +15,12 @@ public class LootAround : RustPlugin
 	// Native dropped-item bounds extend less than this from the bag origin.
 	const float DropBoundsPadding = 32f;
 	readonly HashSet<LootSack> _drops = new HashSet<LootSack>();
-	readonly Dictionary<string, NearbyView> _viewers = new Dictionary<string, NearbyView>();
+	readonly Dictionary<string, Dictionary<int, Selection>> _shown = new Dictionary<string, Dictionary<int, Selection>>();
 	float _range;
 	int _nextToken;
-	double _nextPrune;
-
-	class NearbyView
-	{
-		public RustPlayer Player;
-		public Guid Session;
-		public double ExpiresAt;
-		public List<string> Rows;
-		public Dictionary<int, Selection> Selections = new Dictionary<int, Selection>();
-		public Dictionary<string, int> Tokens = new Dictionary<string, int>();
-	}
 
 	class Selection
 	{
-		public string Key;
-		public string Signature;
 		public Guid Bag;
 		public int Slot;
 		public ItemStack Item;
@@ -47,29 +33,30 @@ public class LootAround : RustPlugin
 	{
 		var config = LoadConfig<LootAroundConfig>() ?? new LootAroundConfig();
 		_range = Math.Clamp( config.RadiusMeters, 1f, 5f ) * 39.3701f;
-		AddTranslations( "pt", new Dictionary<string, string> { [Description] = "Recolha itens caídos por perto pelo inventário." } );
-		AddCommand( "lootaround", Take, Description, false, "<bag> [slot item variant]" );
-		AddCommand( "lootaroundview", Watch, "Show reachable dropped items.", false, "<session>" );
-		AddCommand( "lootaroundtake", TakeSelection, Description, false, "<session> <selection>" );
+		AddTranslations( "pt", new Dictionary<string, string>
+		{
+			[Description] = "Recolha itens caídos por perto pelo inventário.",
+			["Nearby items"] = "Itens por perto",
+			["Nothing dropped around you."] = "Nada caído perto de você.",
+			["Take"] = "Pegar",
+			["Inventory full"] = "Inventário cheio"
+		} );
+		AddCommand( "lootaround", Run, Description );
 		if ( Game.ActiveScene != null )
 			foreach ( var bag in Game.ActiveScene.GetAllComponents<LootSack>() ) OnLootBagSpawned( bag );
 		foreach ( var player in Players ) OnPlayerConnected( player );
-		Every( 0.20f, RefreshViews );
+		Every( 5f, () => _drops.RemoveWhere( bag => !bag.IsValid() ) );
 	}
 
 	public override void OnPlayerConnected( RustPlayer player ) =>
-		SetHud( player, "range", new PluginHudBlock { Text = ((int)_range).ToString(), Css = "display: none" } );
+		SetButton( player, "nearby", T( player, "Nearby items" ), "/lootaround" );
 
 	public override void OnUnloaded()
 	{
-		foreach ( var player in Players )
-		{
-			RemoveHud( player, "range" );
-			RemoveHud( player, "nearby" );
-		}
+		foreach ( var player in Players ) RemoveButton( player, "nearby" );
 	}
 
-	public override void OnPlayerDisconnected( RustPlayer player ) => _viewers.Remove( player.SteamId );
+	public override void OnPlayerDisconnected( RustPlayer player ) => _shown.Remove( player.SteamId );
 
 	public override void OnLootBagSpawned( LootSack bag )
 	{
@@ -79,47 +66,20 @@ public class LootAround : RustPlugin
 	bool CanCollect( RustPlayer player ) => player != null && player.IsValid() && !player.IsDead
 		&& player.Inventory != null && Playing( player ) == "" && BodyOf( player ) == "";
 
-	void Watch( ChatCommand command )
+	void Run( ChatCommand command )
 	{
 		var player = command.Player;
-		if ( !CanCollect( player ) || !Guid.TryParse( command.Arg( 0 ), out var session ) ) return;
-		double expiresAt = RealTime.NowDouble + 5d;
-		if ( _viewers.TryGetValue( player.SteamId, out var existing ) && existing.Session == session )
-		{
-			existing.ExpiresAt = expiresAt;
-			return;
-		}
-		var view = new NearbyView { Player = player, Session = session, ExpiresAt = expiresAt };
-		_viewers[player.SteamId] = view;
-		RefreshView( view );
+		if ( !CanCollect( player ) || player.Seated ) return;
+		if ( int.TryParse( command.Arg( 0 ), out int token ) ) Take( player, token );
+		Show( player );
 	}
 
-	void RefreshViews()
+	void Show( RustPlayer player )
 	{
-		double now = RealTime.NowDouble;
-		if ( now >= _nextPrune )
-		{
-			_nextPrune = now + 4d;
-			_drops.RemoveWhere( bag => !bag.IsValid() );
-		}
-		foreach ( var entry in _viewers.ToArray() )
-		{
-			var view = entry.Value;
-			if ( now < view.ExpiresAt && CanCollect( view.Player ) ) RefreshView( view );
-			else
-			{
-				if ( view.Player.IsValid() ) RemoveHud( view.Player, "nearby" );
-				_viewers.Remove( entry.Key );
-			}
-		}
-	}
-
-	void RefreshView( NearbyView view )
-	{
-		var player = view.Player;
 		var eye = player.Controller.EyePosition;
-		var selections = new Dictionary<int, Selection>();
-		foreach ( var bag in _drops )
+		var selections = new List<Selection>();
+		var stacks = new Dictionary<ItemStack, Selection>();
+		foreach ( var bag in NearbyBags( player, eye ) )
 		{
 			var source = ReachableContents( player, bag, eye );
 			if ( source == null ) continue;
@@ -127,104 +87,68 @@ public class LootAround : RustPlugin
 			{
 				var stack = source.Get( slot );
 				if ( stack.IsEmpty || stack.Definition == null ) continue;
-				string wear = stack.Wear.ToString( "R", CultureInfo.InvariantCulture );
-				string maxWear = stack.MaxWear.ToString( "R", CultureInfo.InvariantCulture );
-				string signature = $"{stack.ItemId}|{stack.Data}|{stack.Variant}|{wear}|{maxWear}|{(int)stack.Mods}|{stack.ModSlotRoll}";
-				Guid bagId = player.Inventory.StackLimit( stack.Definition ) > 1 ? Guid.Empty : bag.GameObject.Id;
-				string key = bagId == Guid.Empty ? signature : $"{signature}|{bagId:N}|{slot}";
-				if ( !view.Tokens.TryGetValue( key, out int token ) )
+				// stackable items of several bags are one line; a gun or an armor piece keeps its own
+				var item = stack.WithAmount( 1 );
+				bool stackable = player.Inventory.StackLimit( stack.Definition ) > 1;
+				if ( !stackable || !stacks.TryGetValue( item, out var selection ) )
 				{
-					token = ++_nextToken;
-					view.Tokens.Add( key, token );
-				}
-				if ( !selections.TryGetValue( token, out var selection ) )
-				{
-					selection = new Selection { Key = key, Signature = signature, Bag = bagId, Slot = slot, Item = stack.WithAmount( 1 ) };
-					selections.Add( token, selection );
+					selection = new Selection { Bag = stackable ? Guid.Empty : bag.GameObject.Id, Slot = slot, Item = item };
+					selections.Add( selection );
+					if ( stackable ) stacks[item] = selection;
 				}
 				selection.Amount += stack.Amount;
 			}
 		}
-		if ( view.Selections.Count != 0 )
-			foreach ( var old in view.Selections )
-				if ( !selections.ContainsKey( old.Key ) ) view.Tokens.Remove( old.Value.Key );
-		view.Selections = selections;
 
-		var rows = new List<string>( selections.Count );
-		foreach ( var entry in selections.OrderBy( entry => entry.Key ) )
-			rows.Add( $"{entry.Key}|{entry.Value.Amount}|{entry.Value.Signature}" );
-		if ( view.Rows != null && rows.SequenceEqual( view.Rows ) ) return;
-		view.Rows = rows;
-		SetHud( player, "nearby", new PluginHudBlock { Text = view.Session.ToString( "N" ), Css = "display: none", Rows = rows } );
+		var menu = new PluginMenu { Title = T( player, "Nearby items" ), Icon = "backpack", KeepOpen = true };
+		if ( selections.Count == 0 ) menu.Text = T( player, "Nothing dropped around you." );
+		var shown = _shown[player.SteamId] = new Dictionary<int, Selection>();
+		foreach ( var selection in selections )
+		{
+			shown[++_nextToken] = selection;
+			menu.Buttons.Add( new PluginMenuButton
+			{
+				Label = selection.Item.Definition.DisplayTitle,
+				Item = selection.Item.Definition.Title,
+				Note = selection.Amount > 1 ? $"x{selection.Amount}" : "",
+				Tooltip = T( player, "Take" ),
+				Command = $"/lootaround {_nextToken}"
+			} );
+		}
+		ShowMenu( player, menu );
 	}
 
-	void TakeSelection( ChatCommand command )
+	void Take( RustPlayer player, int token )
 	{
-		var player = command.Player;
-		if ( !CanCollect( player ) || !_viewers.TryGetValue( player.SteamId, out var view ) || RealTime.NowDouble >= view.ExpiresAt
-			|| !Guid.TryParse( command.Arg( 0 ), out var session ) || view.Session != session
-			|| !int.TryParse( command.Arg( 1 ), out var token ) || !view.Selections.TryGetValue( token, out var wanted ) ) return;
-
+		if ( !_shown.TryGetValue( player.SteamId, out var shown ) || !shown.Remove( token, out var wanted ) ) return;
 		bool found = false;
 		bool collected = false;
 		var eye = player.Controller.EyePosition;
-		foreach ( var bag in NearbyBags( player, eye ) )
+		foreach ( var bag in NearbyBags( player, eye ).ToArray() )
 		{
 			if ( wanted.Bag != Guid.Empty && wanted.Bag != bag.GameObject.Id ) continue;
 			var source = ReachableContents( player, bag, eye );
 			if ( source == null ) continue;
+			// as the game's own pickup: what a cheater owes back follows the items
+			var owed = CheatRefunds.Look( source );
+			int taken = 0;
 			for ( int slot = 0; source.IsValid() && slot < source.SlotCount; slot++ )
 			{
 				if ( wanted.Bag != Guid.Empty && wanted.Slot != slot ) continue;
 				var stack = source.Get( slot );
 				if ( stack.IsEmpty || stack.Definition == null || !stack.WithAmount( 1 ).Equals( wanted.Item ) ) continue;
 				found = true;
-				collected |= TransferSlot( source, slot, player.Inventory, stack );
+				ItemContainer.Transfer( source, slot, player.Inventory, -1, stack.Amount );
+				taken += stack.Amount - (source.IsValid() ? source.Get( slot ).Amount : 0);
 			}
+			if ( taken == 0 ) continue;
+			collected = true;
+			// who took whose bag, as the game writes it
+			if ( bag.ThrownBy is { Length: > 0 } thrower && thrower != player.SteamId )
+				ActivityLog.Write( "PICKUP", player, $"Bag of {thrower}: {taken} {wanted.Item.Definition.Title}" );
+			CheatRefunds.Moved( player, source, owed );
 		}
 		if ( found && !collected ) Notify( player, new PluginNotice { Text = T( player, "Inventory full" ), Seconds = 1.5f } );
-		RefreshView( view );
-	}
-
-	void Take( ChatCommand command )
-	{
-		var player = command.Player;
-		if ( !CanCollect( player ) || !Guid.TryParse( command.Arg( 0 ), out var id ) ) return;
-		var eye = player.Controller.EyePosition;
-		var bags = NearbyBags( player, eye ).ToArray();
-		var bag = bags.FirstOrDefault( candidate => candidate.GameObject.Id == id );
-		var contents = ReachableContents( player, bag, eye );
-		if ( contents == null ) return;
-
-		string slotArg = command.Arg( 1 );
-		bool collected;
-		if ( string.IsNullOrEmpty( slotArg ) ) collected = bag.Take( player.Inventory );
-		else
-		{
-			if ( !int.TryParse( slotArg, out var slot ) || slot < 0 || slot >= contents.SlotCount
-				|| !int.TryParse( command.Arg( 2 ), out var itemId ) || !int.TryParse( command.Arg( 3 ), out var variant ) ) return;
-			var stack = contents.Get( slot );
-			if ( stack.IsEmpty || stack.Definition == null || stack.ItemId != itemId || stack.Variant != variant ) return;
-			collected = TransferSlot( contents, slot, player.Inventory, stack );
-			if ( player.Inventory.StackLimit( stack.Definition ) > 1 )
-			{
-				var item = stack.WithAmount( 1 );
-				foreach ( var candidate in bags )
-				{
-					var source = candidate == bag && contents.IsValid() ? contents : ReachableContents( player, candidate, eye );
-					if ( source == null ) continue;
-					for ( int index = 0; source.IsValid() && index < source.SlotCount; index++ )
-					{
-						if ( candidate == bag && index == slot ) continue;
-						var nearby = source.Get( index );
-						if ( nearby.WithAmount( 1 ).Equals( item ) )
-							collected |= TransferSlot( source, index, player.Inventory, nearby );
-					}
-				}
-			}
-		}
-
-		if ( !collected ) Notify( player, new PluginNotice { Text = T( player, "Inventory full" ), Seconds = 1.5f } );
 	}
 
 	IEnumerable<LootSack> NearbyBags( RustPlayer player, Vector3 eye ) => _drops
@@ -251,11 +175,5 @@ public class LootAround : RustPlugin
 		var hit = player.Scene.Trace.Ray( eye, point ).IgnoreGameObjectHierarchy( player.GameObject )
 			.IgnoreGameObjectHierarchy( target ).WithoutTags( "dropbag" ).Run();
 		return hit.Hit || hit.StartedSolid || !PluginHost.CanLoot( player, target ) ? null : contents;
-	}
-
-	bool TransferSlot( ItemContainer source, int slot, ItemContainer destination, ItemStack stack )
-	{
-		ItemContainer.Transfer( source, slot, destination, -1, stack.Amount );
-		return !source.IsValid() || source.Get( slot ).Amount < stack.Amount;
 	}
 }
