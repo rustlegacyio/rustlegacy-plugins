@@ -1150,7 +1150,7 @@ public class CaptureTheFlag : RustPlugin
 		}
 	}
 
-	/// <summary>Where the flags are, for everyone: a marker on one that lies, a compass icon on its carrier. No outline on them (Charles, 16/12).</summary>
+	/// <summary>Where the flags are, for everyone: a marker on one that lies, a compass icon on its carrier. No outline on them (RedFive, 16/12).</summary>
 	void ShowFlags( CtfMatch m )
 	{
 		foreach ( var f in m.In.Values ) SetCompass( f.P, true );

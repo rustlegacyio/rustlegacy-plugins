@@ -1742,7 +1742,7 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `HoldSlot( player, 1 )` | They take slot 1 to 6 of their belt in hand: a kit given with the gun already out. 0: hands empty |
 | `ChangeHeld( player, "legendary_golden_m4" )` | What they hold becomes this custom item, or plain again with its base's name (`"M4"`): its wear, rounds, uses and accessories stay. `false` if it is not made from what they hold: a skin, an upgrade |
 | `SetSkins( player, new List<string> { "legendary_golden_m4" } )` | Only the look: every M4 they hold is drawn as this custom item, for them and for everyone, even in another plugin's mini-game. The item stays a plain M4 (name, numbers, `CountItem`, belt icon), and a custom item keeps its own look. One look per game item; the list replaces the last one, `null` takes them all off. Forgotten when they leave or the plugins restart: give it again in `OnLoaded` and `OnPlayerConnected` |
-| `FitMod( player, "Holo sight" )` | Put an attachment (`Holo sight`, `Laser Sight`, `Silencer`, `Flashlight Mod`; `4x Scope` on a Bolt Action Rifle, M4 or MP5A4, `8x Scope` on a Bolt Action Rifle or M4) on every gun a player carries that takes it (one sight or scope per gun): a kill streak |
+| `FitMod( player, "Holo sight" )` | Put an attachment (`Holo sight`, `Laser Sight`, `Silencer`, `Flashlight Mod`; `2x Scope` and `4x Scope` on a Bolt Action Rifle, M4 or MP5A4, `8x Scope` on a Bolt Action Rifle or M4) on every gun a player carries that takes it (one sight or scope per gun): a kill streak |
 | `ClearArrows( player )` | Take out the arrows stuck in a player, lost: the end of a round. Going in and out of a game that puts their things aside already does it |
 | `SetMovement( player, speed, jump, gravity )` | Multiply a player's speed, jump height and gravity (each 1 by default, 0.1 to 5): a low-gravity arena, a runner class. The server's movement check follows. Back to 1 when the plugins restart |
 | `SetFreeJumps( player, on )` | They jump again as soon as they land and keep their speed, for a climb or a parkour: the game makes everybody wait 1 second between two jumps. Back to normal with `false` or when the plugins restart |
@@ -2244,7 +2244,7 @@ anything. `[Name]` is added in front of every line in the plugin's colour.
 
 ### Chat lines
 
-🆕 Give `Reply` or `Broadcast` a `PluginChat` instead of a text: a line made of pieces. Some show an item's picture, some run a chat
+Give `Reply` or `Broadcast` a `PluginChat` instead of a text: a line made of pieces. Some show an item's picture, some run a chat
 command when clicked, some have a look of their own.
 
 ```csharp
@@ -2267,7 +2267,7 @@ Reply( player, new PluginChat()
 
 #### Items in the chat
 
-🆕 Only the item's name crosses the network; each player's machine finds its picture, on the grey square of the inventory. A name
+Only the item's name crosses the network; each player's machine finds its picture, on the grey square of the inventory. A name
 the game does not know is read as a Material icon, and shows nothing if none has that name: use the names of the admin menu
 (`"Wood"`, `"Large Medkit"`, `"M4"`).
 
@@ -2284,7 +2284,7 @@ Reply( player, new PluginChat().Text( "Your daily kit:" ).NewLine().Item( "Wood"
 
 #### A look of your own
 
-🆕 `.Style( css )` gives the piece just before it some CSS: a background, an edge, rounded corners, a font. After `.Item( name, amount )`, it goes on the picture, not on the amount. A styled text stays whole
+`.Style( css )` gives the piece just before it some CSS: a background, an edge, rounded corners, a font. After `.Item( name, amount )`, it goes on the picture, not on the amount. A styled text stays whole
 (it does not wrap in its middle), so keep it short: a tag, a price, a rank.
 
 ```csharp
@@ -2331,7 +2331,7 @@ players' machines. The named parts above and `.Style` are the way in; ask for a 
   or add a style but your code. Only the server sends a `PluginChat`.
 - 40 pieces and 600 characters a line at most; a command has 256 characters at most, a style 200.
 
-🆕 A complete example: [ChatPoll.cs](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/examples/ChatPoll.cs), a question with Yes and No buttons.
+A complete example: [ChatPoll.cs](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/examples/ChatPoll.cs), a question with Yes and No buttons.
 
 ### Emojis
 
@@ -2633,7 +2633,7 @@ public override void OnPlayerDeath( RustPlayer player, RustLegacy.DamageInfo inf
 | `Text`, `Icon`, `IconSize`, `Color` | Rich text (`{time}` is the countdown), the icon and its size, the colour of the icon and the bar |
 | `Row` | The icon beside the text instead of above it |
 | `Look` | A ready-made look: `"card"` (a dark panel with a colored edge: a scoreboard, an objective) or `"pill"` (a small rounded label); `""` (default): the text alone |
-| `Rows`, `Header` | A table under the text: one string per line, its cells split by `\|` (`"Charles\|12\|3"`). `Header = true`: the first line is the title line |
+| `Rows`, `Header` | A table under the text: one string per line, its cells split by `\|` (`"RedFive\|12\|3"`). `Header = true`: the first line is the title line |
 | `Bar` | A bar under the text, filled from 0 to 1; -1 (default): none |
 | `Countdown` | Seconds. The player's game counts them by itself and empties the bar; the block goes away at the end |
 | `Blind` | `true` for a block that covers the view (a hunter while the others hide): it stays behind the pause menu and when the player hides their HUD, where everything else goes away. It never covers the menu itself |
@@ -3127,10 +3127,36 @@ var animal = SpawnMob( "Alpha Wolf", position );
 | `LeapRange` | Over 0: it leaps at a target in sight, 4 m away to that many meters (12 at most), and lands where they stood |
 | `Tint` | A colour on its skin, `"#rrggbb"` |
 | `Loot` | What butchering it gives (`PluginMobLoot`: `Item`, `Min`, `Max`); empty: the base's |
+| `Model` | Its own model: a path (`"models/x.vmdl"`, your addon's), a package of sbox.game (`"org.ident"`) or a `mount://` path. Its box becomes the model's bounds. Empty: the base's |
+| `Material` | A `.vmat` (path or package) over its whole model. Empty: the model's own |
+| `HeadBone` | 🆕 The bone of its model that counts as the head: a shot there does the headshot damage. The model needs hitboxes on its bones. Empty: the base's (`Head` for a zombie, none for an animal) |
+| `Idle`, `Walk`, `Run`, `Attack`, `Death`, `Hit` | 🆕 Sequence names of its model for standing, walking, running, attacking, dying and flinching. Empty: the base's, which only exist on the base's own model |
 
-It keeps its base's model and animations: the models of the s&box cloud have none of the Legacy animations, so a mob
-cannot use one. Custom mobs are removed when the plugins restart (spawn them again in `OnLoaded` if you want them to
-stay); game species spawned with `SpawnMob` stay like any animal.
+With its own `Model`, a mob keeps the behaviour, health and sounds of its base. The animations are sequences played as
+they are (no animgraph): name them in the model, and give their names here. A package is downloaded by the players the
+first time they see the mob; until then it keeps the base's model. Custom mobs are removed when the plugins restart
+(spawn them again in `OnLoaded` if you want them to stay); game species spawned with `SpawnMob` stay like any animal.
+
+```csharp
+DefineMob( new PluginMob
+{
+	Name = "Bear Cub", Base = "Wolf", Scale = 0.6f, Model = "models/legacy/animal_bear/animal_bear.vmdl",
+	Idle = "idle4Legs", Walk = "walk", Run = "run", Attack = "4LegsBiteAttack", Death = "4LegsDeath", Hit = "4LegsGetHit",
+} );
+```
+
+`SetMobLook( species, look )` gives a game species another look everywhere, those already out included: `"Zombie"`,
+`"Fast Zombie"`, `"Slow Zombie"`, or an animal. Only `Model`, `Material`, `HeadBone` and the animation names of `look`
+count; `null` gives the species its own look back. Over when the plugins restart: set it in `OnLoaded`.
+
+```csharp
+SetMobLook( "Zombie", new PluginMob { Model = "myorg.walker", HeadBone = "head", Idle = "idle", Walk = "walk", Run = "run", Attack = "swing" } );
+```
+
+Headshots need the mob's hitboxes, made when it appears: an animal that was out before a `HeadBone` was given to its
+species, or that appeared while its package was still downloading on the server, keeps a plain box and takes no
+headshot. A zombie's corpse is a ragdoll of its model: give your model ragdoll physics for it to fall. [ModelLooks.cs](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/examples/ModelLooks.cs) tries all of this
+with the game's own models.
 
 ### Human NPCs
 
@@ -3259,7 +3285,7 @@ var car = SpawnVehicle( "Rally", position, yaw );
 | `Mass` | kg (Catamount 1500), 100 to 20000 |
 | `Acceleration` | The engine's pull at every speed, its top speed unchanged (Catamount 3.5), 0.1 to 10. The pull grows with the square of `TopSpeed`: a vehicle much slower than the Catamount barely climbs (give it fewer `Gears`, or more pull) |
 | `Gears` | 1 to 8, 0: the base's (Catamount 5). Fewer gears launch harder for the same top speed: one gear pulls three times a five-speed's first gear (the Motorbike: 1 gear, `Acceleration` 3) |
-| `Boost`, `BoostFuel` | While the driver holds Shift with the throttle forward: the engine's pull times `Boost`, 1 (none) to 3 (Catamount 1.5), fading out between 85 % of `TopSpeed` and `TopSpeed`: it launches harder and tops out about 8 % faster, whatever the vehicle (Catamount 88 to 95 km/h). Over 1.5 it raises the top speed too, by 20 % at 2 (115 km/h). And the fuel burnt at full throttle times `BoostFuel`, 1 to 10 (Catamount 2). Flames and smoke come out of its `Exhausts`. 0: the base's |
+| `Boost`, `BoostFuel` | While the driver holds Shift with the throttle forward: the engine's pull times `Boost`, 1 (none) to 3 (Catamount 1.5), fading out between 85 % of `TopSpeed` and `TopSpeed`: it launches harder and tops out about 8 % faster, whatever the vehicle (Catamount 88 to 95 km/h). Over 1.5 it raises the top speed too, by 20 % at 2 (115 km/h). And the fuel burnt at full throttle times `BoostFuel`, 1 to 10 (Catamount 3). Flames and smoke come out of its `Exhausts`. 0: the base's |
 | `Jump` | Metres per second upwards, 1 to 15 (a car at `AirGravityScale` 1 rises 1.8 m with 6): **Space** makes it jump, once more within 1.5 s in the air, and the handbrake moves to **Ctrl**. In the air, W and S tip the nose, A and D turn it, with Ctrl they roll the car. Its boost is then a rocket: it needs no throttle and pushes along the nose in the air too, so a car flies with its nose up. `Vehicle.Jump()` makes a bot's car jump. 0: the base's (none) |
 | `AirGravityScale` | Gravity in the air, 1 to 5 (Catamount 1.75). 0: the base's |
 | `MaxTurn`, `MinTurn` | Steering angle in degrees at low and at top speed (Catamount 15 and 10), 1 to 60 |
@@ -3483,6 +3509,8 @@ These work on the props of `SpawnProp` that your own plugin placed:
 | `SetPropFire( prop, meters, clings, volume )` | Set it on fire for everyone: flames that wide (0.3 to 20), smoke, sparks and their sound, and a trail behind it while it moves. 0 puts it out. It burns nobody: that is up to your plugin. Add `SetLight` for its glow. `clings` (optional, `true`), for a solid prop on the ground: small fires all over it and on the ground around, embers and burnt ground. `volume` (optional, 0 to 1): how loud it is |
 | `SetPropSmoke( prop, meters )` | Real volumetric smoke that hangs around it, that wide (2 to 60): the sun and its `SetLight` shine through. 0: it clears in ten seconds |
 | `SetPropSound( prop, "plugin_machine_loop", meters )` | A sound that follows it and repeats, heard up to `meters` away (5 to 4,000); `""` stops it |
+| `AttachModel( player, model, material, tint, bone, keepOnDeath )` | 🆕 A model on the player's body for everyone: hair, a beard, clothes, a hat. Without `bone`, it follows every bone of the body (bone merge: the model must be rigged on the player's skeleton); with one (`"RustPlayer_Head1"`), it stays stuck to that bone. `model` and `material` are paths, sbox.game packages or `mount://` paths; `tint` is `"#rrggbb"`. Hidden in first person like the body. Returns a handle, 0 when refused (a bad path, or already 8 models on that player, all plugins together). Taken off at death unless `keepOnDeath`, when the player leaves and when the plugins restart |
+| `DetachModel( player, handle )`, `DetachAll( player )` | 🆕 Take off one model of your plugin, or all of them; those of other plugins stay |
 | `AttachProp( prop, player, "back", offset )` | Hang it on a player for everyone to see: `"back"`, `"head"` or `"hand"`, with an `offset` in centimeters (forward, left, up). `null` in place of the player drops it where it is: do it in `OnPlayerDeath` |
 | `SetDisguise( player, "models/legacy/barrelred/barrelred.vmdl", scale, color )` | A model in place of the player's body, for everyone: a barrel, a crate, anything `SpawnProp` takes. They see themselves in third person, have no name over them, and the model only turns while they walk. Shots still hit the body hidden inside, so pick a model about their size. `""` gives the body back; so do a death and a plugin restart |
 | `SetThirdPerson( player, true )` | Keep a player in third person (the view key does nothing), `false` gives them back to the server's rule |
@@ -3756,13 +3784,6 @@ For an item of the game that floats or turns, see `SetPropItem`; for people and 
 | `models/legacy/oiltank1/oiltank1.vmdl` | 6.1 × 11.5 × 6.4 m |
 | `models/legacy/oiltankrusty/oiltankrusty.vmdl` | 5.4 × 11.5 × 6.6 m |
 | `models/legacy/oiltankrusty2/oiltankrusty2.vmdl` | 7.0 × 11.5 × 6.4 m |
-| `models/legacy/rocks/1a/1a.vmdl` | 48.6 × 55.9 × 42.4 m |
-| `models/legacy/rocks/2/2.vmdl` | 45.9 × 42.4 × 62.8 m |
-| `models/legacy/rocks/3/3.vmdl` | 26.4 × 30.9 × 20.7 m |
-| `models/legacy/rocks/4a/4a.vmdl` | 17.3 × 18.5 × 13.9 m |
-| `models/legacy/rocks/5a/5a.vmdl` | 43.3 × 31.5 × 53.4 m |
-| `models/legacy/rocks/5b/5b.vmdl` | 16.7 × 15.2 × 8.7 m |
-| `models/legacy/rocks/6/6.vmdl` | 38.2 × 37.7 × 17.0 m |
 | `models/legacy/shackbrick/shackbrick.vmdl` | 10.9 × 11.4 × 4.8 m |
 | `models/legacy/shackconcrete/shackconcrete.vmdl` | 14.3 × 13.0 × 5.3 m |
 | `models/legacy/shedgarage/shedgarage.vmdl` | 12.0 × 19.2 × 5.2 m |
@@ -3770,12 +3791,7 @@ For an item of the game that floats or turns, see `SetPropItem`; for people and 
 | `models/legacy/skeletonshed/skeletonshed.vmdl` | 13.1 × 26.8 × 6.5 m |
 | `models/legacy/smallapartment/smallapartment.vmdl` | 12.5 × 17.9 × 9.5 m |
 | `models/legacy/smokestackbase/smokestackbase.vmdl` | 11.9 × 8.4 × 21.3 m |
-| `models/legacy/trees/bush_1c/bush_1c.vmdl` | 10.5 × 9.2 × 4.6 m |
-| `models/legacy/trees/elm_tree_1/elm_tree_1.vmdl` | 24.4 × 18.1 × 22.1 m |
-| `models/legacy/trees/spruce_1/spruce_1.vmdl` | 16.8 × 15.0 × 42.9 m |
-| `models/legacy/trees/spruce_2/spruce_2.vmdl` | 14.5 × 14.2 × 28.2 m |
 | `models/legacy/wall_a1_01/wall_a1_01.vmdl` | 11.7 × 33.5 × 5.8 m |
-| `models/legacy/warehouse1/warehouse1.vmdl` | 18.5 × 40.6 × 9.1 m |
 | `models/legacy/warehouse_b1/warehouse_b1.vmdl` | 26.5 × 41.2 × 9.1 m |
 | `models/legacy/watertank2/watertank2.vmdl` | 9.3 × 10.3 × 10.4 m |
 
@@ -3787,6 +3803,8 @@ For an item of the game that floats or turns, see `SetPropItem`; for people and 
 | `models/legacy/ammolootbox/ammolootbox.vmdl` | 1.2 × 0.7 × 0.5 m |
 | `models/legacy/bounce_arrow/bounce_arrow.vmdl` | 0.4 × 0.6 × 0.4 m |
 | `models/legacy/boxloot/boxloot.vmdl` | 0.9 × 0.7 × 0.6 m |
+| `models/legacy/buggy/buggy_body.vmdl` | 5.0 × 1.4 × 1.6 m |
+| `models/legacy/buggy/buggy_wheel.vmdl` | 0.8 × 0.3 × 0.8 m |
 | `models/legacy/c130/c130.vmdl` | 100.0 × 85.7 × 27.4 m |
 | `models/legacy/c130/c130_beacons.vmdl` | 1.2 × 3.2 × 11.2 m |
 | `models/legacy/c130/c130_door.vmdl` | 8.2 × 9.1 × 3.8 m |
@@ -3819,8 +3837,84 @@ For an item of the game that floats or turns, see `SetPropItem`; for people and 
 | `models/legacy/ore1/ore1.vmdl` | 3.3 × 3.1 × 2.3 m |
 | `models/legacy/ore2/ore2.vmdl` | 3.3 × 3.1 × 2.3 m |
 | `models/legacy/ore3/ore3.vmdl` | 3.3 × 3.1 × 2.3 m |
+| `models/legacy/prop_ac_unit/prop_ac_unit.vmdl` | 1.0 × 0.4 × 0.8 m |
+| `models/legacy/prop_barracks/prop_barracks.vmdl` | 17.4 × 6.8 × 4.6 m |
+| `models/legacy/prop_bench/prop_bench.vmdl` | 1.8 × 0.5 × 0.9 m |
+| `models/legacy/prop_boxes/prop_boxes.vmdl` | 1.7 × 1.4 × 1.3 m |
+| `models/legacy/prop_bus_shelter/prop_bus_shelter.vmdl` | 3.2 × 1.6 × 2.5 m |
+| `models/legacy/prop_camp_kit/prop_camp_kit.vmdl` | 3.0 × 1.8 × 0.9 m |
+| `models/legacy/prop_cargo_crate/prop_cargo_crate.vmdl` | 2.3 × 1.4 × 1.4 m |
+| `models/legacy/prop_case_stack/prop_case_stack.vmdl` | 1.3 × 1.3 × 1.4 m |
+| `models/legacy/prop_cement_mixer/prop_cement_mixer.vmdl` | 1.7 × 0.9 × 1.5 m |
+| `models/legacy/prop_chapel/prop_chapel.vmdl` | 16.7 × 7.9 × 13.7 m |
+| `models/legacy/prop_concrete_pipes/prop_concrete_pipes.vmdl` | 2.5 × 2.9 × 2.6 m |
+| `models/legacy/prop_cones/prop_cones.vmdl` | 2.0 × 1.1 × 0.7 m |
+| `models/legacy/prop_cot/prop_cot.vmdl` | 2.0 × 0.8 × 0.5 m |
+| `models/legacy/prop_cottage/prop_cottage.vmdl` | 7.3 × 5.9 × 5.6 m |
+| `models/legacy/prop_crate_pile/prop_crate_pile.vmdl` | 3.1 × 2.1 × 1.8 m |
+| `models/legacy/prop_desk/prop_desk.vmdl` | 1.6 × 1.4 × 0.9 m |
+| `models/legacy/prop_drums/prop_drums.vmdl` | 1.8 × 1.6 × 0.9 m |
+| `models/legacy/prop_dumpster/prop_dumpster.vmdl` | 2.1 × 1.6 × 2.0 m |
+| `models/legacy/prop_electric_box/prop_electric_box.vmdl` | 1.3 × 0.6 × 1.6 m |
+| `models/legacy/prop_fence_concrete/prop_fence_concrete.vmdl` | 4.3 × 0.2 × 2.6 m |
+| `models/legacy/prop_fence_rail/prop_fence_rail.vmdl` | 4.2 × 0.2 × 1.2 m |
+| `models/legacy/prop_fence_sheet/prop_fence_sheet.vmdl` | 4.0 × 0.2 × 2.3 m |
+| `models/legacy/prop_fire_pit/prop_fire_pit.vmdl` | 1.8 × 1.7 × 0.3 m |
+| `models/legacy/prop_firewood/prop_firewood.vmdl` | 2.2 × 0.7 × 1.3 m |
+| `models/legacy/prop_frame_warehouse/prop_frame_warehouse.vmdl` | 25.8 × 13.0 × 9.1 m |
+| `models/legacy/prop_fuel_canopy/prop_fuel_canopy.vmdl` | 15.0 × 6.4 × 4.8 m |
+| `models/legacy/prop_fuel_station/prop_fuel_station.vmdl` | 15.5 × 11.4 × 5.8 m |
+| `models/legacy/prop_gas_bottles/prop_gas_bottles.vmdl` | 1.5 × 0.4 × 1.4 m |
+| `models/legacy/prop_generator/prop_generator.vmdl` | 2.2 × 1.1 × 1.8 m |
+| `models/legacy/prop_hand_truck/prop_hand_truck.vmdl` | 0.7 × 0.8 × 1.4 m |
+| `models/legacy/prop_hay_bales/prop_hay_bales.vmdl` | 3.0 × 1.0 × 0.9 m |
+| `models/legacy/prop_house/prop_house.vmdl` | 9.8 × 8.2 × 5.6 m |
+| `models/legacy/prop_ibc_tank/prop_ibc_tank.vmdl` | 1.2 × 1.0 × 1.2 m |
+| `models/legacy/prop_jersey_barrier/prop_jersey_barrier.vmdl` | 3.0 × 0.6 × 0.8 m |
+| `models/legacy/prop_lamp_post/prop_lamp_post.vmdl` | 2.1 × 0.4 × 6.2 m |
+| `models/legacy/prop_lockers/prop_lockers.vmdl` | 1.5 × 0.9 × 1.9 m |
+| `models/legacy/prop_logs/prop_logs.vmdl` | 6.3 × 1.5 × 0.9 m |
+| `models/legacy/prop_office/prop_office.vmdl` | 14.2 × 10.2 × 11.9 m |
+| `models/legacy/prop_palisade/prop_palisade.vmdl` | 4.5 × 0.4 × 4.3 m |
+| `models/legacy/prop_palisade_gate/prop_palisade_gate.vmdl` | 6.0 × 0.5 × 5.9 m |
+| `models/legacy/prop_pallets/prop_pallets.vmdl` | 1.8 × 1.1 × 1.2 m |
+| `models/legacy/prop_picnic_table/prop_picnic_table.vmdl` | 2.0 × 1.6 × 0.8 m |
+| `models/legacy/prop_pipe_stack/prop_pipe_stack.vmdl` | 6.0 × 1.5 × 1.1 m |
+| `models/legacy/prop_road_barriers/prop_road_barriers.vmdl` | 3.6 × 0.5 × 1.0 m |
+| `models/legacy/prop_roadside_garage/prop_roadside_garage.vmdl` | 12.0 × 8.6 × 4.9 m |
+| `models/legacy/prop_rubble/prop_rubble.vmdl` | 2.9 × 2.6 × 1.1 m |
+| `models/legacy/prop_ruin/prop_ruin.vmdl` | 10.0 × 8.0 × 6.5 m |
+| `models/legacy/prop_sandbags/prop_sandbags.vmdl` | 3.7 × 1.1 × 1.0 m |
+| `models/legacy/prop_scrap_pile/prop_scrap_pile.vmdl` | 3.4 × 3.2 × 1.2 m |
+| `models/legacy/prop_shelves/prop_shelves.vmdl` | 2.0 × 0.7 × 2.2 m |
+| `models/legacy/prop_shop/prop_shop.vmdl` | 10.2 × 9.6 × 4.3 m |
+| `models/legacy/prop_sign_board/prop_sign_board.vmdl` | 0.1 × 2.5 × 2.6 m |
+| `models/legacy/prop_site_toilet/prop_site_toilet.vmdl` | 1.2 × 1.2 × 2.3 m |
+| `models/legacy/prop_steel_case/prop_steel_case.vmdl` | 1.2 × 0.6 × 0.5 m |
+| `models/legacy/prop_stove/prop_stove.vmdl` | 0.8 × 0.7 × 2.4 m |
+| `models/legacy/prop_tarp_shelter/prop_tarp_shelter.vmdl` | 5.2 × 6.2 × 2.9 m |
+| `models/legacy/prop_tool_cabinet/prop_tool_cabinet.vmdl` | 1.0 × 0.6 × 1.6 m |
+| `models/legacy/prop_town_house/prop_town_house.vmdl` | 9.2 × 7.7 × 8.4 m |
+| `models/legacy/prop_trough/prop_trough.vmdl` | 2.1 × 0.8 × 0.7 m |
+| `models/legacy/prop_tyre_pile/prop_tyre_pile.vmdl` | 1.9 × 1.9 × 1.2 m |
+| `models/legacy/prop_warehouse/prop_warehouse.vmdl` | 26.6 × 16.7 × 10.8 m |
+| `models/legacy/prop_work_table/prop_work_table.vmdl` | 2.0 × 1.0 × 1.8 m |
+| `models/legacy/prop_workshop/prop_workshop.vmdl` | 12.6 × 9.7 × 6.0 m |
+| `models/legacy/rocks/1a/1a.vmdl` | 48.6 × 55.9 × 42.4 m |
+| `models/legacy/rocks/2/2.vmdl` | 45.9 × 42.4 × 62.8 m |
+| `models/legacy/rocks/3/3.vmdl` | 26.4 × 30.9 × 20.7 m |
+| `models/legacy/rocks/4a/4a.vmdl` | 17.3 × 18.5 × 13.9 m |
+| `models/legacy/rocks/5a/5a.vmdl` | 43.3 × 31.5 × 53.4 m |
+| `models/legacy/rocks/5b/5b.vmdl` | 16.7 × 15.2 × 8.7 m |
+| `models/legacy/rocks/6/6.vmdl` | 38.2 × 37.7 × 17.0 m |
 | `models/legacy/supplycrate/supplycrate_box.vmdl` | 11.3 × 5.9 × 10.7 m |
+| `models/legacy/trees/bush_1c/bush_1c.vmdl` | 10.5 × 9.2 × 4.6 m |
+| `models/legacy/trees/elm_tree_1/elm_tree_1.vmdl` | 24.4 × 18.1 × 22.1 m |
+| `models/legacy/trees/elm_tree_2/elm_tree_2.vmdl` | 26.4 × 27.0 × 27.1 m |
+| `models/legacy/trees/spruce_1/spruce_1.vmdl` | 16.8 × 15.0 × 42.9 m |
+| `models/legacy/trees/spruce_2/spruce_2.vmdl` | 14.5 × 14.2 × 28.2 m |
 | `models/legacy/w_arrow/w_arrow.vmdl` | 1.1 × 0.1 × 0.1 m |
+| `models/legacy/warehouse1/warehouse1.vmdl` | 18.5 × 40.6 × 9.1 m |
 | `models/legacy/weaponlootbox/weaponlootbox.vmdl` | 1.4 × 0.7 × 0.5 m |
 | `models/legacy/wooddoor_corpse/wooddoor_corpse.vmdl` | 1.6 × 0.2 × 0.2 m |
 | `models/legacy/woodpile/woodpile.vmdl` | 2.9 × 2.3 × 1.7 m |
@@ -3861,6 +3955,13 @@ For an item of the game that floats or turns, see `SetPropItem`; for people and 
 | `models/plugins/stadium/boost_small.vmdl` | 1.4 × 1.4 × 0.1 m |
 | `models/plugins/stadium/stadium.vmdl` | 107.2 × 80.3 × 26.0 m |
 | `models/plugins/stadium/stadium_glass.vmdl` | 84.0 × 56.0 × 10.8 m |
+| `models/store/card.vmdl` | 0.0 × 1.0 × 1.0 m |
+| `models/store/cold_storage.vmdl` | 19.1 × 8.6 × 4.1 m |
+| `models/store/forest_ground.vmdl` | 220.0 × 220.0 × 0.0 m |
+| `models/store/night_shift.vmdl` | 19.1 × 8.1 × 4.1 m |
+| `models/store/studio_set.vmdl` | 11.4 × 8.0 × 4.1 m |
+| `models/store/turntable_base.vmdl` | 1.3 × 1.3 × 0.1 m |
+| `models/store/turntable_deck.vmdl` | 1.3 × 1.3 × 0.0 m |
 
 #### Deployables
 

@@ -712,7 +712,8 @@ on your own computer. The [📖 plugin guide](GUIDE.md) covers it all:
 respawns); [Creative.cs](plugins/Creative.cs) and [Give.cs](plugins/Give.cs) are short ones. [MountCamp](examples/MountCamp.cs) shows
 models of another installed game, [SecondIsland](examples/SecondIsland.cs) a second island with another life for each player,
 [RoadsideShop](examples/RoadsideShop.cs) a shop you walk up to with a car to buy, [BreakableCrate](examples/BreakableCrate.cs)
-a crate that breaks in stages and [ChatPoll](examples/ChatPoll.cs) a question with buttons in the chat. [round-island](examples/round-island) is a whole map to
+a crate that breaks in stages, [ChatPoll](examples/ChatPoll.cs) a question with buttons in the chat and
+[ModelLooks](examples/ModelLooks.cs) models of your own on mobs and players. [round-island](examples/round-island) is a whole map to
 start yours from: an addon with its own ground, sea, road, animals and map, also [on the Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857970819) to try it as it is; the files of [examples](examples) do not come with the game.
 
 > [!NOTE]
