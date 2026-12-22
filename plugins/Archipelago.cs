@@ -421,7 +421,7 @@ public class Archipelago : RustPlugin
 
 	void Connect( RustPlayer p, ApWorld room, bool force )
 	{
-		if ( ServerConfig.LegacyDetails ) { Refuse( p, "Archipelago needs the Legacy+ preset: Vanilla has no zombies and hardly any airdrop. Change it in the server settings." ); return; }
+		if ( ServerConfig.LegacyDetails ) { Refuse( p, "Archipelago needs the Reforged preset: Classic has no zombies and hardly any airdrop. Change it in the server settings." ); return; }
 		var known = RoomOf( _world );
 		var played = known != null && known.File != "";
 		if ( _room != null ) Leave();

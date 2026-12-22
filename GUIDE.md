@@ -1369,7 +1369,7 @@ their items. It works alone or with friends, and a lobby is the simplest way: on
 
 1. Someone generates the multiworld with Archipelago and the Rust Legacy apworld. One YAML file is one world, however many play in it:
    [make yours here](https://rustlegacy.io/archipelago).
-2. Host a **new world** with the Legacy+ preset and turn this plugin on.
+2. Host a **new world** with the Reforged preset and turn this plugin on.
 3. A window asks for the room: its address, the slot's name, the password if there is one. In the chat: `/ap archipelago.gg:12345 YourSlot`.
 
 The whole setup, for someone who never played Archipelago: [rustlegacy-archipelago](https://github.com/rustlegacyio/rustlegacy-archipelago).
@@ -1789,9 +1789,9 @@ change them without knowing the game's classes:
 | `PlacedItem( placed )` | The item a placed object or piece is made of (`.DisplayTitle`, `.Title`), a custom item's too; null otherwise |
 | `IsItem( placed, "id" )` | Is this placed object or piece your custom item `id`? |
 | `PlacedBy( steamId )` | Every object a player placed and every piece of their buildings |
-| `PlacedIn( corner, opposite )` | Every object and piece on the island, whoever placed it, in the box between two opposite corners: an area a player marked, a plot |
-| `PlacedNear( center, meters )` | The same within `meters` of a point |
-| `BuildingOf( placed )` | A whole building from any of its pieces, or from an object it carries: its pieces, then the objects that stand on them or hang from them (doors, boxes, furnaces, beds). Empty for anything else |
+| `PlacedIn( corner, opposite )` | 🆕 Every object and piece on the island, whoever placed it, in the box between two opposite corners: an area a player marked, a plot |
+| `PlacedNear( center, meters )` | 🆕 The same within `meters` of a point |
+| `BuildingOf( placed )` | 🆕 A whole building from any of its pieces, or from an object it carries: its pieces, then the objects that stand on them or hang from them (doors, boxes, furnaces, beds). Empty for anything else |
 | `Demolish( placed )` | Destroy an object (its contents fall in a bag) or a piece (and what rested on it). Nothing is given back: `Give( player, PlacedItem( placed ).DisplayTitle )` first to refund it |
 | `SetDoor( door, open )` | Open or close a placed door, whatever its lock. `false` if it is not a door |
 | `AimBuilding( player, "Wood Wall" )` | Where that player would build the piece (3.2), see **Building pieces** |
@@ -2373,7 +2373,7 @@ AddEmoji( "gg", "https://i.imgur.com/abcdefg.png" );     // or an image address,
   `false` when a file is over 64 KB or missing, and the server console says why. They go away with the plugin.
 - A picture over 256 pixels, or a damaged one, shows as its name (`:pepe:`) in the chat.
 - They work in what players write, in every tab, and in the `.Text` of a `PluginChat`; a plain `Reply( player, "gg :pepe:" )` shows the code as typed.
-  A Vanilla server's chat has no emojis.
+  A Classic server's chat has no emojis.
 
 ### Buttons, keys and menus
 
@@ -3146,8 +3146,8 @@ var animal = SpawnMob( "Alpha Wolf", position );
 | `Loot` | What butchering it gives (`PluginMobLoot`: `Item`, `Min`, `Max`); empty: the base's |
 | `Model` | Its own model: a path (`"models/x.vmdl"`, your addon's), a package of sbox.game (`"org.ident"`) or a `mount://` path. Its box becomes the model's bounds. Empty: the base's |
 | `Material` | A `.vmat` (path or package) over its whole model. Empty: the model's own |
-| `HeadBone` | 🆕 The bone of its model that counts as the head: a shot there does the headshot damage. The model needs hitboxes on its bones. Empty: the base's (`Head` for a zombie, none for an animal) |
-| `Idle`, `Walk`, `Run`, `Attack`, `Death`, `Hit` | 🆕 Sequence names of its model for standing, walking, running, attacking, dying and flinching. Empty: the base's, which only exist on the base's own model |
+| `HeadBone` | The bone of its model that counts as the head: a shot there does the headshot damage. The model needs hitboxes on its bones. Empty: the base's (`Head` for a zombie, none for an animal) |
+| `Idle`, `Walk`, `Run`, `Attack`, `Death`, `Hit` | Sequence names of its model for standing, walking, running, attacking, dying and flinching. Empty: the base's, which only exist on the base's own model |
 
 With its own `Model`, a mob keeps the behaviour, health and sounds of its base. The animations are sequences played as
 they are (no animgraph): name them in the model, and give their names here. A package is downloaded by the players the
@@ -3272,7 +3272,7 @@ The creatures: `Zombie`, `Fast Zombie`, `Slow Zombie`, `Wolf`, `Bear`, `Boar`, `
 
 `DefineVehicle` makes a vehicle out of the game's Catamount (or another plugin's vehicle), in `OnLoaded`; `SpawnVehicle`
 places one. Every vehicle a plugin defines is also parked along the road like the game's road cars: 3 by default (none in
-Vanilla), the host sets how many in game settings > Vehicles (`rl_plugin_vehicles`). `WorldVehicles` changes how:
+Classic), the host sets how many in game settings > Vehicles (`rl_plugin_vehicles`). `WorldVehicles` changes how:
 
 ```csharp
 DefineVehicle( new PluginVehicle { Name = "Rally", Base = "Catamount", TopSpeed = 35f, Tint = "#8a1408" } );
@@ -3285,8 +3285,8 @@ var car = SpawnVehicle( "Rally", position, yaw );
 | `SpawnVehicle( name, position, yaw, fuel )` | Place a car, yours or `"Catamount"`, facing `yaw` (degrees, 0 = +X), with `fuel` items in its tank (full without it). Returns its `Vehicle`, null for an unknown name (with a warning in the console) |
 | `Vehicles` | Every car in the world, the game's and the plugins' |
 | `RemoveVehicle( vehicle )` | Remove a car, any car, without a wreck. Everyone in it gets out first |
-| `WorldVehicles( spawn )` | How your vehicle is kept in the world (`PluginWorldVehicle`, below) instead of the default (3 along the road, damaged, a little fuel, back after `rl_vehicle_respawn`): placed at the start, a lost one back after its delay. `Count` is only a default: the host's count in game settings > Vehicles wins, 0 included. A new call for the same `Vehicle` replaces its entry, `Count = 0` keeps none unless the host sets a count. When the plugin stops, the ones already out stay and no more come. Without an entry, none in Vanilla; with one, Vanilla does not stop them: decide with `IsVanilla`. A vehicle whose `Category` is "Boat" is only placed by its entry |
-| `IsVanilla` | `true` when the server started from Vanilla 2015, `false` from Legacy+ or Modded |
+| `WorldVehicles( spawn )` | How your vehicle is kept in the world (`PluginWorldVehicle`, below) instead of the default (3 along the road, damaged, a little fuel, back after `rl_vehicle_respawn`): placed at the start, a lost one back after its delay. `Count` is only a default: the host's count in game settings > Vehicles wins, 0 included. A new call for the same `Vehicle` replaces its entry, `Count = 0` keeps none unless the host sets a count. When the plugin stops, the ones already out stay and no more come. Without an entry, none in Classic; with one, Classic does not stop them: decide with `IsVanilla`. A vehicle whose `Category` is "Boat" is only placed by its entry |
+| `IsVanilla` | `true` when the server started from Classic, `false` from Reforged or Modded |
 
 | `PluginVehicle` | |
 | --- | --- |
@@ -3526,8 +3526,8 @@ These work on the props of `SpawnProp` that your own plugin placed:
 | `SetPropFire( prop, meters, clings, volume )` | Set it on fire for everyone: flames that wide (0.3 to 20), smoke, sparks and their sound, and a trail behind it while it moves. 0 puts it out. It burns nobody: that is up to your plugin. Add `SetLight` for its glow. `clings` (optional, `true`), for a solid prop on the ground: small fires all over it and on the ground around, embers and burnt ground. `volume` (optional, 0 to 1): how loud it is |
 | `SetPropSmoke( prop, meters )` | Real volumetric smoke that hangs around it, that wide (2 to 60): the sun and its `SetLight` shine through. 0: it clears in ten seconds |
 | `SetPropSound( prop, "plugin_machine_loop", meters )` | A sound that follows it and repeats, heard up to `meters` away (5 to 4,000); `""` stops it |
-| `AttachModel( player, model, material, tint, bone, keepOnDeath )` | 🆕 A model on the player's body for everyone: hair, a beard, clothes, a hat. Without `bone`, it follows every bone of the body (bone merge: the model must be rigged on the player's skeleton); with one (`"RustPlayer_Head1"`), it stays stuck to that bone. `model` and `material` are paths, sbox.game packages or `mount://` paths; `tint` is `"#rrggbb"`. Hidden in first person like the body. Returns a handle, 0 when refused (a bad path, or already 8 models on that player, all plugins together). Taken off at death unless `keepOnDeath`, when the player leaves and when the plugins restart |
-| `DetachModel( player, handle )`, `DetachAll( player )` | 🆕 Take off one model of your plugin, or all of them; those of other plugins stay |
+| `AttachModel( player, model, material, tint, bone, keepOnDeath )` | A model on the player's body for everyone: hair, a beard, clothes, a hat. Without `bone`, it follows every bone of the body (bone merge: the model must be rigged on the player's skeleton); with one (`"RustPlayer_Head1"`), it stays stuck to that bone. `model` and `material` are paths, sbox.game packages or `mount://` paths; `tint` is `"#rrggbb"`. Hidden in first person like the body. Returns a handle, 0 when refused (a bad path, or already 8 models on that player, all plugins together). Taken off at death unless `keepOnDeath`, when the player leaves and when the plugins restart |
+| `DetachModel( player, handle )`, `DetachAll( player )` | Take off one model of your plugin, or all of them; those of other plugins stay |
 | `AttachProp( prop, player, "back", offset )` | Hang it on a player for everyone to see: `"back"`, `"head"` or `"hand"`, with an `offset` in centimeters (forward, left, up). `null` in place of the player drops it where it is: do it in `OnPlayerDeath` |
 | `SetDisguise( player, "models/legacy/barrelred/barrelred.vmdl", scale, color )` | A model in place of the player's body, for everyone: a barrel, a crate, anything `SpawnProp` takes. They see themselves in third person, have no name over them, and the model only turns while they walk. Shots still hit the body hidden inside, so pick a model about their size. `""` gives the body back; so do a death and a plugin restart |
 | `SetThirdPerson( player, true )` | Keep a player in third person (the view key does nothing), `false` gives them back to the server's rule |
@@ -3783,7 +3783,6 @@ For an item of the game that floats or turns, see `SetPropItem`; for people and 
 | `models/legacy/building_guardtower1/building_guardtower1.vmdl` | 14.1 × 12.2 × 9.6 m |
 | `models/legacy/building_h1/building_h1.vmdl` | 15.0 × 20.0 × 9.5 m |
 | `models/legacy/bunker/bunker.vmdl` | 8.3 × 13.3 × 3.6 m |
-| `models/legacy/concretewall1/concretewall1.vmdl` | 1.8 × 34.4 × 5.8 m |
 | `models/legacy/concretewall2/concretewall2.vmdl` | 0.4 × 9.7 × 3.7 m |
 | `models/legacy/container_a2_01/container_a2_01.vmdl` | 5.9 × 10.4 × 3.6 m |
 | `models/legacy/container_a3_02/container_a3_02.vmdl` | 10.4 × 6.3 × 3.6 m |
@@ -3840,6 +3839,7 @@ For an item of the game that floats or turns, see `SetPropItem`; for people and 
 | `models/legacy/catamount/catamount_wreck_wheel.vmdl` | 0.8 × 0.3 × 0.8 m |
 | `models/legacy/christmas/sleigh.vmdl` | 10.3 × 59.5 × 15.5 m |
 | `models/legacy/christmas/trimmings.vmdl` | 2.4 × 2.3 × 3.2 m |
+| `models/legacy/concretewall1/concretewall1.vmdl` | 1.8 × 34.4 × 5.8 m |
 | `models/legacy/debris/metal_debris.vmdl` | 0.7 × 1.3 × 0.2 m |
 | `models/legacy/debris/wood_debris.vmdl` | 0.7 × 1.3 × 0.2 m |
 | `models/legacy/genericitempickup/genericitempickup.vmdl` | 0.4 × 0.4 × 0.4 m |
@@ -3975,7 +3975,10 @@ For an item of the game that floats or turns, see `SetPropItem`; for people and 
 | `models/store/card.vmdl` | 0.0 × 1.0 × 1.0 m |
 | `models/store/cold_storage.vmdl` | 19.1 × 8.6 × 4.1 m |
 | `models/store/forest_ground.vmdl` | 220.0 × 220.0 × 0.0 m |
-| `models/store/night_shift.vmdl` | 19.1 × 8.1 × 4.1 m |
+| `models/store/night_shift.vmdl` | 19.3 × 8.1 × 4.1 m |
+| `models/store/props/hangar_props.vmdl` | 0.9 × 5.6 × 2.7 m |
+| `models/store/props/studio_fixtures.vmdl` | 0.3 × 4.6 × 0.2 m |
+| `models/store/props/workshop_props.vmdl` | 0.9 × 5.7 × 4.0 m |
 | `models/store/studio_set.vmdl` | 11.4 × 8.0 × 4.1 m |
 | `models/store/turntable_base.vmdl` | 1.3 × 1.3 × 0.1 m |
 | `models/store/turntable_deck.vmdl` | 1.3 × 1.3 × 0.0 m |
