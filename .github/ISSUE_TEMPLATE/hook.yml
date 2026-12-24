@@ -1,0 +1,45 @@
+name: Hook request
+description: Something a plugin should be able to know, change or refuse, and can't today
+title: "Hook: "
+labels: [requested]
+body:
+  - type: markdown
+    attributes:
+      value: Look in the [guide](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/GUIDE.md#hooks) first, it may already exist.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What should your plugin do?
+      description: What players or the server owner would see. It often tells us more than the hook itself.
+    validations:
+      required: true
+  - type: textarea
+    id: when
+    attributes:
+      label: When should the plugin be called, or what should it be able to do?
+      placeholder: Just before a player opens a door, with the player and the door.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What do you need?
+      options:
+        - Know that it happened
+        - Allow or refuse it
+        - Change its result
+        - A function to call
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What did you try with today's API?
+  - type: textarea
+    id: code
+    attributes:
+      label: The hook as you would write it
+      description: Only if you have one in mind.
+      placeholder: "public virtual bool? CanUseDoor( RustPlayer player, GameObject door ) => null;"
+      render: csharp

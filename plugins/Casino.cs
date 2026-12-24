@@ -105,6 +105,8 @@ public class Casino : RustPlugin
 	readonly Dictionary<string, float> _spinning = new Dictionary<string, float>();
 	/// <summary>SteamID challenged → the coin flip waiting for their answer.</summary>
 	readonly Dictionary<string, CasinoOffer> _offers = new Dictionary<string, CasinoOffer>();
+	/// <summary>The same from a player they ignore: they never see it, it ends as one left unanswered, and it stops no challenge of someone else.</summary>
+	readonly Dictionary<string, CasinoOffer> _unseen = new Dictionary<string, CasinoOffer>();
 	/// <summary>Windows name a player by their place in this list: a SteamID never goes to another player.</summary>
 	readonly List<string> _seats = new List<string>();
 
@@ -147,6 +149,7 @@ public class Casino : RustPlugin
 	{
 		var id = player.SteamId;
 		_offers.Remove( id );
+		_unseen.Remove( id );
 		if ( !_data.Players.ContainsKey( id ) || _data.Players[id].Stake == null ) return;
 		if ( _data.Players[id].Stake.Payout < 0 && _hands.ContainsKey( id ) ) Stand( player, _hands[id] );
 		else Finish( player, id, _data.Players[id].Stake );
@@ -565,11 +568,14 @@ public class Casino : RustPlugin
 		return _seats.IndexOf( id );
 	}
 
-	CasinoOffer OfferTo( string id )
+	/// <summary>The challenge this player can answer.</summary>
+	CasinoOffer OfferTo( string id ) => In( _offers, id );
+
+	CasinoOffer In( Dictionary<string, CasinoOffer> table, string id )
 	{
-		if ( !_offers.ContainsKey( id ) ) return null;
-		if ( _offers[id].Until > RealTime.Now && _offers[id].Money == Rich() ) return _offers[id];
-		_offers.Remove( id );
+		if ( !table.ContainsKey( id ) ) return null;
+		if ( table[id].Until > RealTime.Now && table[id].Money == Rich() ) return table[id];
+		table.Remove( id );
 		return null;
 	}
 
@@ -614,11 +620,13 @@ public class Casino : RustPlugin
 		var bet = ReadBet( p, typed );
 		if ( bet < 0 ) return;
 		// one challenge out at a time, and nobody's window taken over by a second one
-		foreach ( var id in new List<string>( _offers.Keys ) )
-			if ( OfferTo( id ) != null && _offers[id].From == p.SteamId ) { Notify( p, "Your last challenge is still open" ); return; }
-		if ( OfferTo( target.SteamId ) != null ) { Notify( p, $"{target.DisplayName} already has a challenge" ); return; }
-		_offers[target.SteamId] = new CasinoOffer { From = p.SteamId, Amount = bet, Money = Rich(), Until = RealTime.Now + OfferSeconds };
-		Notify( target, new PluginNotice { Id = "offer", Title = $"Coin flip: {Sum( bet, Rich() )}", Text = $"{p.DisplayName} challenges you", Icon = "toll", Color = Gold, Seconds = OfferSeconds, Accept = $"/casino flip accept {bet}", Refuse = "/casino flip refuse quiet", Sound = "plugin_coin" } );
+		foreach ( var table in new Dictionary<string, CasinoOffer>[] { _offers, _unseen } )
+			foreach ( var id in new List<string>( table.Keys ) )
+				if ( In( table, id ) != null && table[id].From == p.SteamId ) { Notify( p, "Your last challenge is still open" ); return; }
+		var ignored = IsIgnoring( target, p );
+		if ( OfferTo( target.SteamId ) != null || (ignored && In( _unseen, target.SteamId ) != null) ) { Notify( p, $"{target.DisplayName} already has a challenge" ); return; }
+		(ignored ? _unseen : _offers)[target.SteamId] = new CasinoOffer { From = p.SteamId, Amount = bet, Money = Rich(), Until = RealTime.Now + OfferSeconds };
+		if ( !ignored ) Notify( target, new PluginNotice { Id = "offer", Title = $"Coin flip: {Sum( bet, Rich() )}", Text = $"{p.DisplayName} challenges you", Icon = "toll", Color = Gold, Seconds = OfferSeconds, Accept = $"/casino flip accept {bet}", Refuse = "/casino flip refuse quiet", Sound = "plugin_coin" } );
 		Notify( p, $"Challenge sent to {target.DisplayName}" );
 	}
 

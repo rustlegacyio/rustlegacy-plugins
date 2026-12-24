@@ -1,0 +1,107 @@
+namespace RustLegacy;
+
+/// <summary>A sign a plugin puts on a prop or in the world (<c>RustPlugin.SetPropSign</c>, <c>SpawnSign</c>).</summary>
+public sealed class PluginSign : IThemed
+{
+	public string Text { get; set; } = "";
+	/// <summary>A smaller line under it.</summary>
+	public string Note { get; set; } = "";
+	/// <summary>As <see cref="PluginNotice.Icon"/>; "": none.</summary>
+	public string Icon { get; set; } = "";
+	/// <summary>Of that icon, next to the letters: 1 as tall as they are, up to 4.</summary>
+	public float IconSize { get; set; } = 1f;
+	/// <summary>Its icon and the line under the plate; of the text itself without a plate.</summary>
+	public string Color { get; set; } = "#ccff00";
+	/// <summary>"plate" (dark, like the game's windows) or "text" (outlined letters alone).</summary>
+	public string Style { get; set; } = "plate";
+	/// <summary>"above": over the model, turned to each reader; "front": fixed on its front.</summary>
+	public string Place { get; set; } = "above";
+	/// <summary>Front: degrees from the prop's own yaw to the side that carries it.</summary>
+	public float Yaw { get; set; }
+	/// <summary>Meters higher (or lower) than its usual place, to its own right, and out from its front.</summary>
+	public float Raise { get; set; }
+	public float Right { get; set; }
+	public float Forward { get; set; }
+	/// <summary>Of the plate behind the words, 0 to 1.</summary>
+	public float Opacity { get; set; } = 1f;
+	/// <summary>A halo of its <see cref="Color"/> around it, 0 to 1.</summary>
+	public float Glow { get; set; }
+	/// <summary>Without a model: the point is the feet of a person (an NPC), the sign goes over their head or in front of them.</summary>
+	public bool Person { get; set; }
+	/// <summary>Height of a line in centimeters, 4 to 200.</summary>
+	public float Size { get; set; } = 15f;
+	/// <summary>How far it is seen, 2 to 200.</summary>
+	public float Meters { get; set; } = 25f;
+	/// <summary>As <see cref="IThemed"/>.</summary>
+	public string Theme { get; set; } = "";
+}
+
+/// <summary>A board a plugin puts in the world (<c>RustPlugin.SpawnBoard</c>): a title, then one to four columns of lines side by side. It faces
+/// one way and is the same for everybody.</summary>
+public sealed class PluginBoard : IThemed
+{
+	public string Title { get; set; } = "";
+	/// <summary>As <see cref="PluginNotice.Icon"/>; "": none.</summary>
+	public string Icon { get; set; } = "";
+	/// <summary>Its icon, its line under the title and the headings.</summary>
+	public string Color { get; set; } = "#ccff00";
+	/// <summary>Meters, 1 to 16 and 0.5 to 9: what does not fit is cut.</summary>
+	public float Width { get; set; } = 4f;
+	public float Height { get; set; } = 2.25f;
+	/// <summary>Height of a line in centimeters, 4 to 60; the title is twice as tall.</summary>
+	public float Size { get; set; } = 14f;
+	/// <summary>How far it is seen, 2 to 200.</summary>
+	public float Meters { get; set; } = 60f;
+	/// <summary>As <see cref="IThemed"/>.</summary>
+	public string Theme { get; set; } = "";
+	public List<PluginBoardColumn> Columns { get; set; } = new();
+}
+
+/// <summary>A column of a <see cref="PluginBoard"/>.</summary>
+public sealed class PluginBoardColumn
+{
+	public string Title { get; set; } = "";
+	/// <summary>Lines of cells, "Race | 4 players", as <see cref="PluginHudBlock.Rows"/>: the first cell on the left, the others on the right.</summary>
+	public List<string> Rows { get; set; } = new();
+}
+
+/// <summary>An item that floats over a prop, or alone at its point (<c>RustPlugin.SetPropItem</c>).</summary>
+public sealed class PluginFloat
+{
+	/// <summary>Admin menu name or custom item id.</summary>
+	public string Item { get; set; } = "";
+	/// <summary>"turn" (the real item, turning), "still" (facing the front) or "icon" (its inventory icon, facing each player). An item
+	/// without a model of its own (wood, ammo, clothes) always shows its icon.</summary>
+	public string Style { get; set; } = "turn";
+	/// <summary>Its longest side in centimeters, 5 to 500.</summary>
+	public float Size { get; set; } = 50f;
+	/// <summary>Meters higher (or lower) than its usual place, to the prop's right, and out from its front.</summary>
+	public float Raise { get; set; }
+	public float Right { get; set; }
+	public float Forward { get; set; }
+	/// <summary>Degrees a second, for "turn".</summary>
+	public float Speed { get; set; } = 60f;
+}
+
+/// <summary>The 3D view on the right of a plugin's window (<see cref="PluginMenu.Preview"/>): a model or a person, with a sign or without.</summary>
+public sealed class PluginPreview
+{
+	/// <summary>A model of the game, a package or mount://, as in SpawnProp; "": a person.</summary>
+	public string Model { get; set; } = "";
+	/// <summary>"Survivor", "Soldier" or "Pilot", as <see cref="PluginBot.Base"/>; "None": nobody, only the sign and the item.</summary>
+	public string Body { get; set; } = "";
+	/// <summary>A survivor's armor, by item name.</summary>
+	public List<string> Wears { get; set; } = new();
+	/// <summary>Size of the model, 1: its own.</summary>
+	public float Scale { get; set; } = 1f;
+	/// <summary>As <see cref="PluginBot.Pose"/> and <see cref="PluginBot.Holds"/>.</summary>
+	public string Pose { get; set; } = "";
+	public string Holds { get; set; } = "";
+	/// <summary>Through the eyes of whoever holds <see cref="Holds"/>: that item alone, as the player sees it in first person, at rest. An item
+	/// with nothing to show there (wood, ammo) is seen from outside, as is every small picture (<see cref="PluginMenuField.Pictures"/>).</summary>
+	public bool FirstPerson { get; set; }
+	public PluginSign Sign { get; set; }
+	public PluginFloat Item { get; set; }
+	/// <summary>"#rrggbb" of a light on it, "": none.</summary>
+	public string Light { get; set; } = "";
+}

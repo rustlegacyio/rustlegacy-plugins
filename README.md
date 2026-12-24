@@ -5,7 +5,7 @@
 <br>
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-d0452c)](LICENSE)
-[![Plugins](https://img.shields.io/badge/plugins-66-f2eade?labelColor=1b1b1b)](#-the-plugins)
+[![Plugins](https://img.shields.io/badge/plugins-69-f2eade?labelColor=1b1b1b)](#-the-plugins)
 ![C#](https://img.shields.io/badge/C%23-one_file_each-512BD4?logo=dotnet&logoColor=white)
 [![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/4ASt3cURrD)
 [![Play on s&box](https://img.shields.io/badge/play-s%26box-f2eade?logo=steam&logoColor=white&labelColor=1b1b1b)](https://sbox.game/redfive/rustlegacy)
@@ -100,7 +100,7 @@ Hide as a barrel or a crate in a rad town full of them while the hunters search,
 <a href="plugins/Race.cs"><img src=".github/assets/screenshots/Race.jpg" alt="Race"></a>
 
 ### 🏁 [Race](plugins/Race.cs)
-Car races on seven circuits: a city at night, a volcano over the lava, a harbour, the island's own road, with jumps and risky shortcuts, or on those the admins
+Car races on seven circuits: a city at night, a volcano over the lava, a harbor, the island's own road, with jumps and risky shortcuts, or on those the admins
 make. Boost, slipstream, bolts to pick up, and a grid drawn by lot, so that nobody always starts in front. On the motorbike or in the minicopter too, with their
 addon. Bots fill the grid, or race alone against the ghost of the best lap.<br>
 <code>/race</code> <code>/race join</code> <code>/race reset</code> <code>/race leave</code>
@@ -171,7 +171,7 @@ Bots fill the match, so you can play alone.<br>
 <a href="plugins/CatamountLeague.cs"><img src=".github/assets/screenshots/CatamountLeague.jpg" alt="CatamountLeague"></a>
 
 ### ⚽ [CatamountLeague](plugins/CatamountLeague.cs)
-Football in cars, Red against Blue, 1v1 to 4v4, in a glass stadium: jump, boost on the pads, turn in the air and push the ball into the other goal, first to 5. Bots play with and against you; without them, a goal challenge alone in 90 seconds.<br>
+Soccer in cars, Red against Blue, 1v1 to 4v4, in a glass stadium: jump, boost on the pads, turn in the air and push the ball into the other goal, first to 5. Bots play with and against you; without them, a goal challenge alone in 90 seconds.<br>
 <code>/ball</code> <code>/ball join</code> <code>/ball leave</code> <code>/ball top</code>
 </td>
 <td valign="top">
@@ -716,13 +716,14 @@ on your own computer. The [📖 plugin guide](GUIDE.md) covers it all:
 respawns); [Creative.cs](plugins/Creative.cs) and [Give.cs](plugins/Give.cs) are short ones. [MountCamp](examples/MountCamp.cs) shows
 models of another installed game, [SecondIsland](examples/SecondIsland.cs) a second island with another life for each player,
 [RoadsideShop](examples/RoadsideShop.cs) a shop you walk up to with a car to buy, [BreakableCrate](examples/BreakableCrate.cs)
-a crate that breaks in stages, [BuildCost](examples/BuildCost.cs) what a base cost to build, [ChatPoll](examples/ChatPoll.cs) a question with buttons in the chat and
+a crate that breaks in stages, [BuildCost](examples/BuildCost.cs) what a base cost to build, [ChatPoll](examples/ChatPoll.cs) a question with buttons in the chat,
+[DiscordChat](examples/DiscordChat.cs) the chat copied to a Discord channel (it needs the game update after 3.6.0) and
 [ModelLooks](examples/ModelLooks.cs) models of your own on mobs and players. [round-island](examples/round-island) is a whole map to
 start yours from: an addon with its own ground, sea, road, animals and map, also [on the Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3857970819) to try it as it is; the files of [examples](examples) do not come with the game.
 
 > [!NOTE]
-> Plugins run on the server only, inside s&box's script sandbox: they cannot read files outside the game's data folder,
-> reach the Internet or touch players' computers. They can do anything an admin can, so only install plugins you trust.
+> Plugins run on the server only, inside s&box's script sandbox: they cannot read files outside the game's data folder
+> or touch players' computers, and reach the Internet only if the server owner allows it (`rl_plugins_http`). They can do anything an admin can, so only install plugins you trust.
 
 ## 🤝 Contributing
 

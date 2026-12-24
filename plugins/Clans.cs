@@ -56,6 +56,8 @@ public class ClansClan
 	public Dictionary<string, ClansMember> Members { get; set; } = new Dictionary<string, ClansMember>();
 	/// <summary>SteamID of the players invited.</summary>
 	public List<string> Invites { get; set; } = new List<string>();
+	/// <summary>Those of them who ignore the officer who asked: they are not told, the clan sees them waiting like the others.</summary>
+	public List<string> Unseen { get; set; } = new List<string>();
 	/// <summary>Tags. An alliance is written in both clans, an offer in the one that made it.</summary>
 	public List<string> Allies { get; set; } = new List<string>();
 	public List<string> Offers { get; set; } = new List<string>();
@@ -114,7 +116,7 @@ public class Clans : RustPlugin
 	{
 		var clan = ClanOf( player.SteamId );
 		if ( clan != null ) return clan.Tag;
-		foreach ( var c in _data.Clans.Values ) if ( c.Invites.Contains( player.SteamId ) ) return "Invitation";
+		foreach ( var c in _data.Clans.Values ) if ( Invited( c, player.SteamId ) ) return "Invitation";
 		return "";
 	}
 
@@ -179,6 +181,15 @@ public class Clans : RustPlugin
 	{
 		var clan = ClanOf( player.SteamId );
 		if ( clan != null ) foreach ( var mate in Online( clan ) ) RemoveMapIcon( mate, $"m{player.SteamId}" );
+	}
+
+	/// <summary>Invited, and told so.</summary>
+	bool Invited( ClansClan clan, string id ) => clan.Invites.Contains( id ) && !clan.Unseen.Contains( id );
+
+	bool Uninvite( ClansClan clan, string id )
+	{
+		clan.Unseen.Remove( id );
+		return clan.Invites.Remove( id );
 	}
 
 	ClansClan ClanOf( string id ) => id != null && _clanOf.ContainsKey( id ) ? _data.Clans[_clanOf[id]] : null;
@@ -441,7 +452,7 @@ public class Clans : RustPlugin
 			else if ( what == "decline" )
 			{
 				var from = Find( arg );
-				if ( from != null && from.Invites.Remove( id ) ) _dirty = true;
+				if ( from != null && Uninvite( from, id ) ) _dirty = true;
 				Start( p, "" );
 			}
 			else Start( p, what == "invite" ? "You have no clan yet: create it, then invite them." : "", what == "new" );
@@ -455,7 +466,7 @@ public class Clans : RustPlugin
 		else if ( what == "invite" && officer ) Invite( p, clan, arg );
 		else if ( what == "cancel" && officer )
 		{
-			if ( clan.Invites.Remove( arg ) ) _dirty = true;
+			if ( Uninvite( clan, arg ) ) _dirty = true;
 			Invites( p, clan );
 		}
 		else if ( what == "war" && arg != "" && owner ) Declare( p, clan, Find( arg ), cmd.Arg( 2 ) == "yes" );
@@ -544,7 +555,7 @@ public class Clans : RustPlugin
 
 	void Join( RustPlayer p, ClansClan clan, int role )
 	{
-		foreach ( var tag in _data.Clans.Keys ) _data.Clans[tag].Invites.Remove( p.SteamId );
+		foreach ( var tag in _data.Clans.Keys ) Uninvite( _data.Clans[tag], p.SteamId );
 		clan.Members[p.SteamId] = new ClansMember { Name = p.DisplayName, Role = role };
 		_clanOf[p.SteamId] = clan.Tag;
 		Save();
@@ -610,11 +621,15 @@ public class Clans : RustPlugin
 		else if ( clan.Invites.Count >= 20 ) wrong = "Too many invitations waiting: cancel some.";
 		else if ( _asked.ContainsKey( id ) && RealTime.Now - _asked[id] < 60f ) wrong = "They were just invited: wait a minute.";
 		if ( wrong != "" ) { Notify( p, wrong ); Invites( p, clan ); return; }
+		var unseen = IsIgnoring( target, p );
+		if ( !unseen ) clan.Unseen.Remove( id );
+		else if ( !clan.Invites.Contains( id ) ) clan.Unseen.Add( id );   // another officer's invitation stays
 		if ( !clan.Invites.Contains( id ) ) clan.Invites.Add( id );
 		_asked[id] = RealTime.Now;
 		_dirty = true;
 		// a window in the middle of a fight would get them killed: a notice then
 		var busy = target.IsDead || Playing( target ) != "" || (_fought.ContainsKey( id ) && RealTime.Now - _fought[id] < 30f);
+		if ( unseen ) { Invites( p, clan ); return; }   // the same window as below
 		if ( _config.InvitePopup && !busy ) Start( target, "" );
 		else Notify( target, new PluginNotice { Title = clan.Name, Text = $"{p.DisplayName} invites you", Icon = "group_add", Color = clan.Color, Seconds = 15, Accept = $"/clan accept {clan.Tag}", AcceptText = "Join", RefuseText = "Not now", Sound = "plugin_coin" } );
 		Invites( p, clan );
@@ -705,7 +720,7 @@ public class Clans : RustPlugin
 		foreach ( var tag in _data.Clans.Keys )
 		{
 			var clan = _data.Clans[tag];
-			if ( !clan.Invites.Contains( p.SteamId ) ) continue;
+			if ( !Invited( clan, p.SteamId ) ) continue;
 			var group = $"{clan.Name} invites you";
 			menu.Buttons.Add( new PluginMenuButton { Group = group, Label = "Accept", Description = $"{People( clan.Members.Count )}, {Killed( Kills( clan ) )}", Icon = "check", Color = Green, Command = $"/clan accept {tag}" } );
 			menu.Buttons.Add( new PluginMenuButton { Group = group, Label = "Decline", Icon = "close", Color = Red, Command = $"/clan decline {tag}" } );

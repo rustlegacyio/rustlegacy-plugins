@@ -14,14 +14,14 @@ if ( args is ["--changed", var list] )
 	files = File.ReadAllText( list ).Split( '\0', StringSplitOptions.RemoveEmptyEntries );
 	foreach ( var path in files )
 		if ( path.StartsWith( "addons/" ) ) Error( path, 1, "This repository can't hold addons: publish it on the Workshop (GUIDE.md, Plugins in a Workshop addon)." );
-		else if ( !Regex.IsMatch( path, @"^(plugins|examples)/[A-Z][A-Za-z0-9]*\.cs\z|^skins/|^\.github/assets/screenshots/[A-Za-z0-9]+\.jpg\z|^(README|GUIDE|RECIPES)\.md\z" ) )
-			Error( path, 1, "Not expected here: a plugin is one file, plugins/<Name>.cs (.github/CONTRIBUTING.md)." );
+		else if ( !Regex.IsMatch( path, @"^(plugins|examples)/[A-Z][A-Za-z0-9]*\.cs\z|^api/[A-Z][A-Za-z0-9]*(\.[A-Z][A-Za-z0-9]*)?\.cs\z|^api/README\.md\z|^skins/|^\.github/assets/screenshots/[A-Za-z0-9]+\.jpg\z|^(README|GUIDE|RECIPES)\.md\z" ) )
+			Error( path, 1, "Not expected here: a plugin is one file, plugins/<Name>.cs, and the plugin API is in api/ (.github/CONTRIBUTING.md)." );
 }
 else files = [.. args.SelectMany( a => Directory.Exists( a ) ? Directory.GetFiles( a, "*.cs" ) : [a] )];
 
 var scripts = files.Where( f => f.EndsWith( ".cs" ) && !f.EndsWith( "check.cs" ) ).ToArray();
 foreach ( var path in scripts ) Check( path );
-Console.WriteLine( $"{scripts.Length} plugins, {errors} errors" );
+Console.WriteLine( $"{scripts.Length} files, {errors} errors" );
 return errors == 0 && (scripts.Length > 0 || args is ["--changed", _]) ? 0 : 1;
 
 void Check( string path )
@@ -29,6 +29,9 @@ void Check( string path )
 	var tree = CSharpSyntaxTree.ParseText( File.ReadAllText( path ), new CSharpParseOptions( LanguageVersion.CSharp14 ) );
 	var root = tree.GetRoot();
 	foreach ( var d in tree.GetDiagnostics().Where( d => d.Severity == DiagnosticSeverity.Error ) ) At( d.Location, d.GetMessage() );
+
+	// the plugin API is the game's own code: no plugin class there, and it may use what a script may not
+	if ( Path.GetFileName( Path.GetDirectoryName( Path.GetFullPath( path ) ) ) == "api" ) return;
 
 	var name = Path.GetFileNameWithoutExtension( path );
 	if ( !root.DescendantNodes().OfType<ClassDeclarationSyntax>().Any( c => c.Identifier.Text == name && c.BaseList?.Types.FirstOrDefault()?.ToString() == "RustPlugin" ) )

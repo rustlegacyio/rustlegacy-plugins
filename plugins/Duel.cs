@@ -160,6 +160,8 @@ public class Duel : RustPlugin
 	DuelData _data;
 	/// <summary>Challenged SteamID → the challenge.</summary>
 	Dictionary<string, DuelChallenge> _challenges = new Dictionary<string, DuelChallenge>();
+	/// <summary>The same from a player they ignore: they never see it, it ends as one left unanswered, and it stops no challenge of someone else.</summary>
+	Dictionary<string, DuelChallenge> _unseen = new Dictionary<string, DuelChallenge>();
 	/// <summary>Duels that wait for an opponent.</summary>
 	List<DuelChallenge> _open = new List<DuelChallenge>();
 	/// <summary>Match id → its room.</summary>
@@ -415,11 +417,14 @@ public class Duel : RustPlugin
 		return null;
 	}
 
-	DuelChallenge ChallengeTo( RustPlayer p )
+	/// <summary>The challenge this player can answer.</summary>
+	DuelChallenge ChallengeTo( RustPlayer p ) => In( _challenges, p );
+
+	DuelChallenge In( Dictionary<string, DuelChallenge> table, RustPlayer p )
 	{
-		if ( !_challenges.ContainsKey( p.SteamId ) ) return null;
-		if ( RealTime.Now < _challenges[p.SteamId].Ends ) return _challenges[p.SteamId];
-		_challenges.Remove( p.SteamId );
+		if ( !table.ContainsKey( p.SteamId ) ) return null;
+		if ( RealTime.Now < table[p.SteamId].Ends ) return table[p.SteamId];
+		table.Remove( p.SteamId );
 		return null;
 	}
 
@@ -433,14 +438,15 @@ public class Duel : RustPlugin
 		long stake = 0;
 		if ( args.Length > 3 && args[3] != "" && !long.TryParse( args[3], out stake ) ) { Reply( p, "Type a whole amount, or 0." ); return; }
 		if ( stake < 0 || stake > _config.MaxStake ) { Reply( p, $"A stake goes from 0 to {Money( _config.MaxStake )}." ); return; }
-		var asked = ChallengeTo( p );   // both asked for the same duel
-		if ( asked != null && asked.From == target.SteamId && asked.Kit == kit.Name && asked.Stake == stake ) { Answer( p, true, asked.Id ); return; }
+		foreach ( var asked in new DuelChallenge[] { ChallengeTo( p ), In( _unseen, p ) } )   // both asked for the same duel
+			if ( asked != null && asked.From == target.SteamId && asked.Kit == kit.Name && asked.Stake == stake ) { Answer( p, true, asked.Id ); return; }
 		var refusal = Refusal( p );
 		if ( refusal != "" ) { Reply( p, refusal ); return; }
 		if ( Full() ) { Reply( p, "Too many duels are on, try again in a minute." ); return; }
 		if ( Before( _waits, $"{p.SteamId} {target.SteamId}" ) ) { Reply( p, $"{target.DisplayName} declined, leave them a few minutes." ); return; }
 		if ( Before( _waits, p.SteamId ) ) { Reply( p, "Wait a little before the next challenge." ); return; }
-		if ( Refusal( target ) != "" || ChallengeTo( target ) != null ) { Reply( p, $"{target.DisplayName} cannot duel right now." ); return; }
+		var ignored = IsIgnoring( target, p );
+		if ( Refusal( target ) != "" || ChallengeTo( target ) != null || (ignored && In( _unseen, target ) != null) ) { Reply( p, $"{target.DisplayName} cannot duel right now." ); return; }
 		if ( !CanPay( p, stake ) ) { Reply( p, $"You do not have {Money( stake )}." ); return; }
 
 		_waits[p.SteamId] = RealTime.Now + _config.AnswerSeconds + 10f;
@@ -448,15 +454,16 @@ public class Duel : RustPlugin
 		{
 			Id = NewId(), From = p.SteamId, FromName = p.DisplayName, To = target.SteamId, ToName = target.DisplayName, Kit = kit.Name, Stake = stake, Private = args.Length > 4 && args[4] == "private", Ends = RealTime.Now + _config.AnswerSeconds,
 		};
-		_challenges[target.SteamId] = challenge;
+		var table = ignored ? _unseen : _challenges;
+		table[target.SteamId] = challenge;
 		After( _config.AnswerSeconds, () =>
 		{
-			if ( !_challenges.ContainsKey( challenge.To ) || _challenges[challenge.To] != challenge ) return;
-			_challenges.Remove( challenge.To );
+			if ( !table.ContainsKey( challenge.To ) || table[challenge.To] != challenge ) return;
+			table.Remove( challenge.To );
 			Toast( Online( challenge.From ), "No answer", $"{challenge.ToName} did not answer", "timer", "" );
 		} );
 		// a toast, not the window: it would take the mouse of someone who is busy
-		Notify( target, new PluginNotice { Id = "challenge", Title = $"{p.DisplayName} challenges you", Accept = $"/duel accept {challenge.Id}", Refuse = $"/duel decline {challenge.Id}", Text = $"{Terms( kit.Name, stake )}, " + "{time}", Icon = "military_tech",
+		if ( !ignored ) Notify( target, new PluginNotice { Id = "challenge", Title = $"{p.DisplayName} challenges you", Accept = $"/duel accept {challenge.Id}", Refuse = $"/duel decline {challenge.Id}", Text = $"{Terms( kit.Name, stake )}, " + "{time}", Icon = "military_tech",
 			Color = Accent, Seconds = _config.AnswerSeconds, Progress = true, Sound = "plugin_alarm" } );
 		Toast( p, "Challenge sent", $"{target.DisplayName}, {Terms( kit.Name, stake )}", "send", "" );
 		CloseMenu( p );
@@ -468,13 +475,15 @@ public class Duel : RustPlugin
 	void Answer( RustPlayer p, bool accept, string id )
 	{
 		var c = ChallengeTo( p );
+		var unseen = In( _unseen, p );
+		if ( unseen != null && unseen.Id == id ) c = unseen;   // they asked for the same duel
 		if ( c != null && id != "" && id != c.Id ) { Menu( p ); return; }
 		CloseMenu( p );
 		if ( c == null ) { Reply( p, "No challenge to answer." ); return; }
 		var from = Online( c.From );
 		if ( !accept || from == null )
 		{
-			Forget( p );
+			Forget( p, c );
 			if ( from == null ) { Reply( p, $"{c.FromName} left." ); return; }
 			if ( _waits.Count > 2000 ) _waits.Clear();
 			_waits[$"{c.From} {c.To}"] = RealTime.Now + 300f;
@@ -482,7 +491,7 @@ public class Duel : RustPlugin
 			return;
 		}
 		if ( Full() ) { Reply( p, "Too many duels are on, try again in a minute." ); return; }
-		if ( Begin( c, from, p ) ) Forget( p );
+		if ( Begin( c, from, p ) ) Forget( p, c );
 	}
 
 	/// <summary>Both are checked again, then pay, then go. False: nothing changed, but an open duel whose owner cannot play or pay is off.</summary>
@@ -522,8 +531,9 @@ public class Duel : RustPlugin
 		return false;
 	}
 
-	void Forget( RustPlayer p )
+	void Forget( RustPlayer p, DuelChallenge c )
 	{
+		if ( In( _unseen, p ) == c ) { _unseen.Remove( p.SteamId ); return; }
 		_challenges.Remove( p.SteamId );
 		CloseNotice( p, "challenge" );
 	}
@@ -848,6 +858,7 @@ public class Duel : RustPlugin
 	public override void OnPlayerDisconnected( RustPlayer player )
 	{
 		_challenges.Remove( player.SteamId );
+		_unseen.Remove( player.SteamId );
 		CancelOpen( player );
 		if ( InDuel( player ) ) Forfeit( player );
 	}
@@ -974,9 +985,9 @@ public class Duel : RustPlugin
 			menu.Buttons.Add( new PluginMenuButton { Group = $"{c.FromName} challenges you", Label = "Accept", Description = Terms( c.Kit, c.Stake ), Item = c.Kit, Icon = "check", Color = "#9be15d", Command = $"/duel accept {c.Id}" } );
 			menu.Buttons.Add( new PluginMenuButton { Group = $"{c.FromName} challenges you", Label = "Decline", Description = "They cannot ask again for 5 minutes", Icon = "close", Color = "#b0b0b0", Command = $"/duel decline {c.Id}" } );
 		}
-		foreach ( var id in new List<string>( _challenges.Keys ) )
-			if ( _challenges[id].From == p.SteamId && RealTime.Now < _challenges[id].Ends )
-				menu.Buttons.Add( new PluginMenuButton { Group = "Your challenge", Label = _challenges[id].ToName, Description = Terms( _challenges[id].Kit, _challenges[id].Stake ), Icon = "timer", Note = "Waiting for their answer" } );
+		foreach ( var mine in _challenges.Values.Concat( _unseen.Values ) )
+			if ( mine.From == p.SteamId && RealTime.Now < mine.Ends )
+				menu.Buttons.Add( new PluginMenuButton { Group = "Your challenge", Label = mine.ToName, Description = Terms( mine.Kit, mine.Stake ), Icon = "timer", Note = "Waiting for their answer" } );
 		var players = 0;
 		foreach ( var other in Players )
 		{

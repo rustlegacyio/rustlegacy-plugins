@@ -41,21 +41,36 @@ Create the folder if it does not exist. The server reads it every 2 seconds: a n
 
 In game, an admin can do the same from **Admin > SERVER > Plugins**: each plugin of the folder, of the game and of the
 addons, with an On/Off switch. On a lobby it changes the save's list, on a dedicated server it writes `enabled.txt`
-(created with the plugins that run if there was none: a new file in the folder then waits to be turned on). Every plugin
-restarts at each switch, as for a file change.
+(created with the plugins that run if there was none: a new file in the folder then waits to be turned on).
 
-- A plugin's settings are in `plugins/config/<Name>.json`, written the first time it runs. Edit the file, then save the plugin file again (or run `rl_plugins_reload`) to apply them.
+- A plugin's settings are in `plugins/config/<Name>.json`, written the first time it runs. Edit the file, then run `rl_plugins_reload <Name>` to apply them.
 - Its saved data (scores, positions...) is in `plugins/data/<Name>.json`.
 - `rl_plugins` in the server console lists the plugins and whether they run. Errors in a plugin show in the server console with the file, line and column; the game keeps running.
-- `rl_plugins_reload` restarts every plugin.
+- `rl_plugins_reload Arena` restarts that plugin only (after version 3.6.0): the others go on. `rl_plugins_reload` alone restarts every plugin.
 
-When any plugin file changes, **all** plugins restart (each one's `OnUnloaded`, then `OnLoaded`). Plugins should keep
-what matters in their data file, as Arena does.
+**What restarts what** (after version 3.6.0). The plugins that go on keep their memory, timers, commands and HUD, and hear neither `OnUnloaded` nor
+`OnLoaded`:
+
+| You | Restarts |
+| --- | --- |
+| run `rl_plugins_reload Arena` | Arena only, with the code it already has |
+| delete a file, or turn a plugin off | Nothing: only that plugin stops |
+| turn a plugin back on, its file unchanged | That plugin only |
+| save a file with an error in it that s&box finds before loading it (a missing brace) | Nothing: only that plugin stops, until its file is fixed. With other errors, every plugin may restart |
+| save a file with new code, or add a file | **Every plugin** |
+| change `rl_plugins_admin_only`, or the plugins of the Workshop addons | Every plugin |
+
+**Why one edited file restarts them all.** This is a limit of s&box, the game cannot turn it off. The engine compiles all the scripts of a
+server as one module, and refuses every lambda (`() => ...`) made before the last change of that module, whichever file it is in. Without
+a restart, the timers, commands and events of the plugins you did not touch would stop with "The script closure is no longer current". The
+engine has no way to compile a plugin apart. So work on a test server, keep what matters in your data file (`SaveData`, in `OnUnloaded` or
+[`OnWorldSave`](#save-with-the-world)), as Arena does, and send several edited
+files at once: they make one restart.
 
 ### Admins and admin-only plugins
 
-Admins are the host of a lobby, the accounts with the `admin` claim in `config/users.json` (dedicated server, see the
-hosting guide) and the players made admin from **Admin > Players**. Plugins check it with `IsAdmin( player )`, and
+Admins are the host of a lobby, the accounts with the `admin` claim in `config/users.json` ([on a dedicated
+server](https://docs.rustlegacy.io/hosting/admins/)) and the players made admin from **Admin > Players**. Plugins check it with `IsAdmin( player )`, and
 their admin commands answer "is for admins" to everyone else.
 
 To keep a whole plugin for admins, whatever its own settings say, list it in `rl_plugins_admin_only` (server console or
@@ -89,15 +104,27 @@ From the server console (or an admin's console):
 With [Groups.cs](https://rustlegacy.io/plugins/Groups.cs), admins do the same in game (`/group`, with a menu).
 
 Only install plugins you trust. A plugin can do anything an admin can: give items, teleport, kill, kick. It cannot
-read or write files outside the game's data folder, reach the internet or touch the players' computers (the script
-engine blocks it). One exception: a plugin can play an [Archipelago](#archipelago-rooms) room, through the game, which
-writes the address of every room in the console.
+read or write files outside the game's data folder or touch the players' computers (the script engine blocks it).
+
+**Internet access** (after version 3.6.0). A plugin sends [web requests](#web-requests), for example to Discord, only if you name it in
+`rl_plugins_http` (server console or command line, kept from one start to the next):
+
+```
+rl_plugins_http DiscordChat,MyStats
+```
+
+`*` allows every plugin. Empty, the default: none, and a plugin that tries says so in the console. Allow only the plugins you have read or whose
+author you trust: one that has access can send out what it knows of your server (names, SteamIDs, chat), and reach a program that listens on port
+80, 443, 8080 or 8443 of the same machine. The list keeps a plugin from going online without you knowing; it does not stop one written on purpose to
+get around it. One exception to the list: a plugin can play an [Archipelago](#archipelago-rooms) room, through
+the game, which writes the address of every room in the console.
 
 ## 2. Ready-made plugins
 
-Sixty-three plugins come with the game's documentation, also on GitHub with screenshots:
-[rustlegacyio/rustlegacy-plugins](https://github.com/rustlegacyio/rustlegacy-plugins). Download one, put it in the `plugins` folder, done. Nobody has to
-learn a command.
+These plugins come with the game, and each one is a file you can read and change: they are also on GitHub, with
+screenshots, at [rustlegacyio/rustlegacy-plugins](https://github.com/rustlegacyio/rustlegacy-plugins).
+
+Players do not have to learn a command:
 
 | Players | |
 | --- | --- |
@@ -108,10 +135,10 @@ learn a command.
 | **E** on a person or an object | What an admin placed with [Stations](#stations) |
 | The inventory screen | Buttons at its top left for some plugins, with **Server plugin key 1 to 4** (H, J, K and N by default) |
 
+Each player can change these keys in the s&box key bindings. The chat commands work too.
+
 Drag a plugin window by its title to move it: it opens there next time. A double click on the title puts it back in the middle.
 The drop button beside **Close** makes the windows more see-through.
-
-Each player can change these keys in the s&box key bindings. The chat commands below all still work.
 
 | | Plugins |
 | --- | --- |
@@ -128,7 +155,7 @@ Each player can change these keys in the s&box key bindings. The chat commands b
 Players type `/arena join` (or use the **Arena** button, key 3) to fight. They respawn in the arena when they die, lose
 nothing, and get their own inventory and position back with `/arena leave`. Fighters only hurt each other: nobody
 outside can hit them, the island's bots and animals leave them alone, and nobody can be hurt in the first 3 seconds at a
-spawn point. It works on a PvE server too (`rl_pvp 0`). No way in within 30 seconds of a fight, frozen, or with an admin mode on
+spawn point. It works on a PvE server too (`rl_pvp 0`). You cannot join within 30 seconds of a fight, while frozen, or with an admin mode on
 (fly, god, hidden).
 
 `/arena` opens the [Games window](#the-games-window): join a game, watch one, or create yours, public or private, with its mode, place
@@ -238,7 +265,7 @@ Everything is in `plugins/config/ServerInfo.json`: `Title`, `Color`, `Banner`, `
 
 [Presents.cs](https://rustlegacy.io/plugins/Presents.cs): Christmas presents scattered on the island; walk onto one
 to open it (a few random items and a coin sound). Opened presents come back elsewhere every 10 minutes. The present
-and the sound are not in the game: they come from the s&box cloud (see **Models and sounds from the s&box cloud**), and
+and the sound are not in the game: they come from the s&box cloud (see [Models and sounds from the s&box cloud](#models-and-sounds-from-the-sbox-cloud)), and
 players download them when they join. Admins: `/presents spawn`, `/presents clear`.
 
 ### Legendary
@@ -268,8 +295,8 @@ add the new materials to it, or delete the file to get them all.
 | --- | --- |
 | `Name` | `"Gold"`: players read M4 (Gold) |
 | `Items` | The items it fits, by their names in the admin menu |
-| `Material` | `"gold"`, `"rust"`, `"molten"`... fits any item. The list is in **Custom items**, Materials |
-| `Texture`, `WorldTexture`, `Fps` | Or a picture painted on one item's texture, in first person and as the others see it, as in **Custom items**, Skins |
+| `Material` | `"gold"`, `"rust"`, `"molten"`... fits any item. The list is in [Custom items](#custom-items), Materials |
+| `Texture`, `WorldTexture`, `Fps` | Or a picture painted on one item's texture, in first person and as the others see it, as in [Custom items](#custom-items), Skins |
 | `Color` | Of its icon and its name |
 | `Permission` | Who may put it on: `""` everyone, else a permission such as `"skinner.vip"` (`rl_perm grant vip skinner.vip`). The others can still look at it |
 
@@ -301,7 +328,7 @@ other players (30). One window holds it all: your balance, your rank and the nex
 
 | Command | Who | Does |
 | --- | --- | --- |
-| `/shop` | everyone | Resources, weapons, ammo, medical items, tools and building items in tiles, greyed when too expensive (also the **Shop** button) |
+| `/shop` | everyone | Resources, weapons, ammo, medical items, tools and building items in tiles, grayed when too expensive (also the **Shop** button) |
 | `/sell` | everyone | Sell resources back: one lot, or all of them |
 | `/pay`, `/pay <player> <amount>` | everyone | Send money to another player. **E** held on a player, then Pay, does the same |
 | `/withdraw <amount>`, `/deposit [amount]` | everyone | Take money out as **Dollar** bills, or put the bills you carry back (all of them without an amount). Bills can be handed over, stashed, lost and stolen |
@@ -400,7 +427,7 @@ the server's gathering, hunger, health, recipes and loot go back to normal.
 [Outpost.cs](https://rustlegacy.io/plugins/Outpost.cs): a barter counter. An admin places it with `/outpost set` where
 they stand, facing where they look: a trader in a pilot's suit, a soldier 3 m on each side and a lantern 1.5 m in front
 that lights the counter at night. A sign over the trader carries what the first offer gives. Press E on the trader (**Trade**) to swap resources for supplies: 100 Wood for a
-Bandage, 50 Metal Fragments for 30 556 Ammo, 20 Leather for a Small Medkit, one click per trade, greyed when you cannot
+Bandage, 50 Metal Fragments for 30 556 Ammo, 20 Leather for a Small Medkit, one click per trade, grayed when you cannot
 pay (nothing is taken if your inventory is full). Its tile in the menu (P), or `/trade`, says where he is. The trader cannot be hurt; the guards (kevlar, M4) both shoot whoever
 hits one of them, then walk back to their post; killed, they drop their bag and come back when the plugins restart.
 `/outpost remove` takes it all away. The position and the offers are in `plugins/config/Outpost.json`. It shows human
@@ -730,7 +757,7 @@ and after a crash.
 - Seven circuits come with the plugin:
   - **Easy Loop**, and **Ramp Run**, with jumps, barriers and two forks where a short way is harder than the long one;
   - on the island's own road, **Barn Road**, half through the woods, with tires, containers and spools on the way, and **Midnight Run**, one lap of 4 km at nightfall;
-  - over the sea, **Skyline** (a city at night), **Lava Run** (around a volcano) and **Docks** (a harbour), with jumps, and a shortcut without walls.
+  - over the sea, **Skyline** (a city at night), **Lava Run** (around a volcano) and **Docks** (a harbor), with jumps, and a shortcut without walls.
 - The circuit that the window and `/race join` offer first is drawn by lot, another one after each public race.
 - Places on the grid are drawn by lot too. The same race again starts the other way round than it finished, the last one in front.
 - **Shift** with the throttle is the car's boost: 4 seconds on a gauge that fills up again in 15, and by 15 % (first) to 40 % (last) at each checkpoint. Emptied, it
@@ -838,7 +865,7 @@ Settings in `plugins/config/AnimalHunt.json`: players, bots, radius, rounds, min
 
 ### CatamountLeague
 
-[CatamountLeague.cs](https://rustlegacy.io/plugins/CatamountLeague.cs): football in cars, Red against Blue, from 1 against 1 to 4 against 4.
+[CatamountLeague.cs](https://rustlegacy.io/plugins/CatamountLeague.cs): soccer in cars, Red against Blue, from 1 against 1 to 4 against 4.
 Your own inventory, health and position are put aside while you play and given back at the end, when you leave, when you
 disconnect and after a crash.
 
@@ -1216,7 +1243,7 @@ When its owner dies, awake or asleep, what it holds falls in a second bag with t
 [AutoDoors.cs](https://rustlegacy.io/plugins/AutoDoors.cs): the doors and gates you open close by themselves, 8 seconds later by
 default. Each player picks their own delay or turns it off with `/autodoor`, and it is saved. A door closed by hand is left
 alone, one opened again starts over, and a door waits while someone stands in its doorway. Players are told about the command
-once, the first time they open a door. It speaks the seven languages of the game: an example to translate yours, see **Translate your plugin**.
+once, the first time they open a door. It speaks the seven languages of the game: an example to translate yours, see [Translate your plugin](#translate-your-plugin).
 
 In `plugins/config/AutoDoors.json`: `DefaultSeconds` (`0`: off until a player turns it on) and `Hint`.
 
@@ -1571,7 +1598,7 @@ Without one, a plugin of the site keeps the site's line and yours shows only its
 
 ### Hooks
 
-They run on the server. Override only the ones you need. A hook that returns `bool?` answers "may this happen?":
+A hook is a method the game calls when something happens. Hooks run on the server. Override only the ones you need. One that returns `bool?` answers "may this happen?":
 `false` refuses, `true` allows, `null` lets the game's rules decide. For those, the first plugin (in file name order)
 that returns something other than `null` decides.
 
@@ -1581,15 +1608,15 @@ that returns something other than `null` decides.
 | --- | --- |
 | `void OnLoaded()` | The plugin starts (server start, or a plugin file changed) |
 | `void OnUnloaded()` | The plugin stops. Its commands and timers are removed for you |
-| `string CanConnect( PluginConnection c )` | Someone asks to join, before they appear: return a text to refuse them with it (reserved slots, whitelist, bad names), `null` to let them in. `c.SteamId`, `c.Name`, `c.IsAdmin` |
+| `string CanConnect( PluginConnection c )` | Someone asks to join, before they appear: return a text to refuse them with it (reserved slots, whitelist, bad names), `null` to let them in. You can read `c.SteamId`, `c.Name` and `c.IsAdmin` |
 | `void OnPlayerConnected( RustPlayer player )` | A player appears on the server; their own screen is still loading |
 | `void OnPlayerReady( RustPlayer player )` | Their loading screen just went and they see the world: the place for a welcome window or a notice, instead of a wait of a few seconds in `OnPlayerConnected`. Once per visit; `OnLoaded` sees to the players already there when the plugins restart |
 | `void OnPlayerDisconnected( RustPlayer player )` | A player leaves, before their sleeper and inventory are saved. `player.Teleport( position )` here chooses where their sleeper lies (a plain `WorldPosition` does nothing: their machine is gone) |
 | `string OnPlayerChat( RustPlayer player, string message )` | A player writes in the public chat (not commands or whispers). `null`: the line goes out as it is; `""`: it is blocked; another text goes out instead. Each plugin gets the text the previous one returned |
 | `string OnWakeUpMessage( RustPlayer player, long secondsAway, string message )` | A player comes back to their sleeping body and is about to read "You've woken up from 5 minutes of unconsciousness.". `null`: it shows; `""`: nothing does; another text shows instead |
 | `string CanRunCommand( RustPlayer player, string command, string[] args )` | A player runs a plugin's command, typed or from a button, a menu or a key. Return a text to refuse it with that reason (no `/home` during a raid), `null` to let it run. `command` is in lower case, without the `/` |
-| `void OnMenuDrop( RustPlayer player, string card, string from, string to )` | A player dragged a card to another box in a window of your plugin: the `Id` of the card, of the box it left and of the one it goes to. See **Boxes and cards** |
-| `string OnPluginCall( string method, string[] args )` | Another plugin asks yours something, see **Plugins that work together** |
+| `void OnMenuDrop( RustPlayer player, string card, string from, string to )` | A player dragged a card to another box in a window of your plugin: the `Id` of the card, of the box it left and of the one it goes to. See [Boxes and cards](#boxes-and-cards) |
+| `string OnPluginCall( string method, string[] args )` | Another plugin asks yours something, see [Plugins that work together](#plugins-that-work-together) |
 | `object OnPluginCall( string method, object[] args )` | The same with values as they are (a player, a `Vector3`, a number), for `CallPlugin<T>`. Write only one of the two: each answers both kinds of call |
 
 #### Combat, death and respawn
@@ -1601,7 +1628,7 @@ that returns something other than `null` decides.
 | `bool? CanDropDeathBag( RustPlayer player )` | `false`: no bag on death, the inventory is lost |
 | `Vector3? OnPlayerRespawn( RustPlayer player )` | A player respawns. Return a position to replace the sleeping bag or the beach |
 | `void OnPlayerRespawned( RustPlayer player )` | A player respawned, with the starting Rock, Bandage and Torch |
-| `void OnZoneEnter( RustPlayer player, PluginZone zone )`, `void OnZoneExit( RustPlayer player, PluginZone zone )` | A living player entered or left a zone of your plugin, on foot, in a vehicle or teleported; a death in the zone is an exit. Not called when they disconnect. See **Zones** |
+| `void OnZoneEnter( RustPlayer player, PluginZone zone )`, `void OnZoneExit( RustPlayer player, PluginZone zone )` | A living player entered or left a zone of your plugin, on foot, in a vehicle or teleported; a death in the zone is an exit. Not called when they disconnect. See [Zones](#zones) |
 
 #### Building, doors and placed objects
 
@@ -1614,11 +1641,12 @@ that returns something other than `null` decides.
 | `bool? CanUseDoor( RustPlayer player, GameObject door )` | A player opens or closes a placed door. `true`: they may, even locked (clan or friends' doors); `false`: they may not; `null`: owner, code and lock decide |
 | `void OnDoorUsed( RustPlayer player, GameObject door, bool open )` | A player just opened (`open`) or closed a placed door |
 | `void OnAttack( RustPlayer player, ItemDefinition item )` | A shot left (bullet, arrow) or a swing was made, hit or not, before its damage. Called for every bullet: keep it short |
-| `void OnDeployableUse( RustPlayer player, GameObject deployable )` | A player picked the action of a custom placed object (`UseLabel`, see **Custom items**) |
-| `void OnBotUse( RustPlayer player, HostileBot bot )` | A player picked the action of a human NPC (`UseLabel`, see **Human NPCs**) |
-| `void OnPropUse( RustPlayer player, GameObject prop )` | A player picked the action of a prop of your plugin (`SetPropUse`, see **Props, signs and texts in the world**) |
+| `void OnReload( RustPlayer player, ItemDefinition item )` | After version 3.6.0. A reload the server accepted begins. The Shotgun and the Bolt Action Rifle then take their rounds one at a time (`rl_partial_reloads`), and the player may stop it halfway |
+| `void OnDeployableUse( RustPlayer player, GameObject deployable )` | A player picked the action of a custom placed object (`UseLabel`, see [Custom items](#custom-items)) |
+| `void OnBotUse( RustPlayer player, HostileBot bot )` | A player picked the action of a human NPC (`UseLabel`, see [Human NPCs](#human-npcs)) |
+| `void OnPropUse( RustPlayer player, GameObject prop )` | A player picked the action of a prop of your plugin (`SetPropUse`, see [Props, signs and texts in the world](#props-signs-and-texts-in-the-world)) |
 | `void OnPropDamaged( GameObject prop, RustPlayer attacker, RustLegacy.DamageInfo info )` | A prop of your plugin with health (`SetPropHealth`) was hit. `PropHealth( prop )` is what is left; at 0 it goes away right after |
-| `void OnPlaced( RustPlayer player, Vector3 position, float yaw, float pitch, float roll )` | A player clicked with what `StartPlacing` gave them (see **Let a player place something**): where the model stood on their screen. Nothing is placed by itself: call `SpawnProp`, or refuse |
+| `void OnPlaced( RustPlayer player, Vector3 position, float yaw, float pitch, float roll )` | A player clicked with what `StartPlacing` gave them (see [Let a player place something](#let-a-player-place-something)): where the model stood on their screen. Nothing is placed by itself: call `SpawnProp`, or refuse |
 | `void OnPlacingKey( RustPlayer player, string key )` | Another key while placing: `"remove"` (right click, at what they look at), `"undo"` or `"menu"` |
 
 #### Gathering and crafting
@@ -1627,7 +1655,7 @@ that returns something other than `null` decides.
 | --- | --- |
 | `int? OnGather( RustPlayer player, ItemDefinition item, int amount )` | A player gathers from ore, a wood pile, a tree or a carcass; `amount` is what fits in their inventory, and a full one does not call it. Return a number to replace `amount`, what the player gets (0: nothing); the ore, tree or carcass loses the same as without it. Each plugin gets the number the previous one returned |
 | `bool? CanCraft( RustPlayer player, ItemDefinition item, int amount )` | A player starts a craft, before the resources are taken. `false`: refused |
-| `void OnCrafted( RustPlayer player, ItemDefinition item, int count )` | A craft just ended and its items were given, an instant one too. `count` is how many it made in all (5 crafts of 4 arrows: 20). Once per order of the queue; a cancelled craft calls nothing |
+| `void OnCrafted( RustPlayer player, ItemDefinition item, int count )` | A craft just ended and its items were given, an instant one too. `count` is how many it made in all (5 crafts of 4 arrows: 20). Once per order of the queue; a canceled craft calls nothing |
 | `bool? HasWorkbench( RustPlayer player )` | Is this player at a workbench? (3.2) `true` or `false` decides for the recipes that need one, the x3 speed, the crafting window and the HUD; `null`: the game's own rule. Asked twice a second for every player, so keep it cheap |
 
 #### Items
@@ -1641,6 +1669,7 @@ that returns something other than `null` decides.
 | `bool? CanResearch( RustPlayer player, ItemDefinition item )` | A player studies an item with a research kit, at a workbench, and would learn its recipe. `false`: they do not, and the kit is not used |
 | `void OnItemUsed( RustPlayer player, ItemDefinition item )` | After its effect: where a custom item gets an effect of its own. `IsItem( item, "id" )` tells which |
 | `bool? CanHoldItem( RustPlayer player, ItemDefinition item )` | A player takes an item in hand. `false`: it is put away at once, and the server refuses its shots and blows (no weapons in a town, a bow-only event) |
+| `bool? CanReload( RustPlayer player, ItemDefinition item )` | After version 3.6.0. A player reloads a gun (not the bow). `false`: no round leaves the bag and the gesture stops at once |
 | `void OnBoxChanged( RustPlayer player, string id, List<WorldSave.SlotData> contents )` | The contents of a box opened with `OpenBox` changed: save them here |
 
 #### World
@@ -1649,21 +1678,22 @@ that returns something other than `null` decides.
 | --- | --- |
 | `bool? CanSpawnAnimal( string kind, string species, Vector3 position )` | A zombie, mutant or animal is about to appear. `kind`: `zombie`, `mutant` or `animal`; `species`: "Wolf", "Fast Zombie"... `false`: it does not appear, its spawn point tries again later |
 | `void OnAirdrop( SupplyCrate crate )` | A plane dropped a crate (it is still falling). `crate.WorldPosition` follows it; `crate.IsValid` turns false when it is gone. `crate.FallScale = 5f` makes it fall 5 times faster (10 at most), `crate.Gentle = true` makes it push aside whoever stands under it instead of killing them |
-| `void OnLootSpawned( string table, Vector3 position, List<LootDrop> drops )` | A loot table was rolled, before its box is filled: world crates, airdrops, animals' and mobs' bags, bots' stashes. Change `drops` (each a `LootDrop` with `Item` and `Amount`): remove, add, change. See **Recipes, loot and weather** |
+| `void OnLootSpawned( string table, Vector3 position, List<LootDrop> drops )` | A loot table was rolled, before its box is filled: world crates, airdrops, animals' and mobs' bags, bots' stashes. Change `drops` (each a `LootDrop` with `Item` and `Amount`): remove, add, change. See [Recipes, loot and weather](#recipes-loot-and-weather) |
 | `void OnAnimalDamaged( Animal animal, RustPlayer attacker, RustLegacy.DamageInfo info )` | An animal, mutant or zombie was hit, before it loses the health: every bullet, pellet and blow, the deadly one too. `animal.SpeciesName` is its name, `attacker` is null when it was not a player |
 | `void OnAnimalKilled( string kind, string species, Vector3 position, RustPlayer killer, DamageInfo info )` | An animal, mutant or zombie was killed (stats, bounties). `kind` and `species` as in `CanSpawnAnimal`; a mob of `DefineMob` gives its own name. `killer` is null when it was not a player. In a script, write `RustLegacy.DamageInfo` |
 | `void OnBotKilled( HostileBot bot, RustPlayer killer, DamageInfo info )` | An AI survivor or an NPC was killed. `killer` is null when it was not a player |
-| `void OnLootBagSpawned( LootSack bag )` | A loot bag fell, already filled: a dead player's, a sleeper's, a mob's, a dropped item's pouch, yours. See **Loot bags** |
+| `void OnLootBagSpawned( LootSack bag )` | A loot bag fell, already filled: a dead player's, a sleeper's, a mob's, a dropped item's pouch, yours. See [Loot bags](#loot-bags) |
 | `bool? CanLoot( RustPlayer player, GameObject container )` | A player is about to open a container (box, crate, furnace, bag, trunk, sleeper) or pick up a dropped item, or a placed object (Pick Up of a box, furnace, bench...). `false`: they cannot |
 | `bool? CanDropItem( RustPlayer player, ItemDefinition item )` | A player is about to throw an item on the ground. `false`: they keep it |
 | `bool? CanBotTarget( HostileBot bot, RustPlayer player )` | A bot (the game's or a plugin's) is about to go after this player: seen, heard, or who hit it. `false`: it ignores them |
 | `bool? CanDamageBot( HostileBot bot, RustLegacy.DamageInfo info )` | A bot is about to lose health. `false`: no damage, and it does not turn round |
 | `void OnWipe( bool full )` | The world was just wiped (3.2): buildings, objects and inventories are gone; `full`: the blueprints too. Clear here what belongs to the old world: balances, homes, levels. A plugin that can be off at that moment also compares `WipedAt` (Unix seconds, when this world was last wiped or created; 0 while it loads: wait for another value) with the one it saved beside its data |
+| `void OnWorldSave()` | The world was just saved (after version 3.6.0): write your plugin's data here. See [Save with the world](#save-with-the-world) |
 | `bool? CanChangeWeather( string next )` | The weather is about to change to `"clear"`, `"rain"` or `"storm"`: a shower drawn by the game, the admin menu, `rl_rain`. `false`: it does not. A plugin's `SetWeather` always goes through |
 
 #### Vehicles
 
-See **Vehicles** below.
+See [Vehicles](#vehicles) below.
 
 | Hook | When |
 | --- | --- |
@@ -1689,7 +1719,7 @@ public override string OnPlayerChat( RustPlayer player, string message ) => mess
 public override bool? CanUseDoor( RustPlayer player, GameObject door ) =>
 	SameClan( player.SteamId, OwnerOf( door ) ) ? true : null;
 
-// no building within 100 m of the map's centre
+// no building within 100 m of the map's center
 public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 position )
 {
 	if ( Meters( position, Vector3.Zero ) > 100 ) return null;
@@ -1704,31 +1734,33 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | --- | --- |
 | `AddCommand( "name", cmd => ..., "help", adminOnly, "args" )` | Chat command `/name`. `cmd.Player` typed it, `cmd.Args` holds the words after it, `cmd.Arg( 0 )` the first one in lower case ("" if missing). It shows in `/help` and in the chat's suggestions while typing, with `args` (for example `"join \| leave"`). A name of the game's own (`help`, `w`, `r`, `discord`) replaces that command and its other spellings (`/?`, `/commands`); `/report` always stays the game's |
 | `After( seconds, () => ... )`, `Every( seconds, () => ... )` | Run code later, once or repeatedly |
-| `Reply( player, text )`, `Broadcast( text )` | Chat line for one player, or everyone, starting with `[Name]`. Rich text: see below |
-| `Reply( player, line )`, `Broadcast( line )` | The same with a `PluginChat`: links, buttons, item pictures and styles, see **Chat lines** |
-| `AddEmoji( "pepe", image )`, `AddEmojis( "emojis" )` | Emojis of your own for the chat, `:pepe:`: one picture, or every picture of a folder. See **Emojis** |
-| `T( player, "text", values )` | The text in the language this player reads, with `{0}`, `{1}`... replaced by the values. See **Translate your plugin** |
+| `Reply( player, text )`, `Broadcast( text )` | Chat line for one player, or everyone, starting with `[Name]`. It takes [rich text](#rich-text) |
+| `Reply( player, line )`, `Broadcast( line )` | The same with a `PluginChat`: links, buttons, item pictures and styles, see [Chat lines](#chat-lines) |
+| `AddEmoji( "pepe", image )`, `AddEmojis( "emojis" )` | Emojis of your own for the chat, `:pepe:`: one picture, or every picture of a folder. See [Emojis](#emojis) |
+| `T( player, "text", values )` | The text in the language this player reads, with `{0}`, `{1}`... replaced by the values. See [Translate your plugin](#translate-your-plugin) |
 | `AddTranslations( "fr", texts )` | Your plugin's texts in another language: the English text, then its translation. In `OnLoaded` |
 | `LanguageOf( player )` | `"en"`, `"fr"`, `"de"`, `"es"`, `"it"`, `"pt"` or `"ru"` |
 | `Puts( text )` | Line in the server console |
 | `Players`, `FindPlayer( nameOrSteamId )` | Connected players |
+| `IsIgnoring( player, other )` | Does `player` ignore `other` (`/ignore`, or their chat muted)? For requests and private messages between players (after version 3.6.0). See [Ignored players](#ignored-players) |
+| `IgnoredPlayers( player )` | SteamIDs of the players this connected player ignores, the last 256 (after version 3.6.0) |
 | `Give( player, "M4", 1 )`, `GiveKit( player, "kevlar" )` | Items by their name in the admin menu; kits of the admin menu (`starter`, `kevlar`, `builder`, `raider`, `mining`, `research`, `medical`, `resources`). `Give` returns how many did not fit in the inventory (0: all given), so a shop can pay the rest back |
 | `MoveItem( from, slot, to, toSlot, amount )` | Moves items from a slot of a container to another container, or to another slot of the same one, and returns how many moved. Nothing is ever copied nor lost: what does not fit stays where it was. Without `toSlot` (-1): on the same items first, then the free slots. A chosen slot must be free or hold the same item. Without `amount` (0): the whole stack. `0` is returned when the target is full, refuses the item (an armor slot, a campfire slot) or is a crate of the world, which players only take from. `player.Inventory` is a container too |
 | `SetPlaying( player, true )`, `Playing( player )` | A mini-game that puts inventories aside calls it when a player comes in, before `SaveInventory`, and with `false` when they leave. Until then `Give`, `CountItem`, `TakeItem` and `OpenBox` of the other plugins leave them alone (nothing fits, they carry nothing), so no prize is lost and no kit is sold. `Playing` is the name of that plugin, `""` for nobody's: do not count those kills |
 | `CountItem( player, "Wood" )`, `TakeItem( player, "Wood", 500 )` | How many of an item a player carries; take some away (`false`, and nothing taken, if they have fewer) |
-| `Notify( player, text, icon, seconds )` | A notice in the middle of the screen, like the game's own ("Door is now locked"). `icon`: a character or a [FontAwesome 4](https://fontawesome.com/v4/cheatsheet/) glyph (`"\uf155"` the dollar); `""` picks one from the text. Cards, banners, large texts, colours and sounds: see **Notices, HUD and minimap** |
+| `Notify( player, text, icon, seconds )` | A notice in the middle of the screen, like the game's own ("Door is now locked"). `icon`: a character or a [FontAwesome 4](https://fontawesome.com/v4/cheatsheet/) glyph (`"\uf155"` the dollar); `""` picks one from the text. Cards, banners, large texts, colors and sounds: see [Notices, HUD and minimap](#notices-hud-and-minimap) |
 | `SaveInventory( player )`, `RestoreInventory( player, saved )` | Copy an inventory and put it back. The copy can go in your data file |
 | `ClearInventory( steamId )`, `ResetBlueprints( steamId )` | Empty a player's inventory (crafts under way are lost), or take them back to the blueprints everyone knows. Online or offline: when they are away, their save and their sleeper are changed. `false` if that SteamID never played on this world. With `PlacedBy` and `Demolish`, a fresh start for one player (see below) |
 | `Respawn( player )` | Respawn a dead player now, without a sleeping bag. Called in `OnPlayerDeath`, they respawn as soon as their bag has dropped: no death screen, no corpse |
 | `LookAt( player, target )`, `LookAt( player, point )` | Turn a player's view to a `GameObject` (the head of a player or an NPC, the middle of anything else) or a point of the world. After a `Teleport`, it counts from where they arrive |
 | `SetLook( player, yaw, pitch )` | Turn a player's view to an angle in degrees; `pitch` is positive downwards, 0 by default |
-| `IsAdmin( player )` | The host of a lobby, or an admin of the dedicated server (`admin` claim in `users.json`, or made admin from Admin > Players). Commands with `adminOnly` use it. The server owner can also reserve a whole plugin for admins (`rl_plugins_admin_only`, section 1) |
+| `IsAdmin( player )` | The host of a lobby, or an admin of the dedicated server (`admin` claim in `users.json`, or made admin from Admin > Players). Commands with `adminOnly` use it. The server owner can also reserve a whole plugin for admins (`rl_plugins_admin_only`, [Install a plugin](#1-install-a-plugin)) |
 | `SetButton( player, "id", "label", "/command", key )`, `RemoveButton( player, "id" )` | A button in the player's inventory screen that runs a chat command. `key` 1 to 4 also binds it to **Server plugin key N** (0: no key; a key another plugin already took stays theirs). Same `id` again: the button is updated (its label can show a state, "Fly: ON") |
-| `SetKey( player, "id", "title", "M", "/command" )`, `RemoveKey( player, "id" )` | A key of its own for your plugin (3.2), with no limit of four: see **Buttons, keys and menus** |
+| `SetKey( player, "id", "title", "M", "/command" )`, `RemoveKey( player, "id" )` | A key of its own for your plugin (3.2), with no limit of four: see [Buttons, keys and menus](#buttons-keys-and-menus) |
 | `SetPauseButton( player, "id", "label", "/command" )`, `RemovePauseButton( player, "id" )` | A button at the top of the player's pause menu (Esc), over **resume**: a click closes the menu and runs the command. Three at most are shown. `SetPauseButton( player, "lobby", "Back to lobby", "/games leave" )` |
-| `ShowMenu( player, menu )`, `CloseMenu( player )` | A window with buttons, see below |
-| `Theme = "legacy"`, `AddTheme( theme )` | The look of all your plugin shows, and a look of your own: see **Themes** |
-| `AddTile( tile )` | A tile in everyone's plugin menu (P), see **The plugin menu, the map and the players** |
+| `ShowMenu( player, menu )`, `CloseMenu( player )` | A [window with buttons](#buttons-keys-and-menus) |
+| `Theme = "legacy"`, `AddTheme( theme )` | The look of all your plugin shows, and a look of your own: see [Themes](#themes) |
+| `AddTile( tile )` | A tile in everyone's plugin menu (P), see [The plugin menu, the map and the players](#the-plugin-menu-the-map-and-the-players) |
 | `SetTilePlace( position )` | Where your plugin happens: its tile's icon on everyone's map, a click runs its command. `null` removes it |
 | `AddPlayerAction( "Duel", "/duel {id}", "sports_kabaddi", adminOnly )` | An entry in the menu of **E** held on a player; `{id}` becomes their SteamID |
 | `RunCommand( player, "/shop" )` | Run a plugin's command as this player, with their rights. `false` when no running plugin has it |
@@ -1743,18 +1775,18 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 | `HoldSlot( player, 1 )` | They take slot 1 to 6 of their belt in hand: a kit given with the gun already out. 0: hands empty |
 | `ChangeHeld( player, "legendary_golden_m4" )` | What they hold becomes this custom item, or plain again with its base's name (`"M4"`): its wear, rounds, uses and accessories stay. `false` if it is not made from what they hold: a skin, an upgrade |
 | `SetSkins( player, new List<string> { "legendary_golden_m4" } )` | Only the look: every M4 they hold is drawn as this custom item, for them and for everyone, even in another plugin's mini-game. The item stays a plain M4 (name, numbers, `CountItem`, belt icon), and a custom item keeps its own look. One look per game item; the list replaces the last one, `null` takes them all off. Forgotten when they leave or the plugins restart: give it again in `OnLoaded` and `OnPlayerConnected` |
-| `FitMod( player, "Holo sight" )` | Put an attachment (`Holo sight`, `Laser Sight`, `Silencer`, `Flashlight Mod`; `2x Scope` and `4x Scope` on a Bolt Action Rifle, M4 or MP5A4, `8x Scope` on a Bolt Action Rifle or M4) on every gun a player carries that takes it (one sight or scope per gun): a kill streak |
+| `FitMod( player, "Holo sight" )` | Put an attachment (`Holo sight`, `Red Dot Sight`, `Laser Sight`, `Silencer`, `Flashlight Mod`; `2x Scope`, `3x Scope` and `4x Scope` on a Bolt Action Rifle, M4 or MP5A4, `8x Scope` on a Bolt Action Rifle or M4) on every gun a player carries that takes it (one sight or scope per gun): a kill streak |
 | `ClearArrows( player )` | Take out the arrows stuck in a player, lost: the end of a round. Going in and out of a game that puts their things aside already does it |
 | `SetMovement( player, speed, jump, gravity )` | Multiply a player's speed, jump height and gravity (each 1 by default, 0.1 to 5): a low-gravity arena, a runner class. The server's movement check follows. Back to 1 when the plugins restart |
 | `SetFreeJumps( player, on )` | They jump again as soon as they land and keep their speed, for a climb or a parkour: the game makes everybody wait 1 second between two jumps. Back to normal with `false` or when the plugins restart |
 | `SetStatus( player, "id", "RAID BLOCK", "#ff5a4d", "gavel" )`, `RemoveStatus( player, "id" )` | A plaque above HEALTH and FOOD, with the game's own BLEEDING and COLD: text, color and icon. Same `id` again: replaced |
 | `Kick( player, reason )` | Kick a player with that reason. `false` for the host and the admins, who stay |
-| `OpenBox( player, "id", "Backpack", slots, contents )`, `CloseBox( player )` | Open a box of their own to a player, wherever they are, beside their inventory: 1 to 40 slots. See **Backpacks and plugin boxes** |
+| `OpenBox( player, "id", "Backpack", slots, contents )`, `CloseBox( player )` | Open a box of their own to a player, wherever they are, beside their inventory: 1 to 40 slots. See [Backpacks and plugin boxes](#backpacks-and-plugin-boxes) |
 | `CallAirdrop( position )` | Send the airdrop plane, its crates falling near that point (20 m); without a position, somewhere at random like the game's own |
-| `SetChatTag( player, "[VIP]", "#ffcc00", "star", "Supporter" )` | A tag before the player's name in the public chat, for everyone (a group, a clan), with an optional icon before it: the name of a [Material icon](https://fonts.google.com/icons) (`"star"`, `"verified"`, `"gavel"`), in the tag's color, or an image address (see **Images**). Admins already have a shield; an icon replaces it. The last value is the icon's tooltip, the tag by default; give one to a tag that is just an icon: `SetChatTag( player, "", "#ffcc00", "star", "VIP" )`. `""` for both removes it. Each plugin has its own tag; the first three show. Removed when the plugins restart: set it again in `OnLoaded` and `OnPlayerConnected` |
-| `SetHudText( player, "id", text, corner, image )`, `RemoveHudText( player, "id" )` | Rich text on the player's HUD, in a corner: `topleft`, `top`, `topright` (default) or `right`, with an optional image above it (see **Images**). Same `id` again: replaced. Update it from a timer (`Every`) to show a score or a distance |
+| `SetChatTag( player, "[VIP]", "#ffcc00", "star", "Supporter" )` | A tag before the player's name in the public chat, for everyone (a group, a clan), with an optional icon before it: the name of a [Material icon](https://fonts.google.com/icons) (`"star"`, `"verified"`, `"gavel"`), in the tag's color, or an image address (see [Images](#images)). Admins already have a shield; an icon replaces it. The last value is the icon's tooltip, the tag by default; give one to a tag that is just an icon: `SetChatTag( player, "", "#ffcc00", "star", "VIP" )`. `""` for both removes it. Each plugin has its own tag; the first three show. Removed when the plugins restart: set it again in `OnLoaded` and `OnPlayerConnected` |
+| `SetHudText( player, "id", text, corner, image )`, `RemoveHudText( player, "id" )` | Rich text on the player's HUD, in a corner: `topleft`, `top`, `topright` (default) or `right`, with an optional image above it (see [Images](#images)). Same `id` again: replaced. Update it from a timer (`Every`) to show a score or a distance |
 | `SetHudBar( player, "id", text, fraction, "#ccff00", corner )` | Like `SetHudText`, with a progress bar under the text: `fraction` from 0 to 1 (a capture, a countdown, a gauge). `RemoveHudText` removes it |
-| `SetMarker( player, "id", position, label, icon, color, inSight )`, `RemoveMarker( player, "id" )` | A marker on a point of the world: its label and ground distance float over the point (at the screen's edge when it is out of view), with a flag on the map (G) and on the compass. The label shrinks with the distance, to 65 % at 200 m. `icon` and `color` (optional) replace the flag and its colour. `inSight` (optional, `false`): with `true`, the label only shows on screen while the player really sees the point, in their view with nothing in front of it; the map and the compass still show it. Same `id` again: moved |
+| `SetMarker( player, "id", position, label, icon, color, inSight )`, `RemoveMarker( player, "id" )` | A marker on a point of the world: its label and ground distance float over the point (at the screen's edge when it is out of view), with a flag on the map (G) and on the compass. The label shrinks with the distance, to 65 % at 200 m. `icon` and `color` (optional) replace the flag and its color. `inSight` (optional, `false`): with `true`, the label only shows on screen while the player really sees the point, in their view with nothing in front of it; the map and the compass still show it. Same `id` again: moved |
 | `CreateTeam( players )` | Put these players in a new team of the game, led by the first; each leaves their old team. `false`, and nothing changes: teams are off (`rl_team_size`) or there are more players than its limit |
 | `AddToTeam( player, mate )` | Put a player in the team of `mate` without an invitation. `false`: teams are off or that team is full |
 | `TeamOf( steamId )`, `LeaveTeam( steamId )`, `DisbandTeam( steamId )` | SteamIDs of a player's team, the leader first (empty: no team); take a player out; end their whole team. They also work for offline players |
@@ -1794,8 +1826,8 @@ change them without knowing the game's classes:
 | `BuildingOf( placed )` | 🆕 A whole building from any of its pieces, or from an object it carries: its pieces, then the objects that stand on them or hang from them (doors, boxes, furnaces, beds). Empty for anything else |
 | `Demolish( placed )` | Destroy an object (its contents fall in a bag) or a piece (and what rested on it). Nothing is given back: `Give( player, PlacedItem( placed ).DisplayTitle )` first to refund it |
 | `SetDoor( door, open )` | Open or close a placed door, whatever its lock. `false` if it is not a door |
-| `AimBuilding( player, "Wood Wall" )` | Where that player would build the piece (3.2), see **Building pieces** |
-| `PlaceBuilding( player, "Wood Wall", position, yaw, near )` | Places a real building piece for that player (3.2), see **Building pieces** |
+| `AimBuilding( player, "Wood Wall" )` | Where that player would build the piece (3.2), see [Building pieces](#building-pieces) |
+| `PlaceBuilding( player, "Wood Wall", position, yaw, near )` | Places a real building piece for that player (3.2), see [Building pieces](#building-pieces) |
 
 ```csharp
 // /owner: an admin looks at a wall and learns whose it is
@@ -1861,7 +1893,7 @@ void OnFreeWall( ChatCommand cmd )
 - `near` is the building the piece joins, or any piece of it (`aim.Building`, `Aimed( player )`); without it the piece starts a new building.
 - **On the grid** (within 2 units and 2 degrees of a place) the piece takes that place, and the game's pieces fit on it.
   **Off the grid** it stays exactly where you put it, at any angle, and nothing snaps to it.
-- Where the game wants a support the piece holds by itself: it never falls with its neighbours. Pieces that follow the game's rules fall as usual.
+- Where the game wants a support the piece holds by itself: it never falls with its neighbors. Pieces that follow the game's rules fall as usual.
 - Still refused, and it returns `null`: a place already taken, the ground and the distance to other buildings for a foundation, a player in the way, a
   no-build zone of the map (the player is told why), and `CanBuild` or a no-build zone of a plugin, yours included (nothing is said).
 - It takes no item (`TakeItem`) and does not ask whose building it is: compare `OwnerOf( aim.Building )` with `player.SteamId` if only its owner may build.
@@ -1873,7 +1905,7 @@ void OnFreeWall( ChatCommand cmd )
 A zone is a part of the island your plugin watches: an arena, a hill, a safe zone, a checkpoint. Sizes are in meters.
 
 ```csharp
-var arena = AddZone( "arena", center, 40f );   // round, 40 m around the centre
+var arena = AddZone( "arena", center, 40f );   // round, 40 m around the center
 arena.Wall = "#ff2020";                        // a red wall, seen up close
 arena.Solid = "both";                          // nobody walks in or out
 
@@ -1885,7 +1917,7 @@ public override void OnZoneEnter( RustPlayer player, PluginZone zone )
 
 | Helper | Does |
 | --- | --- |
-| `AddZone( "id", center, radius, height )` | A round zone. `height` counts above and below the centre, 50 by default. Same `id` again: moved |
+| `AddZone( "id", center, radius, height )` | A round zone. `height` counts above and below the center, 50 by default. Same `id` again: moved |
 | `AddBoxZone( "id", center, length, width, height, yaw )` | A box, `length` along its `yaw` |
 | `FindZone( "id" )`, `RemoveZone( "id" )` | Your zone (null if there is none); take it away |
 
@@ -1894,10 +1926,10 @@ public override void OnZoneEnter( RustPlayer player, PluginZone zone )
 | `ZoneId` | The id you gave it, for the hooks |
 | `Players`, `Contains( position )` | The living players inside now; is a point inside? |
 | `Radius`, or `Length` and `Width`; `Height` | Change them at any time: a circle that closes in |
-| `Wall` | The color of its wall, `"#ff2020"`, or `"#ff202040"` for a fainter one (the last two digits: how much of it shows); empty (the default): no wall. Its stripes scroll and fade a few metres above the eyes, a clear line marks the ground, and it shows more as you walk up to it |
+| `Wall` | The color of its wall, `"#ff2020"`, or `"#ff202040"` for a fainter one (the last two digits: how much of it shows); empty (the default): no wall. Its stripes scroll and fade a few meters above the eyes, a clear line marks the ground, and it shows more as you walk up to it |
 | `WallStyle` | `"stripes"` (default), or `"grid"`: thin glowing threads with dots where they cross, see-through. Only the part of the wall near the player shows |
 | `WallDistance`, `WallSpeed` | Meters from which the wall starts to show (15), meters per second its stripes scroll, or how fast the threads of a grid sway (0.6) |
-| `Gas` | The color of a toxic gas all around the zone, `"#7d9c32"`; empty (the default): none. The zone stays clear; in the gas you see about 4 meters. From the zone or from above, the island shows through it and a bright line of its color marks the edge on the ground. It rises `Height` meters above the centre. It only blinds: your plugin does the harm |
+| `Gas` | The color of a toxic gas all around the zone, `"#7d9c32"`; empty (the default): none. The zone stays clear; in the gas you see about 4 meters. From the zone or from above, the island shows through it and a bright line of its color marks the edge on the ground. It rises `Height` meters above the center. It only blinds: your plugin does the harm |
 | `MapColor` | The color of its outline on the minimap and the G map, `"#rrggbb"`; empty: its wall's or its gas's, on the minimap only |
 | `GasDepth` | Meters of gas past the edge; 0 (the default): the whole island. Give it a depth when other players live there; in a [room](#rooms) only its players see it |
 | `Shrink( radius, seconds )` | A round zone closes to `radius` meters, evenly, in that time (or opens) |
@@ -2255,9 +2287,54 @@ slider, a tile. To see your plugin in another language, pick a flag at the botto
 ### Rich text
 
 `Reply`, `Broadcast` and menu texts accept the rich text tags Oxide authors know from Unity: `<b>bold</b>`,
-`<i>italic</i>`, `<u>underline</u>`, `<s>strike</s>`, `<color=#ff8800>colour</color>` (or a colour name:
+`<i>italic</i>`, `<u>underline</u>`, `<s>strike</s>`, `<color=#ff8800>color</color>` (or a color name:
 `<color=orange>`), `<size=20>size</size>` (8 to 40). Any other tag is shown as typed, so a player's name cannot inject
-anything. `[Name]` is added in front of every line in the plugin's colour.
+anything. `[Name]` is added in front of every line in the plugin's color.
+
+### Ignored players
+
+A player who types `/ignore Bob`, or mutes Bob's chat from his name, no longer sees Bob's messages. After version 3.6.0, a plugin can respect that
+too: ask `IsIgnoring( target, player )` before a request or a private message of `player` reaches `target`.
+
+```csharp
+using RustLegacy;
+using System.Collections.Generic;
+
+public class TeleportRequests : RustPlugin
+{
+	/// <summary>Who asked: SteamID of the one asked → SteamID of the one asking.</summary>
+	readonly Dictionary<string, string> _asked = new();
+
+	public override void OnLoaded()
+	{
+		AddCommand( "tpr", Ask, "Ask to teleport to a player", false, "<player>" );
+		AddCommand( "tpa", Accept, "Accept the last request" );
+	}
+
+	void Ask( ChatCommand cmd )
+	{
+		var target = FindPlayer( string.Join( " ", cmd.Args ) );
+		if ( target == null || target == cmd.Player ) { Reply( cmd.Player, "No such player." ); return; }
+		// the same answer whether they are ignored or not: nobody learns who ignores them
+		Reply( cmd.Player, $"Request sent to {target.DisplayName}." );
+		if ( IsIgnoring( target, cmd.Player ) ) return;
+		_asked[target.SteamId] = cmd.Player.SteamId;
+		Reply( target, $"{cmd.Player.DisplayName} asks to teleport to you: /tpa" );
+	}
+
+	void Accept( ChatCommand cmd )
+	{
+		var from = _asked.Remove( cmd.Player.SteamId, out var id ) ? FindPlayer( id ) : null;
+		if ( from == null ) { Reply( cmd.Player, "No request." ); return; }
+		from.Teleport( cmd.Player.WorldPosition );
+	}
+}
+```
+
+- It goes one way: Ann ignoring Bob says nothing about Bob ignoring Ann.
+- **Never tell a player that someone ignores them**, in the chat, a menu or a public command: answer as if the other one did not reply.
+- The list is on the player's PC. Their game sends it to the server when they arrive, and again within a second when it changes: until then
+  `IsIgnoring` is `false` and `IgnoredPlayers` is empty. The other players never receive it. Someone whose voice alone is muted is not in it.
 
 ### Chat lines
 
@@ -2274,17 +2351,17 @@ Reply( player, new PluginChat()
 
 | Piece | |
 | --- | --- |
-| `.Text( text, color, bold )` | Plain text: the tags of **Rich text** show as typed, `:emojis:` work. `color` and `bold` are optional |
+| `.Text( text, color, bold )` | Plain text: the tags of [Rich text](#rich-text) show as typed, `:emojis:` work. `color` and `bold` are optional |
 | `.Item( "M4", amount, tooltip )` | An item's picture by its name in the admin menu, then ` x2` when `amount` is above 0. The tooltip is the item's name unless you give one (3.4.0) |
 | `.Link( text, "/command", tooltip, color )` | Underlined text to click |
 | `.Button( label, "/command", icon, tooltip, color )` | A small button, with an icon before its label if you give one |
-| `.Icon( icon, color, tooltip )` | A [Material icon](https://fonts.google.com/icons) (`"star"`), an item's picture by its name (`"M4"`), or an image (see **Images**) |
+| `.Icon( icon, color, tooltip )` | A [Material icon](https://fonts.google.com/icons) (`"star"`), an item's picture by its name (`"M4"`), or an image (see [Images](#images)) |
 | `.NewLine()` | What follows goes below, in the same chat line |
-| `.Style( css )` | CSS on the piece just before it: see **A look of your own** below (3.4.0) |
+| `.Style( css )` | CSS on the piece just before it: see [A look of your own](#a-look-of-your-own) below (3.4.0) |
 
 #### Items in the chat
 
-Only the item's name crosses the network; each player's machine finds its picture, on the grey square of the inventory. A name
+Only the item's name crosses the network; each player's machine finds its picture, on the gray square of the inventory. A name
 the game does not know is read as a Material icon, and shows nothing if none has that name: use the names of the admin menu
 (`"Wood"`, `"Large Medkit"`, `"M4"`).
 
@@ -2314,12 +2391,12 @@ Broadcast( new PluginChat()
 Reply( player, new PluginChat().Item( "Supply Signal" ).Style( "border: 2px solid #ffd200; border-radius: 4px" ).Text( " is yours." ) );
 ```
 
-Each player's machine filters the CSS as it does a theme's: colours, gradients, borders, rounded corners, shadows, fonts, letter
+Each player's machine filters the CSS as it does a theme's: colors, gradients, borders, rounded corners, shadows, fonts, letter
 spacing and a little padding. Anything that would move a piece, hide it, make it huge or load a file (`position`, `display`,
 `width`, `transform`, `url( ... )`) is left out, and a style over 200 characters is dropped whole. A line of the chat cannot cover
 the screen or pass for a window of the game.
 
-The chat itself, for one player, is restyled like the rest of the HUD, with `SetHudStyle` (see **Notices, HUD and minimap**):
+The chat itself, for one player, is restyled like the rest of the HUD, with `SetHudStyle` (see [Notices, HUD and minimap](#notices-hud-and-minimap)):
 
 | Part | |
 | --- | --- |
@@ -2410,12 +2487,12 @@ nothing while they type or have a menu open. Set it in `OnPlayerConnected`, and 
 | `PluginMenu` | |
 | --- | --- |
 | `Title`, `Text`, `Image` | Window title; text under it (rich text); a banner image above the text |
-| `Cover` | A picture across the top of the page (`"ui/games/shots/lobby.jpg"`, or an address, see **Images**), with `Image` as a logo and `Text` over it |
+| `Cover` | A picture across the top of the page (`"ui/games/shots/lobby.jpg"`, or an address, see [Images](#images)), with `Image` as a logo and `Text` over it |
 | `Wide` | A large window with the tabs down its left side: a server's main menu, a shop |
 | `Icon`, `Color` | An icon beside the title, and the color of the window: the line under its title, the lit tab, notes, bars |
 | `Stats` | Figures in a row at the top: `new PluginMenuStat { Label = "Kills", Value = "128", Icon = "my_location", Color = "#9be15d" }` |
-| `Fields` | A form, see **Forms** |
-| `Boxes` | Boxes whose cards the player drags from one to another, see **Boxes and cards** |
+| `Fields` | A form, see [Forms](#forms) |
+| `Boxes` | Boxes whose cards the player drags from one to another, see [Boxes and cards](#boxes-and-cards) |
 | `Tabs` | `PluginMenuButton`s in a row of tabs under the title, the `Selected` one lit. A tab runs its command like a button: answer it with the window of that tab |
 | `SubTabs` | A second row of tabs, above the page. In a `Wide` window `Tabs` are the left column and `SubTabs` the row along the top: sections on the left, the parts of the open one on top. Same buttons as `Tabs`: send both lists each time, with the `Selected` one lit in each |
 | `Buttons` | `PluginMenuButton`s, small buttons side by side (see below) |
@@ -2424,31 +2501,31 @@ nothing while they type or have a menu open. Set it in `OnPlayerConnected`, and 
 | `Input` | A text field with this placeholder (`"Amount"`). What the player types replaces `{input}` in the command of the button they click: `"/pay 7656... {input}"`. Only letters, digits, spaces and `. , ' _ -` go through, and a button with `{input}` does nothing while the field is empty. Check it in your command like anything a player types |
 | `PageSize` | Buttons per page, with arrows under them; 0 (default): the list scrolls |
 | `Footer` | A line at the bottom of the window (rich text): a balance, a hint |
-| `Preview` | A `PluginPreview`: a 3D view on the right of the window, which the player drags to turn (see **3D preview**) |
+| `Preview` | A `PluginPreview`: a 3D view on the right of the window, which the player drags to turn (see [3D preview](#3d-preview)) |
 | `Changed` | A command run each time the player changes a field, with the same `{Id}` as the buttons: answer it with `UpdatePreview` |
 | `Opacity` | How solid the window is, 0.4 to 1 (default). A player who chose their own with the drop button keeps it |
 | `KeepOpen` | The window stays open after a click (Give uses it to give several items). Send the menu again to refresh it |
 | `Refresh` | `true`: only updates this window if the player still has it open, so a timer never opens it over something else |
-| `Reel` | A `PluginReel` at the top of the window. A `ShowReel` with the same `Title` then runs inside the window (see **Cases and slot machines**) |
+| `Reel` | A `PluginReel` at the top of the window. A `ShowReel` with the same `Title` then runs inside the window (see [Cases and slot machines](#cases-and-slot-machines)) |
 
 | `PluginMenuButton` | |
 | --- | --- |
 | `Label`, `Command` | Text (rich text) and the chat command a click runs. Without a command it is a line to read, drawn flat: a rank, a reward, a rule |
-| `Item`, `Image` or `Icon` | Its icon: an item's (`"M4"`), an image address (see **Images**), or a [Material icon](https://fonts.google.com/icons?icon.set=Material+Icons) (`"home"`) |
+| `Item`, `Image` or `Icon` | Its icon: an item's (`"M4"`), an image address (see [Images](#images)), or a [Material icon](https://fonts.google.com/icons?icon.set=Material+Icons) (`"home"`) |
 | `Cover` | A picture that fills the button, with its icon, label and description over it: a card, three to a row in a `Wide` window. The game has one for each mini-game, `"ui/games/shots/arena.jpg"` |
 | `Group` | Heading: consecutive buttons with the same group sit under it |
 | `Description` | A smaller second line under the label; the button then takes the whole row |
-| `Note` | Text on the right (in tiles: under the label), in the plugin colour: a price, a delay |
+| `Note` | Text on the right (in tiles: under the label), in the plugin color: a price, a delay |
 | `Tooltip` | Shown when the mouse is over it |
-| `Disabled` | Greyed out, a click does nothing: too expensive, locked. Its note stays readable to say why |
-| `Color` | A coloured edge (`"#ffd700"`): a rarity, a team, a danger |
+| `Disabled` | Grayed out, a click does nothing: too expensive, locked. Its note stays readable to say why |
+| `Color` | A colored edge (`"#ffd700"`): a rarity, a team, a danger |
 | `Selected` | Highlighted: the current choice |
 | `Bottom` | Stays in a row at the bottom of the window while the rest scrolls: **Save** under a long form. Only its icon and label show |
 | `Bar` | A progress bar at the bottom of the button, filled from 0 to 1: a quest, an experience level |
 | `Wait` | Seconds before it can be clicked: the button counts them down by itself and lights up at 0 (a kit, a daily reward). Check the time in your command all the same |
 
-[Economy.cs](https://rustlegacy.io/plugins/Economy.cs) uses all of them: tabs, a grid with prices and greyed tiles, a
-search, a sell list with descriptions and coloured edges, figures, a form, notices with sounds and a HUD bar.
+[Economy.cs](https://rustlegacy.io/plugins/Economy.cs) uses all of them: tabs, a grid with prices and grayed tiles, a
+search, a sell list with descriptions and colored edges, figures, a form, notices with sounds and a HUD bar.
 
 #### Forms
 
@@ -2473,7 +2550,7 @@ ShowMenu( player, menu );   // /kitsave: cmd.Args[0] is the name, cmd.Args[1] th
 | `Pictures` | Of a `choice`, a `PluginPreview` (see 3D preview) for each option: a small picture of it left of the name, in columns |
 | `Groups` | Of a `choice`, a heading for each option; options in a row with the same one share it |
 | `Min`, `Max`, `Step` | The slider's ends (0 and 100) and its step (1) |
-| `Placeholder` | Grey text of an empty `text` or `number` field. On an `item` field, what an empty one says (`"None"`): the player can then clear it |
+| `Placeholder` | Gray text of an empty `text` or `number` field. On an `item` field, what an empty one says (`"None"`): the player can then clear it |
 
 Only letters, digits, spaces and `. , ' _ -` go through (`free` and `secret` aside), 64 characters at most. A player can send anything by typing the command
 themself: check every value.
@@ -2502,7 +2579,7 @@ ShowMenu( player, menu );
 | `PluginMenuCard` | |
 | --- | --- |
 | `Id`, `Label` | Its name in `OnMenuDrop`; its text (rich text) |
-| `Icon` | An icon (see **Notices, HUD and minimap**): an item's name (`"M4"`), a Material icon, an image |
+| `Icon` | An icon (see [Notices, HUD and minimap](#notices-hud-and-minimap)): an item's name (`"M4"`), a Material icon, an image |
 | `Note`, `Color`, `Tooltip` | As a button's |
 | `Fixed` | `true`: it cannot be moved |
 
@@ -2582,7 +2659,7 @@ Everything here is set for one player at a time, and goes away when the plugins 
 players already there) and `OnPlayerConnected`.
 
 An icon is always one of these: a [Material icon](https://fonts.google.com/icons?icon.set=Material+Icons) (`"flag"`), a
-FontAwesome 4 glyph (`""`), an item's name (`"M4"`) or an image address (see **Images**).
+FontAwesome 4 glyph (`""`), an item's name (`"M4"`) or an image address (see [Images](#images)).
 
 | Helper | Does |
 | --- | --- |
@@ -2594,8 +2671,8 @@ FontAwesome 4 glyph (`""`), an item's name (`"M4"`) or an image address (see 
 | `SetMinimap( player, map )`, `RemoveMinimap( player )` | Give the player a `PluginMinimap`. One per player: call it again to change it |
 | `SetMapIcon( player, "id", position, icon )`, `RemoveMapIcon( player, "id" )` | A `PluginMapIcon` on the player's minimap and map (G) |
 | `SetCompass( player, true )` | Show (`true`) or hide (`false`) this player's compass; `null`: as the server (`rl_compass`). It shows the markers of `SetMarker` and the icons with `OnCompass` |
-| `SetCrosshair( player, crosshair )`, `RemoveCrosshair( player )` | Give the player a `PluginCrosshair` (below), whatever their own options and `rl_crosshair`. One per player. A custom item's own `Crosshair` comes before it while it is in hand |
-| `ShowReel( player, reel )` | A draw played on the player's screen: a case that opens, a slot machine. See **Cases and slot machines** |
+| `SetCrosshair( player, crosshair )`, `RemoveCrosshair( player )` | Give the player a [`PluginCrosshair`](#notices-hud-and-minimap), whatever their own options and `rl_crosshair`. One per player. A custom item's own `Crosshair` comes before it while it is in hand |
+| `ShowReel( player, reel )` | A draw played on the player's screen: a case that opens, a slot machine. See [Cases and slot machines](#cases-and-slot-machines) |
 | `SetMapIcon( player, "id", target, icon )` | The same on a `GameObject` (a player, a bot, a car): it follows it by itself, no timer needed |
 
 ```csharp
@@ -2622,7 +2699,7 @@ markers do not move.
 | `Title`, `Text` | Rich text; `{time}` is the time left |
 | `Style` | `toast` (a card, the default), `banner` (a band across the screen), `big` (large text without a background), `kill` (title, icon and text in one line: a kill feed), or the game's own: `popup` ("Door is now locked") and `gain` ("3 x Wood") |
 | `Place` | `topleft`, `top`, `topright` (default), `left`, `center`, `right`, `bottomleft`, `bottom`, `bottomright`. Notices of one place stack. Not for `popup` and `gain` |
-| `Icon`, `Color` | Its icon, and the colour of its edge, icon, title and bar |
+| `Icon`, `Color` | Its icon, and the color of its edge, icon, title and bar |
 | `Seconds` | 1 to 180, 5 by default |
 | `Animation` | `slide` (default), `fade`, `pop` or `none` |
 | `Progress` | A bar that empties with the time left |
@@ -2647,7 +2724,7 @@ public override void OnPlayerDeath( RustPlayer player, RustLegacy.DamageInfo inf
 | `PluginHudBlock` | |
 | --- | --- |
 | `X`, `Y` | Where, in % of the screen: 0 is against the left or top edge, 50 the middle, 100 the right or bottom edge. Blocks at the same place, even of other plugins, stand under each other: `50, 9` is where the official plugins put a countdown, `100, 38` a scoreboard |
-| `Text`, `Icon`, `IconSize`, `Color` | Rich text (`{time}` is the countdown), the icon and its size, the colour of the icon and the bar |
+| `Text`, `Icon`, `IconSize`, `Color` | Rich text (`{time}` is the countdown), the icon and its size, the color of the icon and the bar |
 | `Row` | The icon beside the text instead of above it |
 | `Look` | A ready-made look: `"card"` (a dark panel with a colored edge: a scoreboard, an objective) or `"pill"` (a small rounded label); `""` (default): the text alone |
 | `Rows`, `Header` | A table under the text: one string per line, its cells split by `\|` (`"RedFive\|12\|3"`). `Header = true`: the first line is the title line |
@@ -2669,9 +2746,9 @@ SetHud( player, "board", new PluginHudBlock { X = 100, Y = 35, Look = "card", Te
 | `Corner`, `Size`, `Meters` | `topleft`, `topright` (default), `bottomleft` or `bottomright`; its side in pixels, 80 to 600; the meters of ground it shows, 40 to 5600 (the zoom) |
 | `Round`, `Turn` | Round or square; turns with the player, or north always up |
 | `Opacity`, `BorderColor`, `BorderWidth`, `Css` | Its frame |
-| `Ground`, `GroundTint`, `Background` | The picture of the island and its tint. `Ground = false`: the `Background` colour alone, a radar |
+| `Ground`, `GroundTint`, `Background` | The picture of the island and its tint. `Ground = false`: the `Background` color alone, a radar |
 | `North`, `Cell` | The N on the edge, the map square under it |
-| `MyColor`, `Teammates`, `TeammateColor` | The player's arrow; their teammates (no colour: each one's team colour) |
+| `MyColor`, `Teammates`, `TeammateColor` | The player's arrow; their teammates (no color: each one's team color) |
 | `Enemies`, `EnemyColor`, `EnemyMeters` | The other players, off by default; only those within that many meters (0: all those on the minimap). A hidden admin never shows |
 | `Names` | Names beside the players and bots |
 | `Bots`, `Animals`, `Sleepers`, `Vehicles`, `Airdrops`, `LootBags` | Off by default |
@@ -2686,12 +2763,12 @@ SetHud( player, "board", new PluginHudBlock { X = 100, Y = 35, Look = "card", Te
 | `Command` | A chat command a click on it runs, on the map: `"/home base"` |
 | `OnCompass` | Also on the compass, with its distance (off by default, see `SetCompass`) |
 
-A crosshair, for a player or on a custom item (`Crosshair`, see **Custom items**):
+A crosshair, for a player or on a custom item (`Crosshair`, see [Custom items](#custom-items)):
 
 | `PluginCrosshair` | |
 | --- | --- |
 | `Shape` | `"dot"` (default), `"cross"`, `"circle"`, or `"none"`: no crosshair at all |
-| `Image` | An image instead (see **Images**), in its own colors |
+| `Image` | An image instead (see [Images](#images)), in its own colors |
 | `Color` | `"#rrggbb"`, white by default |
 | `Size` | In pixels of a 1080-pixel-high screen, 2 to 1080 (an image over the whole height makes a scope). Left out: 4 for a dot, 18 for a cross, 14 for a circle, 32 for an image |
 | `Thickness`, `Gap` | The lines of a cross and a circle (2); the empty middle of a cross (6, or 0 for lines that meet) |
@@ -2712,7 +2789,7 @@ The parts of the HUD for `SetHudStyle`:
 | `notice` | The game's popups: `notice.background`, `notice.icon`, `notice.tag`, `notice.text` |
 | `gain` | "3 x Wood": `gain.icon`, `gain.text` |
 | `compass`, `chat`, `chat.line`, `marker` | `chat` does not apply while the player types; `marker` is the label of `SetMarker` |
-| `chat.name`, `chat.text`, `chat.icon` | The sender's name, what a line says, the pictures of a plugin's line (see **Chat lines**) |
+| `chat.name`, `chat.text`, `chat.icon` | The sender's name, what a line says, the pictures of a plugin's line (see [Chat lines](#chat-lines)) |
 | `ribbon`, `admin` | The green rustlegacy.io ribbon, top right; the icons of the admin modes that are on (god mode, night vision...) beside it |
 | `use`, `build` | The dots and texts of the E key; the help shown with a building part in hand |
 | `names`, `damage`, `voice`, `tutorial` | The players' and bots' names and the teammates' arrows; the marks pointing to who hurt you; who is talking; the tutorial box |
@@ -2743,7 +2820,7 @@ SetHudWord( player, "health", "LIFE" );
 ```
 
 Styles are CSS declarations split by `;`, 1000 characters at most: place and size, margins and padding, flex, opacity,
-`transform`, colours, gradients, borders, shadows, fonts and text. Anything else is left out, `url( ... )` included: use `Icon`
+`transform`, colors, gradients, borders, shadows, fonts and text. Anything else is left out, `url( ... )` included: use `Icon`
 for a picture. The death screen and the menus cannot be restyled.
 
 #### Cases and slot machines
@@ -2773,7 +2850,7 @@ A theme is the look of everything plugins show: windows, notices, HUD blocks, ma
 | Theme | Looks like |
 | --- | --- |
 | `modern` | What plugins have always looked like (default) |
-| `legacy` | The inventory and the admin menu: grey plates, black edges, pixel titles |
+| `legacy` | The inventory and the admin menu: gray plates, black edges, pixel titles |
 | `rust` | New Rust's menus: see-through, blurred, no edges, blue for what is chosen |
 
 ![The shop in modern, legacy and rust](https://raw.githubusercontent.com/rustlegacyio/rustlegacy-plugins/main/.github/assets/themes.jpg)
@@ -2837,7 +2914,7 @@ AddTheme( theme );
 ```
 
 `Mode` is `cover` (fills the part), `tile` (repeated; `Size` is its side) or `frame` (cut in nine, so its corners and edges keep their size;
-`Size` is the edge, in pixels of the picture). 12 pictures at most, from the game, a Workshop addon or an image host (see **Images**).
+`Size` is the edge, in pixels of the picture). 12 pictures at most, from the game, a Workshop addon or an image host (see [Images](#images)).
 
 A font comes from a [Workshop addon](#plugins-in-a-workshop-addon): put the `.ttf` in its `Assets/fonts`, add `fonts/*.ttf` to its
 **Resources**, and give the name of the font, not of the file. Check that its license lets you share it. Without the addon or the picture, the
@@ -2871,6 +2948,32 @@ public override void OnBoxChanged( RustPlayer player, string id, List<WorldSave.
 
 It closes when the player closes their inventory, dies or leaves. Only that player sees it, and nobody can loot it.
 
+### Save with the world
+
+`OnWorldSave` (after version 3.6.0) is called each time the server saves the world. Data that changes all the time (play time, kills, balances) can stay in memory and
+be written there: after a crash, your file and the world are from the same moment.
+
+```csharp
+public class HoursData { public Dictionary<string, int> Minutes { get; set; } = new Dictionary<string, int>(); }
+
+HoursData _data = new HoursData();
+
+public override void OnLoaded()
+{
+	_data = LoadData<HoursData>();
+	Every( 60f, () => { foreach ( var p in Players ) _data.Minutes[p.SteamId] = ( _data.Minutes.ContainsKey( p.SteamId ) ? _data.Minutes[p.SteamId] : 0 ) + 1; } );
+}
+
+public override void OnWorldSave() => SaveData( _data );
+public override void OnUnloaded() => SaveData( _data );   // your file was edited or the plugin turned off: no world save then
+```
+
+- **When**: the autosave (every 60 s), `rl_save`, `SaveWorldSoon()`, the `Save()` of a room, a few seconds after a wipe (after `OnWipe`), before a restart for a game
+  update, and when the host leaves their game. Not on a generated island, which is not saved, nor when the server is killed or crashes.
+- **Right after the world**: what you change in the world or in an inventory here is in the next save, not in this one. `SaveWorldSoon()` and a room's
+  `Save()` do nothing in this hook.
+- **Keep it short**: the game waits for your code. From 50 ms, the console names your plugin. An error in it stops neither the save nor the other plugins.
+
 ### Loot bags
 
 `OnLootBagSpawned( bag )` gets every bag that falls, already filled: change its look there. `SpawnLootBag` drops one of yours.
@@ -2879,9 +2982,9 @@ It closes when the player closes their inventory, dies or leaves. Only that play
 | --- | --- |
 | `SpawnLootBag( position, title, skin, seconds, slots, model )` | Put a bag on the ground and get its contents back, to fill with `Give`. It goes away after `seconds` (300 by default) or once emptied. `slots`: 12 by default |
 | `Give( contents, "Wood", 500 )` | Put an item in a bag; returns what did not fit |
-| `bag.Skin` | `"urban"` (a dead player's), `"green"` (a mutant's), `"forest"`, `"desert"`, `"woodland"`, a colour that dyes the urban camo (`"#d4af37"`), or the address of an image painted on [loot_bag.png](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/skins/loot_bag.png). Several addresses split by spaces: an animation. `""`: the game's |
+| `bag.Skin` | `"urban"` (a dead player's), `"green"` (a mutant's), `"forest"`, `"desert"`, `"woodland"`, a color that dyes the urban camo (`"#d4af37"`), or the address of an image painted on [loot_bag.png](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/skins/loot_bag.png). Several addresses split by spaces: an animation. `""`: the game's |
 | `bag.BagModel` | Another model: a package of the s&box cloud or a path |
-| `bag.IsDropBag` | The small pouch of an item a player dropped: only a colour or an image, on [loot_pouch.png](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/skins/loot_pouch.png) |
+| `bag.IsDropBag` | The small pouch of an item a player dropped: only a color or an image, on [loot_pouch.png](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/skins/loot_pouch.png) |
 | `bag.OwnerSteamId` | Whose death, or sleeper, left it; `""` for the others |
 
 ```csharp
@@ -2926,18 +3029,18 @@ Give( player, "Golden M4" );
 | `Id` | Unique and stable: it is what the world save keeps. Prefix it with your plugin's name |
 | `Base` | The game item it is made from. It keeps that item's model, sounds and rules: ammo, crafting, durability, building |
 | `Title`, `Description` | What players see: in the inventory, the admin menu and the messages ("Your AK-47 broke!", "1 x AK-47") |
-| `Icon` | An image address (see **Images**; the thumbnail of a package on sbox.game works too) or another item's name to borrow its icon; empty: the base's |
+| `Icon` | An image address (see [Images](#images); the thumbnail of a package on sbox.game works too) or another item's name to borrow its icon; empty: the base's |
 | `Tint` | Its color, `"#rrggbb"`: on its icon, as a frame around it in the inventory, on its name, and on its model in hand. Give every custom item one, so players can tell it from its base at a glance |
 | `PaintModel` | `true`: its model in hand is painted all in `Tint` (a golden gun) instead of only tinted, since a tint barely shows on a dark weapon |
 | `Material` | What its model is made of, in hand and worn: `"gold"`, `"rust"`, `"molten"`... See **Materials** below. Wins over `PaintModel` and `Dye`; `Texture` wins over it. Give the item a `Tint` of that color too, for its icon and its name |
 | `Dye` | Armor: the color its cloth is dyed in, `"#rrggbb"`, whatever the base's own color; its folds stay. On the body and the first-person sleeve, not its icon. `Dye = "#252e3a"` on a Leather Vest: a blue hoodie |
-| `Texture` | A skin: an image address (see **Images**) that replaces its model's texture in first person. Several addresses separated by spaces make an animated skin. See **Skins** below. Wins over `PaintModel` |
+| `Texture` | A skin: an image address (see [Images](#images)) that replaces its model's texture in first person. Several addresses separated by spaces make an animated skin. See **Skins** below. Wins over `PaintModel` |
 | `WorldTexture` | The same for the model the other players see in its hand, which has its own texture. Empty: the others see the base's |
 | `TextureFps` | Frames per second of an animated skin, 8 by default |
 | `Tracer`, `TracerSize`, `TracerLength` | Weapons: the trail of its shots, which every player sees: a color, `"#4fc3ff"`, or `"none"` to hide it; then its thickness (0.1 to 10) and its length (0.1 to 4), times the game's. It is light: a dark color barely shows, black not at all. Also the streak behind a bow's arrow. A silencer still hides it |
-| `Crosshair` | The crosshair while it is in hand, a `PluginCrosshair` (see **Notices, HUD and minimap**), whatever the player's options: `new PluginCrosshair { Shape = "circle", Color = "#ff4040", Aiming = true }` |
+| `Crosshair` | The crosshair while it is in hand, a `PluginCrosshair` (see [Notices, HUD and minimap](#notices-hud-and-minimap)), whatever the player's options: `new PluginCrosshair { Shape = "circle", Color = "#ff4040", Aiming = true }` |
 | `Stats` | Values changed, by name: `Damage`, `DamageMin`, `Spread`, `FireRate`, `ClipSize`, `MaxStack`, `ReloadTime`, `Range`, `MaxUses`, `MaxHealth`... any number of the item's definition (weapons: see **Weapon numbers** below). `SmokeRadius` (meters) turns a thrown item into a smoke grenade: a cloud for 20 seconds that bots do not see through |
-| `Model` | Objects you place and, from 3.2, building pieces (solid as the model is drawn, see **Building pieces**): its model once placed, a model package of the s&box cloud (see **Models and sounds from the s&box cloud**) or a model path of the game; empty: the base's. Not for doors and window bars, whose frame fits the base's model. An object's collision is the model's bounding box. While placing, the ghost and the room checks are the base's: pick a base about the model's size |
+| `Model` | Objects you place and, from 3.2, building pieces (solid as the model is drawn, see [Building pieces](#building-pieces)): its model once placed, a model package of the s&box cloud (see [Models and sounds from the s&box cloud](#models-and-sounds-from-the-sbox-cloud)) or a model path of the game; empty: the base's. Not for doors and window bars, whose frame fits the base's model. An object's collision is the model's bounding box. While placing, the ghost and the room checks are the base's: pick a base about the model's size |
 | `UseLabel` | Objects you place only: an action in the use menu (E), `"Open shop"`. Choosing it calls `OnDeployableUse` |
 | `Light`, `LightRadius` | Objects you place: once placed it lights the place around it, `"#ffb347"` (a lantern), within `LightRadius` meters (6 by default, 1 to 30). Every player sees it, also after the world is loaded again. On head armor (`Base = "Leather Helmet"`): a lamp its wearer switches with the flashlight key, as [Headlamp](#headlamp) |
 | `Zoom` | Right click zooms to that field of view in degrees, whatever the base (binoculars from a flare: `Zoom = 15`; the right click then zooms instead of throwing the flare). The item hides while zoomed in |
@@ -2978,7 +3081,7 @@ stays where it is as its base, and comes back when the plugin does.
 world save: its tint shows on it, its `Stats` apply (a `MaxHealth` of 5000 makes a sturdier wall), `PlacedItem` and
 `IsItem` recognise it. A placed object can also get its own `Model` and an action (`UseLabel`), which makes a new
 object out of a box, a stash or a furnace: it keeps its base's rules (storage, fuel, health, protection against
-raids), and your plugin adds the behaviour:
+raids), and your plugin adds the behavior:
 
 ```csharp
 DefineItem( new PluginItem { Id = "shop_terminal", Base = "Wood Storage Box", Title = "Shop", Tint = "#ffcc00",
@@ -2991,7 +3094,7 @@ public override void OnDeployableUse( RustPlayer player, GameObject deployable )
 ```
 
 Building pieces (walls, foundations...) keep the base's shape, since the building grid fits it: a custom piece changes
-its tint, its name and its values, not its model. Plugins cannot add a new weapon behaviour.
+its tint, its name and its values, not its model. Plugins cannot add a new weapon behavior.
 
 **Armor numbers and looks.** `Stats` also takes armor numbers, one per damage type: `Protection.Bullet`, `Protection.Melee`,
 `Protection.Explosion`, `Protection.Radiation`, `Protection.Cold`, `Protection.Generic`. Worn, a custom armor wears its
@@ -3082,7 +3185,7 @@ skin is a repaint of the base's texture, not any picture: the
 hold, two per item, first person (`Texture`) and the model the others see (`WorldTexture`).
 
 1. Download the two textures of your base item and paint over them, keeping their size and where things are.
-2. Upload both to Imgur or GitHub (see **Images**). Avoid Discord for skins: its image links expire.
+2. Upload both to Imgur or GitHub (see [Images](#images)). Avoid Discord for skins: its image links expire.
 3. Put the addresses in your item, or in the settings of [Skinner](#skinner), where players choose their skin:
 
 ```csharp
@@ -3113,7 +3216,7 @@ template, the Bolt Action Rifle's, is 4096 × 2048). An animation has 16 frames 
 megapixels in all (16 frames of 512 × 512, or 4 of 1024 × 1024), since every player keeps all of them in memory: a frame
 smaller than the template works, it is only less sharp. Players download the images the first time they see the item
 and see the plain item until then. If an image fails to load or breaks a limit, the item keeps its base's look and the
-game's console says why (on your own game: test with **3. Test on your own computer**). The skin covers the weapon
+game's console says why (on your own game: [test it on your own computer](#3-test-on-your-own-computer)). The skin covers the weapon
 itself, an M4's magazine included (the two tall panels at the bottom right of `m4.png`: leave them as they are to keep it
 plain, or animate them their own way in each frame). The arms, the hands, and small separate parts (a flare's cap, a pipe
 shotgun's shell) keep their texture.
@@ -3142,14 +3245,14 @@ var animal = SpawnMob( "Alpha Wolf", position );
 | `BlastDamage`, `BlastRadius` | Over 0: it blows up when it reaches someone and when it dies. The damage in the middle, less further out, up to `BlastRadius` meters (4). Players, bots, mobs and vehicles only, never what players built |
 | `HitsRunning` | A zombie only: it hits without stopping, its legs still running. Without it, it stops 2 m away for each blow |
 | `LeapRange` | Over 0: it leaps at a target in sight, 4 m away to that many meters (12 at most), and lands where they stood |
-| `Tint` | A colour on its skin, `"#rrggbb"` |
+| `Tint` | A color on its skin, `"#rrggbb"` |
 | `Loot` | What butchering it gives (`PluginMobLoot`: `Item`, `Min`, `Max`); empty: the base's |
 | `Model` | Its own model: a path (`"models/x.vmdl"`, your addon's), a package of sbox.game (`"org.ident"`) or a `mount://` path. Its box becomes the model's bounds. Empty: the base's |
 | `Material` | A `.vmat` (path or package) over its whole model. Empty: the model's own |
 | `HeadBone` | The bone of its model that counts as the head: a shot there does the headshot damage. The model needs hitboxes on its bones. Empty: the base's (`Head` for a zombie, none for an animal) |
 | `Idle`, `Walk`, `Run`, `Attack`, `Death`, `Hit` | Sequence names of its model for standing, walking, running, attacking, dying and flinching. Empty: the base's, which only exist on the base's own model |
 
-With its own `Model`, a mob keeps the behaviour, health and sounds of its base. The animations are sequences played as
+With its own `Model`, a mob keeps the behavior, health and sounds of its base. The animations are sequences played as
 they are (no animgraph): name them in the model, and give their names here. A package is downloaded by the players the
 first time they see the mob; until then it keeps the base's model. Custom mobs are removed when the plugins restart
 (spawn them again in `OnLoaded` if you want them to stay); game species spawned with `SpawnMob` stay like any animal.
@@ -3225,7 +3328,7 @@ protects them but is not drawn on them. A Survivor wears its armor like a player
 | `"roam"` | Wanders and fights any player it sees, and goes to check gunshots, like a survivor |
 | `"guard"` | Stands on its home spot, facing its `yaw`. Fights a player who comes within 30 m of that spot, or who hits it; follows a fight 30 m from home at most, then walks back to its post |
 | `"passive"` | Stands on its home spot like a guard and only fights back against whoever hits it; follows a fight 30 m from home at most, then walks back. Without a gun, it runs away |
-| `"fighter"` | For arenas: hunts the players and the other fighters within `Range` of its home and never leaves it, never runs away, spares nobody. Set `bot.Home` to the centre of your arena after `SpawnBot`; `CanBotTarget` tells it which players to leave alone |
+| `"fighter"` | For arenas: hunts the players and the other fighters within `Range` of its home and never leaves it, never runs away, spares nobody. Set `bot.Home` to the center of your arena after `SpawnBot`; `CanBotTarget` tells it which players to leave alone |
 
 Your game can lead a `"fighter"`: `bot.GoTo = position` sends it somewhere (it still shoots who it sees on the way; `null`: it hunts again),
 `bot.Rush = true` makes it go there without stopping to fight (a flag carrier), `bot.ShootAt( point )` fires one shot at a point
@@ -3291,11 +3394,11 @@ var car = SpawnVehicle( "Rally", position, yaw );
 | `PluginVehicle` | |
 | --- | --- |
 | `Name`, `Base` | Its name (64 characters at most), and the car it is made from: `"Catamount"` (also when empty), or a car of a plugin that loaded before this one (plugins load in file name order). Any other base: a warning in the console and the car is not defined |
-| `Model` | Its body: a model package of the s&box cloud (see **Models and sounds from the s&box cloud**) or a model path of the game; empty: the base's. Until the package is downloaded, the car shows the Catamount's body. Its collision is the model's bounding box, and the Catamount's wheels, seat and lights are moved in proportion to it. Pick a model facing +X, about the size of a car: each side of that box is kept between a quarter and four times the Catamount's. A model that does not load leaves the Catamount's body, with a warning in the console |
-| `Tint` | A colour on its body, `"#rrggbb"`. The Catamount's black body is repainted all in it (its stripes go); it shows brighter than its code (the Rally's `#8a1408` is orange). Over a `Skin` it is multiplied onto the skin instead. Its lights, plate, door handles and exhausts keep their own look |
-| `Paint` | A plain colour or a material per material of its body, for a cloud model shipped without textures (it shows all grey): `"part3=#5b6338;part4=materials/my_addon/body.vmat"`, each material by its file name without `.vmat`, any case. A colour keeps the material's other textures and its shine; a `.vmat` path (a material of the plugin's addon, listed in its `Resources`) replaces it, its textures laid on the model's own UVs (the Rust Minicopter addon). A name its model does not have is ignored |
-| `Skin` | A skin of the game for the Catamount's body: `"rust"` or `"flames"`, any case. Empty: the base's. A name the game does not know: no skin, the black paint (not the base's skin). A cloud `Model` keeps its own look. The car still goes grey as it is damaged, and its wreck looks like every other |
-| `Icon` | Its picture on its tiles in the admin menu (World tab, VEHICLES): an image address (see **Images**) or a picture among the files of the plugin's addon (`ui/my_addon/icon.png`, 64×64, listed in its `Resources`). Empty: the base's; a car made from the Catamount without one shows a `?` |
+| `Model` | Its body: a model package of the s&box cloud (see [Models and sounds from the s&box cloud](#models-and-sounds-from-the-sbox-cloud)) or a model path of the game; empty: the base's. Until the package is downloaded, the car shows the Catamount's body. Its collision is the model's bounding box, and the Catamount's wheels, seat and lights are moved in proportion to it. Pick a model facing +X, about the size of a car: each side of that box is kept between a quarter and four times the Catamount's. A model that does not load leaves the Catamount's body, with a warning in the console |
+| `Tint` | A color on its body, `"#rrggbb"`. The Catamount's black body is repainted all in it (its stripes go); it shows brighter than its code (the Rally's `#8a1408` is orange). Over a `Skin` it is multiplied onto the skin instead. Its lights, plate, door handles and exhausts keep their own look |
+| `Paint` | A plain color or a material per material of its body, for a cloud model shipped without textures (it shows all gray): `"part3=#5b6338;part4=materials/my_addon/body.vmat"`, each material by its file name without `.vmat`, any case. A color keeps the material's other textures and its shine; a `.vmat` path (a material of the plugin's addon, listed in its `Resources`) replaces it, its textures laid on the model's own UVs (the Rust Minicopter addon). A name its model does not have is ignored |
+| `Skin` | A skin of the game for the Catamount's body: `"rust"` or `"flames"`, any case. Empty: the base's. A name the game does not know: no skin, the black paint (not the base's skin). A cloud `Model` keeps its own look. The car still goes gray as it is damaged, and its wreck looks like every other |
+| `Icon` | Its picture on its tiles in the admin menu (World tab, VEHICLES): an image address (see [Images](#images)) or a picture among the files of the plugin's addon (`ui/my_addon/icon.png`, 64×64, listed in its `Resources`). Empty: the base's; a car made from the Catamount without one shows a `?` |
 | `MapIcon` | Its icon on the admin map and the minimap: a Material icon (`local_shipping`) or an image like `Icon`. Empty: the base's, else its kind's (car, motorbike, helicopter, boat) |
 | `Health` | 0: the base's (Catamount 800) |
 | `TopSpeed` | The engine's top speed setting, m/s (Catamount 28: about 88 km/h reached on the flat), 1 to 150. On its wheels a vehicle never goes past 95 % of it, downhill included (Catamount 96 km/h) |
@@ -3303,7 +3406,7 @@ var car = SpawnVehicle( "Rally", position, yaw );
 | `Acceleration` | The engine's pull at every speed, its top speed unchanged (Catamount 3.5), 0.1 to 10. The pull grows with the square of `TopSpeed`: a vehicle much slower than the Catamount barely climbs (give it fewer `Gears`, or more pull) |
 | `Gears` | 1 to 8, 0: the base's (Catamount 5). Fewer gears launch harder for the same top speed: one gear pulls three times a five-speed's first gear (the Motorbike: 1 gear, `Acceleration` 3) |
 | `Boost`, `BoostFuel` | While the driver holds Shift with the throttle forward: the engine's pull times `Boost`, 1 (none) to 3 (Catamount 1.5), fading out between 85 % of `TopSpeed` and `TopSpeed`: it launches harder and tops out about 8 % faster, whatever the vehicle (Catamount 88 to 95 km/h). Over 1.5 it raises the top speed too, by 20 % at 2 (115 km/h). And the fuel burnt at full throttle times `BoostFuel`, 1 to 10 (Catamount 3). Flames and smoke come out of its `Exhausts`. 0: the base's |
-| `Jump` | Metres per second upwards, 1 to 15 (a car at `AirGravityScale` 1 rises 1.8 m with 6): **Space** makes it jump, once more within 1.5 s in the air, and the handbrake moves to **Ctrl**. In the air, W and S tip the nose, A and D turn it, with Ctrl they roll the car. Its boost is then a rocket: it needs no throttle and pushes along the nose in the air too, so a car flies with its nose up. `Vehicle.Jump()` makes a bot's car jump. 0: the base's (none) |
+| `Jump` | Meters per second upwards, 1 to 15 (a car at `AirGravityScale` 1 rises 1.8 m with 6): **Space** makes it jump, once more within 1.5 s in the air, and the handbrake moves to **Ctrl**. In the air, W and S tip the nose, A and D turn it, with Ctrl they roll the car. Its boost is then a rocket: it needs no throttle and pushes along the nose in the air too, so a car flies with its nose up. `Vehicle.Jump()` makes a bot's car jump. 0: the base's (none) |
 | `AirGravityScale` | Gravity in the air, 1 to 5 (Catamount 1.75). 0: the base's |
 | `MaxTurn`, `MinTurn` | Steering angle in degrees at low and at top speed (Catamount 15 and 10), 1 to 60 |
 | `EngineSound` | A sound name of the game (Catamount `"car_engine"`) or an addon's `.sound`, its pitch following the speed; several separated by `;` (idle first, top revs last) are layers crossfaded by the speed (the Rust motorbike's); an unknown name or `"none"` is silent |
@@ -3312,7 +3415,7 @@ var car = SpawnVehicle( "Rally", position, yaw );
 | `EngineLoops` | More loops while the engine runs, `"key=volume;key=volume"` (the minicopter's engine and rattle under its rotor): a rotor's grow as it spins up. Empty: none |
 | `RepairItem`, `RepairAmount` | The item that repairs it (players hold E next to it), by its title (Catamount `"Metal Fragments"`), and how many of it repair it from 0 to full (Catamount 50), 1 to 10000. A game item only: a plugin's custom item (`DefineItem`) is not found. A title that is no item: it cannot be repaired |
 | `Category` | Its family in the admin menu, where tiles are grouped by family (`"Bike"`, `"Helicopter"`, `"Boat"`...); empty: `"Car"` |
-| `Driver`, `Exit`, `Eyes`, `CenterOfMass` | Points of the model, `new VehiclePoint( forward, left, up )` in inches: where the driver's pelvis sits, where they get out (on one side: the same point on the other side when it is blocked, then the roof, behind, in front; players walk through each other, so places may share one; never through a wall or a base's window, and nowhere checked fits: "No room to get out"), their eyes, the centre of mass. Empty: the base's, moved with a cloud body |
+| `Driver`, `Exit`, `Eyes`, `CenterOfMass` | Points of the model, `new VehiclePoint( forward, left, up )` in inches: where the driver's pelvis sits, where they get out (on one side: the same point on the other side when it is blocked, then behind, in front, the roof; players walk through each other, so places may share one; never through a wall or a base's window, never inside a rock, an ore node or a tree; on the roof they may be crouched; nowhere fits: "No room to get out"), their eyes, the center of mass. Empty: the base's, moved with a cloud body |
 | `Seats` | Passenger places, up to 8: `new VehicleSeat { Position = ..., Exit = ... }`. "Enter" seats a player in the first free place (the wheel first), Ctrl and a number key switch places (Ctrl+1 is the wheel), once a second at most. Getting in needs the car under 5 km/h (and a `"Rotor"` vehicle on the ground) and a sound leg; getting out above 15 km/h hurts like a fall (bleeding above 25, injured leg above 35, death at 80 km/h). The Catamount has 3, so a car made from it has them unless it gives its own, or `NoSeats = true` for none. A place can be `Armed = true`: its rider holds and fires their own items (the number keys draw them). Their shots, and their view in first person, start from `Eyes` (default 25.7 in above `Position`), looking up to 110° left and right of the vehicle's front, 80° up and 60° down. `Exposed = true`: bullets, blows, arrows and blasts hit the rider, as on an open seat, instead of the vehicle (any other place hands them to the vehicle) |
 | `Colliders` | Its collision, for a model that has none (most `rust.*` cloud vehicles): up to 16 `new VehicleCollider { Shape = "box", Center = ..., Size = ... }` or `{ Shape = "capsule", A = ..., B = ..., Radius = ... }`. A vehicle with colliders is not fitted to its model's box: give its points too. It has none of the Catamount's windows, and blows up into its own body, collided by these shapes, without loose wheels |
 | `Storages` | Boxes opened from outside, up to 4: `new VehicleStorage { Name = "Trunk", Slots = 6, Open = ..., Accepts = ... }` (1 to 36 slots, `Accepts`: item titles it takes, empty for anything). A circle sits at `Open` (put it on the body's surface, slightly out): aimed at, E gives "Open Trunk", with a sound heard around; hidden while the vehicle moves (over 5 km/h) or flies, like "Enter". Saved with the world, dropped in a bag when it blows up. The Catamount has a 12-slot "Trunk" (`NoStorages = true`: no box at all) |
@@ -3320,14 +3423,14 @@ var car = SpawnVehicle( "Rally", position, yaw );
 | `FuelOpen` | Where its fuel cap is, like `Open` of a box (empty: the base's, else `Exit`) |
 | `Enter` | Where its "Enter" circle sits, a point of the model like `Driver` (empty: the base's, else the middle of the vehicle) |
 | `Movement` | How it moves: empty, on its wheels like the Catamount; `"Bike"`, two wheels in line, kept upright and leaned into turns (the more it steers and the faster, up to 72° in theory); `"Rotor"`, flies on a rotor with the minicopter of Rust's forces (scaled to its `Mass`): forward and back raise and lower the throttle (crouch: down), left and right turn it, the mouse tips its nose and rolls it (free look, Alt, turns the camera instead); it starts 5 s after the pilot's first throttle up, rises to 175 m above the ground, and keeps running 1 s after the pilot gets out, then falls. On the ground, engine running, crouch held: forward and back roll it on its wheels and left and right steer the front one (Rust's taxi mode, up to 8 m/s). Without a `Category` its family is `"Helicopter"` |
-| `Wheels`, `WheelRadius`, `SuspensionRange`, `SpringFront`, `SpringRear`, `SuspensionDamper` | Its wheels, up to 8: `new VehicleWheel { Position = ..., Steer = true, Drive = true, Front = true }` (the point is the wheel's centre), their radius and suspension travel in metres, the springs (N/m, per wheel) and damper. Empty: the base's, springs and damper scaled to the `Mass` |
+| `Wheels`, `WheelRadius`, `SuspensionRange`, `SpringFront`, `SpringRear`, `SuspensionDamper` | Its wheels, up to 8: `new VehicleWheel { Position = ..., Steer = true, Drive = true, Front = true }` (the point is the wheel's center), their radius and suspension travel in meters, the springs (N/m, per wheel) and damper. Empty: the base's, springs and damper scaled to the `Mass` |
 | `Parts` | Bones of its model that move, up to 16: `new VehiclePart { Bone = "Wheel_Front", Kind = "wheel" }` rolls with the speed, `Kind = "steer"` turns with the steering, `Kind = "rotor"` spins with the engine (10 turns a second at full speed), `Kind = "stick"` tilts up to 15° as the vehicle pitches and rolls (a flight stick); `Axis` the axis it turns about through the bone, in the model's frame like the points (default (0, 1, 0) for a wheel, (0, 0, 1) for a steer or a rotor; tilt it along the fork for a raked handlebar). A steer takes the bones under it along (fork, front wheel). With any, the model's wheels are shown and the Catamount's are not |
 | `DriverPose` | `"sit"` (a car seat, default) or `"ride"` (astride, hands forward, for a bike) |
 | `Limbs` | Where the driver puts their hands and feet: `new VehicleLimbs { LeftHand = ..., RightHand = ..., LeftHandBone = "SteeringColumn", RightHandBone = "SteeringColumn", Grip = new VehiclePoint( 0f, -1f, 0f ), LeftFoot = ..., RightFoot = ..., LeftFootBone = ..., RightFootBone = ..., Lean = 25f, WheelTurn = 45f }`, points of the model like `Driver`: for a hand, the middle of what it holds (the fist closes round it), for a foot the ankle. A point with a bone follows that bone as it moves (a handlebar that steers, a `"stick"`, a pedal made a `"steer"` part). `Grip`: the way the left hand's grip runs toward its thumb, the right hand's mirrored: `(0, -1, 0)` across like handlebar grips, empty upright (a stick, a steering wheel's rim at 9 and 3). `Lean`: the torso forward in degrees (-30 to 60, 0: the pose's). `WheelTurn`: the hands turn by that many degrees around their midpoint at full lock, like on a steering wheel (a car seat's driver: 45 by default). An empty point keeps the pose's hand or foot; a seated passenger with no hands of their own rests their fists on their thighs. A passenger place takes its own: `new VehicleSeat { ..., Limbs = ... }` (an armed place: its feet only) |
 | `Headlights` | Its headlights, up to 8 points, lit while someone drives (F switches them); not given: the base's (the Catamount's two); an empty list (`new List<VehiclePoint>()`): none |
 | `Exhausts` | Its exhaust pipes, up to 4 points, where the boost's flames come out; empty: the base's (the Catamount's four, the tips of its twin pipes under the rear bumper), moved with a cloud body. The Motorbike has one, at its muffler |
-| `Engine` | Where it smokes once below half health and sparks when nearly destroyed, like the Catamount's bonnet; empty: the base's, else 28 in behind and 14 in above its headlights, none without headlights (give it to a vehicle without lamps). A cloud body also wears to the Catamount's dusty, burnt grey as it loses health, and so does its wreck: its opaque materials are drawn with the game's Legacy shader |
-| `CameraBack`, `CameraUp` | The chase camera, metres behind and above its centre (Catamount 6 and 2.5), 1 to 20 and 0.01 to 10 (0 keeps the base's) |
+| `Engine` | Where it smokes once below half health and sparks when nearly destroyed, like the Catamount's bonnet; empty: the base's, else 28 in behind and 14 in above its headlights, none without headlights (give it to a vehicle without lamps). A cloud body also wears to the Catamount's dusty, burnt gray as it loses health, and so does its wreck: its opaque materials are drawn with the game's Legacy shader |
+| `CameraBack`, `CameraUp` | The chase camera, meters behind and above its center (Catamount 6 and 2.5), 1 to 20 and 0.01 to 10 (0 keeps the base's) |
 | `DriverExposed` | The driver takes their own bullets, blows, arrows and blasts, like an `Exposed` place (a car's driver hands them to the car) |
 | `Protection` | The hull's protection, 6 values in this order: generic, bullet, melee, explosion, radiation, cold, each 0 to 200: the damage is multiplied by 1 − value / 200 (190: a twentieth, 200: none). Arrows count as melee. Crashes ignore it. Empty: the base's (Catamount 40, 50, 25, 0, 200, 200) |
 
@@ -3429,6 +3532,56 @@ public override void OnLootSpawned( string table, Vector3 position, List<LootDro
 changes it (`true`: at once, without the 2 minute fade). `Hour` is Legacy's time of day (0 to 24), `SetHour( 21.5f )`
 changes it. `CanChangeWeather` keeps a weather: ClearSky refuses everything but `"clear"`.
 
+### Web requests
+
+A plugin can send to a Discord channel, or ask a web service something (after version 3.6.0). The server owner allows it first, by name:
+`rl_plugins_http MyPlugin` in the server console. The game never waits: the answer comes later, in the function you give.
+
+| Helper | Does |
+| --- | --- |
+| `HttpGet( url, reply => ..., headers )` | Read an address |
+| `HttpPost( url, body, reply => ..., headers )` | Send `body`: an object of a class of your file, written as JSON, or a text sent as it is |
+| `HttpSend( "PUT", url, text, reply => ..., headers )` | The same with `PUT`, `PATCH`, `DELETE` or `HEAD` |
+
+`reply` and `headers` (a `Dictionary<string, string>`) can be left out; without `reply`, a failure is written in the console. The three return
+`false` when nothing was sent (not allowed, wrong address, over a limit): the console says why, and `reply` is not called.
+
+| `PluginHttpReply` | Is |
+| --- | --- |
+| `Ok` | The server accepted it (status 200 to 299) |
+| `Status` | The HTTP status, `0` without an answer |
+| `Text`, `Read<T>()` | The body as text, or read from JSON into a class of your file (`default` when it does not read as `T`) |
+| `Error` | Why there is no answer: no connection, address refused, too slow. `""` otherwise |
+| `RetryAfter` | Seconds the server asks you to wait, with a status 429 |
+
+```csharp
+public class HelloMessage { public string content { get; set; } = ""; }   // the names Discord expects
+public class HelloConfig { public string WebhookUrl { get; set; } = ""; }
+
+public override void OnLoaded()
+{
+	var config = LoadConfig<HelloConfig>();
+	if ( config.WebhookUrl == "" ) return;
+	var message = new HelloMessage();
+	message.content = "The server is up.";
+	HttpPost( config.WebhookUrl, message, reply => { if ( !reply.Ok ) Puts( "Discord: " + reply.Status + " " + reply.Error ); } );
+}
+```
+
+[DiscordChat.cs](https://github.com/rustlegacyio/rustlegacy-plugins/blob/main/examples/DiscordChat.cs) is a complete example: it copies the
+public chat to a Discord channel, several lines at a time, waits when Discord asks, and lets nobody ping `@everyone` from the game.
+
+- **Secrets** (a webhook address, an API key) go in the config file, never in the `.cs` file: you may share it, and that of an addon is
+  public. Players receive neither. The console only names the site, never the whole address.
+- **Limits**, per plugin: 8 requests waiting for their answer, 120 a minute, 256 KB sent, 1 MB received, 15 seconds. Group what happens often: one message
+  every few seconds, not one per event.
+- **Addresses**: `http` and `https`, by name. s&box refuses bare IP addresses and the private network. On the server's own machine it reaches
+  `http://localhost` on ports 80, 443, 8080 and 8443 only; the dedicated server's option `-allowlocalhttp` lifts both rules, for every plugin allowed here.
+- **Headers**: s&box sets some itself (`User-Agent`, `Host`, `Origin`, `Referer`...) and refuses yours. A `Content-Type` replaces `application/json`; the text always leaves in UTF-8.
+- **From Discord to the game**: a webhook only sends. To read a channel, ask your own bot or web service every few seconds with `HttpGet`; the
+  server cannot be called from outside.
+- A plugin that stopped or restarted meanwhile gets no answer. What you send in `OnUnloaded` leaves when only the plugins restart, but may be lost when the server closes.
+
 ### Archipelago rooms
 
 [Archipelago](https://archipelago.gg) mixes the items of several games, played by several people, into one shared game. The
@@ -3515,9 +3668,9 @@ These work on the props of `SpawnProp` that your own plugin placed:
 | --- | --- |
 | `SpawnText( position, text, "#ffffff", size, meters )` | A text in the world that always faces the reader: a leaderboard, a price, a warning. `size` is the height of a line in centimeters (20), `meters` from how far it shows (30). `\n` starts a new line. Returns its `GameObject`: `SetPropText` changes it, `RemoveProp` removes it |
 | `SetPropText( prop, text, color, size, height, meters )` | A text over a prop, `height` meters above its foot (1.5); `""` removes it |
-| `SetPropSign( prop, sign )`, `SpawnSign( position, sign, yaw )` | A `PluginSign` on a prop, or alone at a point: an icon and a name on a dark plate. `null` removes it. See below |
-| `SpawnBoard( position, yaw, board )`, `SetBoard( prop, board )` | A `PluginBoard`: a ranking or a list of matches in up to four columns, the middle of its bottom edge at `position`. It faces `yaw` and is the same for everybody. `null` removes it. See below |
-| `SetPropItem( prop, item )` | A `PluginFloat`: an item that floats over a prop, or alone over a `SpawnSign`. `null` removes it. See below |
+| `SetPropSign( prop, sign )`, `SpawnSign( position, sign, yaw )` | A `PluginSign` on a prop, or alone at a point: an icon and a name on a dark plate. `null` removes it. [Its fields](#props-signs-and-texts-in-the-world) |
+| `SpawnBoard( position, yaw, board )`, `SetBoard( prop, board )` | A `PluginBoard`: a ranking or a list of matches in up to four columns, the middle of its bottom edge at `position`. It faces `yaw` and is the same for everybody. `null` removes it. [An example](#props-signs-and-texts-in-the-world) |
+| `SetPropItem( prop, item )` | A `PluginFloat`: an item that floats over a prop, or alone over a `SpawnSign`. `null` removes it. [Its fields](#props-signs-and-texts-in-the-world) |
 | `SetPropUse( prop, "Open" )` | An action on the E key, for a solid prop or an item that floats alone: your plugin gets `OnPropUse`. `""`: none |
 | `SetPropLook( prop, "#ff8800", scale )` | Its tint and its size (0.05 to 20) |
 | `SetPropHealth( prop, 200 )`, `PropHealth( prop )` | Let bullets, blows and explosions damage a solid prop (`OnPropDamaged`); at 0 it goes away. 0 makes it unbreakable again |
@@ -3744,6 +3897,7 @@ SpawnProp( "models/legacy/spool_a1_01/spool_a1_01.vmdl", position, yaw );
 
 Sizes are in meters: X is where `yaw` points to, Y its left and right, Z its height. `SetPropLook( prop, "#ffffff", 0.5f )` makes one half as big.
 For an item of the game that floats or turns, see `SetPropItem`; for people and animals, [Human NPCs](#human-npcs) and [Custom mobs](#custom-mobs).
+`models/store/silhouette.vmdl` comes after version 3.6.0.
 
 <!-- models: generated by tools/plugin_models.py, do not edit -->
 
@@ -3854,66 +4008,69 @@ For an item of the game that floats or turns, see `SetPropItem`; for people and 
 | `models/legacy/ore1/ore1.vmdl` | 3.3 × 3.1 × 2.3 m |
 | `models/legacy/ore2/ore2.vmdl` | 3.3 × 3.1 × 2.3 m |
 | `models/legacy/ore3/ore3.vmdl` | 3.3 × 3.1 × 2.3 m |
-| `models/legacy/prop_ac_unit/prop_ac_unit.vmdl` | 1.0 × 0.4 × 0.8 m |
+| `models/legacy/prop_ac_unit/prop_ac_unit.vmdl` | 1.1 × 0.5 × 0.9 m |
 | `models/legacy/prop_barracks/prop_barracks.vmdl` | 17.4 × 6.8 × 4.6 m |
-| `models/legacy/prop_bench/prop_bench.vmdl` | 1.8 × 0.5 × 0.9 m |
-| `models/legacy/prop_boxes/prop_boxes.vmdl` | 1.7 × 1.4 × 1.3 m |
-| `models/legacy/prop_bus_shelter/prop_bus_shelter.vmdl` | 3.2 × 1.6 × 2.5 m |
-| `models/legacy/prop_camp_kit/prop_camp_kit.vmdl` | 3.0 × 1.8 × 0.9 m |
-| `models/legacy/prop_cargo_crate/prop_cargo_crate.vmdl` | 2.3 × 1.4 × 1.4 m |
-| `models/legacy/prop_case_stack/prop_case_stack.vmdl` | 1.3 × 1.3 × 1.4 m |
-| `models/legacy/prop_cement_mixer/prop_cement_mixer.vmdl` | 1.7 × 0.9 × 1.5 m |
+| `models/legacy/prop_bench/prop_bench.vmdl` | 1.8 × 0.6 × 0.9 m |
+| `models/legacy/prop_boxes/prop_boxes.vmdl` | 2.0 × 1.7 × 1.3 m |
+| `models/legacy/prop_bus_shelter/prop_bus_shelter.vmdl` | 3.3 × 1.7 × 2.6 m |
+| `models/legacy/prop_camp_kit/prop_camp_kit.vmdl` | 3.0 × 1.9 × 0.9 m |
+| `models/legacy/prop_car_wreck/prop_car_wreck.vmdl` | 5.4 × 2.3 × 1.4 m |
+| `models/legacy/prop_car_wreck_open/prop_car_wreck_open.vmdl` | 5.4 × 2.3 × 1.4 m |
+| `models/legacy/prop_car_wreck_wheel/prop_car_wreck_wheel.vmdl` | 0.8 × 0.3 × 0.8 m |
+| `models/legacy/prop_cargo_crate/prop_cargo_crate.vmdl` | 2.2 × 1.3 × 1.4 m |
+| `models/legacy/prop_case_stack/prop_case_stack.vmdl` | 1.3 × 1.3 × 1.3 m |
+| `models/legacy/prop_cement_mixer/prop_cement_mixer.vmdl` | 1.7 × 1.0 × 1.4 m |
 | `models/legacy/prop_chapel/prop_chapel.vmdl` | 16.7 × 7.9 × 13.7 m |
-| `models/legacy/prop_concrete_pipes/prop_concrete_pipes.vmdl` | 2.5 × 2.9 × 2.6 m |
+| `models/legacy/prop_concrete_pipes/prop_concrete_pipes.vmdl` | 2.6 × 3.0 × 2.6 m |
 | `models/legacy/prop_cones/prop_cones.vmdl` | 2.0 × 1.1 × 0.7 m |
-| `models/legacy/prop_cot/prop_cot.vmdl` | 2.0 × 0.8 × 0.5 m |
+| `models/legacy/prop_cot/prop_cot.vmdl` | 2.0 × 0.8 × 0.6 m |
 | `models/legacy/prop_cottage/prop_cottage.vmdl` | 7.3 × 5.9 × 5.6 m |
-| `models/legacy/prop_crate_pile/prop_crate_pile.vmdl` | 3.1 × 2.1 × 1.8 m |
-| `models/legacy/prop_desk/prop_desk.vmdl` | 1.6 × 1.4 × 0.9 m |
+| `models/legacy/prop_crate_pile/prop_crate_pile.vmdl` | 3.0 × 2.1 × 1.8 m |
+| `models/legacy/prop_desk/prop_desk.vmdl` | 1.6 × 1.5 × 1.2 m |
 | `models/legacy/prop_drums/prop_drums.vmdl` | 1.8 × 1.6 × 0.9 m |
-| `models/legacy/prop_dumpster/prop_dumpster.vmdl` | 2.1 × 1.6 × 2.0 m |
-| `models/legacy/prop_electric_box/prop_electric_box.vmdl` | 1.3 × 0.6 × 1.6 m |
-| `models/legacy/prop_fence_concrete/prop_fence_concrete.vmdl` | 4.3 × 0.2 × 2.6 m |
-| `models/legacy/prop_fence_rail/prop_fence_rail.vmdl` | 4.2 × 0.2 × 1.2 m |
-| `models/legacy/prop_fence_sheet/prop_fence_sheet.vmdl` | 4.0 × 0.2 × 2.3 m |
-| `models/legacy/prop_fire_pit/prop_fire_pit.vmdl` | 1.8 × 1.7 × 0.3 m |
-| `models/legacy/prop_firewood/prop_firewood.vmdl` | 2.2 × 0.7 × 1.3 m |
+| `models/legacy/prop_dumpster/prop_dumpster.vmdl` | 2.2 × 1.7 × 2.1 m |
+| `models/legacy/prop_electric_box/prop_electric_box.vmdl` | 1.3 × 0.6 × 1.7 m |
+| `models/legacy/prop_fence_concrete/prop_fence_concrete.vmdl` | 4.3 × 0.3 × 2.6 m |
+| `models/legacy/prop_fence_rail/prop_fence_rail.vmdl` | 4.2 × 0.2 × 1.4 m |
+| `models/legacy/prop_fence_sheet/prop_fence_sheet.vmdl` | 4.0 × 0.1 × 2.6 m |
+| `models/legacy/prop_fire_pit/prop_fire_pit.vmdl` | 1.6 × 1.7 × 0.3 m |
+| `models/legacy/prop_firewood/prop_firewood.vmdl` | 2.2 × 0.8 × 1.4 m |
 | `models/legacy/prop_frame_warehouse/prop_frame_warehouse.vmdl` | 25.8 × 13.0 × 9.1 m |
-| `models/legacy/prop_fuel_canopy/prop_fuel_canopy.vmdl` | 15.0 × 6.4 × 4.8 m |
+| `models/legacy/prop_fuel_canopy/prop_fuel_canopy.vmdl` | 15.1 × 6.5 × 5.0 m |
 | `models/legacy/prop_fuel_station/prop_fuel_station.vmdl` | 15.5 × 11.4 × 5.8 m |
-| `models/legacy/prop_gas_bottles/prop_gas_bottles.vmdl` | 1.5 × 0.4 × 1.4 m |
-| `models/legacy/prop_generator/prop_generator.vmdl` | 2.2 × 1.1 × 1.8 m |
-| `models/legacy/prop_hand_truck/prop_hand_truck.vmdl` | 0.7 × 0.8 × 1.4 m |
-| `models/legacy/prop_hay_bales/prop_hay_bales.vmdl` | 3.0 × 1.0 × 0.9 m |
+| `models/legacy/prop_gas_bottles/prop_gas_bottles.vmdl` | 1.5 × 0.3 × 1.5 m |
+| `models/legacy/prop_generator/prop_generator.vmdl` | 2.2 × 1.1 × 1.9 m |
+| `models/legacy/prop_hand_truck/prop_hand_truck.vmdl` | 0.9 × 0.8 × 1.4 m |
+| `models/legacy/prop_hay_bales/prop_hay_bales.vmdl` | 3.1 × 1.0 × 0.9 m |
 | `models/legacy/prop_house/prop_house.vmdl` | 9.8 × 8.2 × 5.6 m |
-| `models/legacy/prop_ibc_tank/prop_ibc_tank.vmdl` | 1.2 × 1.0 × 1.2 m |
-| `models/legacy/prop_jersey_barrier/prop_jersey_barrier.vmdl` | 3.0 × 0.6 × 0.8 m |
-| `models/legacy/prop_lamp_post/prop_lamp_post.vmdl` | 2.1 × 0.4 × 6.2 m |
+| `models/legacy/prop_ibc_tank/prop_ibc_tank.vmdl` | 1.2 × 1.1 × 1.1 m |
+| `models/legacy/prop_jersey_barrier/prop_jersey_barrier.vmdl` | 3.0 × 0.6 × 0.9 m |
+| `models/legacy/prop_lamp_post/prop_lamp_post.vmdl` | 2.1 × 0.3 × 6.3 m |
 | `models/legacy/prop_lockers/prop_lockers.vmdl` | 1.5 × 0.9 × 1.9 m |
-| `models/legacy/prop_logs/prop_logs.vmdl` | 6.3 × 1.5 × 0.9 m |
+| `models/legacy/prop_logs/prop_logs.vmdl` | 6.4 × 1.7 × 1.1 m |
 | `models/legacy/prop_office/prop_office.vmdl` | 14.2 × 10.2 × 11.9 m |
-| `models/legacy/prop_palisade/prop_palisade.vmdl` | 4.5 × 0.4 × 4.3 m |
+| `models/legacy/prop_palisade/prop_palisade.vmdl` | 4.5 × 0.5 × 4.3 m |
 | `models/legacy/prop_palisade_gate/prop_palisade_gate.vmdl` | 6.0 × 0.5 × 5.9 m |
-| `models/legacy/prop_pallets/prop_pallets.vmdl` | 1.8 × 1.1 × 1.2 m |
+| `models/legacy/prop_pallets/prop_pallets.vmdl` | 2.2 × 1.1 × 1.3 m |
 | `models/legacy/prop_picnic_table/prop_picnic_table.vmdl` | 2.0 × 1.6 × 0.8 m |
-| `models/legacy/prop_pipe_stack/prop_pipe_stack.vmdl` | 6.0 × 1.5 × 1.1 m |
+| `models/legacy/prop_pipe_stack/prop_pipe_stack.vmdl` | 6.1 × 1.6 × 1.1 m |
 | `models/legacy/prop_road_barriers/prop_road_barriers.vmdl` | 3.6 × 0.5 × 1.0 m |
 | `models/legacy/prop_roadside_garage/prop_roadside_garage.vmdl` | 12.0 × 8.6 × 4.9 m |
-| `models/legacy/prop_rubble/prop_rubble.vmdl` | 2.9 × 2.6 × 1.1 m |
+| `models/legacy/prop_rubble/prop_rubble.vmdl` | 3.2 × 2.5 × 0.8 m |
 | `models/legacy/prop_ruin/prop_ruin.vmdl` | 10.0 × 8.0 × 6.5 m |
-| `models/legacy/prop_sandbags/prop_sandbags.vmdl` | 3.7 × 1.1 × 1.0 m |
-| `models/legacy/prop_scrap_pile/prop_scrap_pile.vmdl` | 3.4 × 3.2 × 1.2 m |
-| `models/legacy/prop_shelves/prop_shelves.vmdl` | 2.0 × 0.7 × 2.2 m |
+| `models/legacy/prop_sandbags/prop_sandbags.vmdl` | 3.7 × 1.5 × 1.0 m |
+| `models/legacy/prop_scrap_pile/prop_scrap_pile.vmdl` | 3.7 × 2.8 × 1.4 m |
+| `models/legacy/prop_shelves/prop_shelves.vmdl` | 2.0 × 0.6 × 2.3 m |
 | `models/legacy/prop_shop/prop_shop.vmdl` | 10.2 × 9.6 × 4.3 m |
-| `models/legacy/prop_sign_board/prop_sign_board.vmdl` | 0.1 × 2.5 × 2.6 m |
-| `models/legacy/prop_site_toilet/prop_site_toilet.vmdl` | 1.2 × 1.2 × 2.3 m |
+| `models/legacy/prop_sign_board/prop_sign_board.vmdl` | 0.2 × 2.6 × 2.9 m |
+| `models/legacy/prop_site_toilet/prop_site_toilet.vmdl` | 1.2 × 1.2 × 2.5 m |
 | `models/legacy/prop_steel_case/prop_steel_case.vmdl` | 1.2 × 0.6 × 0.5 m |
-| `models/legacy/prop_stove/prop_stove.vmdl` | 0.8 × 0.7 × 2.4 m |
-| `models/legacy/prop_tarp_shelter/prop_tarp_shelter.vmdl` | 5.2 × 6.2 × 2.9 m |
-| `models/legacy/prop_tool_cabinet/prop_tool_cabinet.vmdl` | 1.0 × 0.6 × 1.6 m |
+| `models/legacy/prop_stove/prop_stove.vmdl` | 0.9 × 0.8 × 2.4 m |
+| `models/legacy/prop_tarp_shelter/prop_tarp_shelter.vmdl` | 5.2 × 6.3 × 3.0 m |
+| `models/legacy/prop_tool_cabinet/prop_tool_cabinet.vmdl` | 1.1 × 0.6 × 1.7 m |
 | `models/legacy/prop_town_house/prop_town_house.vmdl` | 9.2 × 7.7 × 8.4 m |
-| `models/legacy/prop_trough/prop_trough.vmdl` | 2.1 × 0.8 × 0.7 m |
-| `models/legacy/prop_tyre_pile/prop_tyre_pile.vmdl` | 1.9 × 1.9 × 1.2 m |
+| `models/legacy/prop_trough/prop_trough.vmdl` | 2.0 × 0.8 × 0.7 m |
+| `models/legacy/prop_tyre_pile/prop_tyre_pile.vmdl` | 2.0 × 1.8 × 1.1 m |
 | `models/legacy/prop_warehouse/prop_warehouse.vmdl` | 26.6 × 16.7 × 10.8 m |
 | `models/legacy/prop_work_table/prop_work_table.vmdl` | 2.0 × 1.0 × 1.8 m |
 | `models/legacy/prop_workshop/prop_workshop.vmdl` | 12.6 × 9.7 × 6.0 m |
@@ -3979,6 +4136,7 @@ For an item of the game that floats or turns, see `SetPropItem`; for people and 
 | `models/store/props/hangar_props.vmdl` | 0.9 × 5.6 × 2.7 m |
 | `models/store/props/studio_fixtures.vmdl` | 0.3 × 4.6 × 0.2 m |
 | `models/store/props/workshop_props.vmdl` | 0.9 × 5.7 × 4.0 m |
+| `models/store/silhouette.vmdl` | 0.5 × 0.7 × 1.8 m |
 | `models/store/studio_set.vmdl` | 11.4 × 8.0 × 4.1 m |
 | `models/store/turntable_base.vmdl` | 1.3 × 1.3 × 0.1 m |
 | `models/store/turntable_deck.vmdl` | 1.3 × 1.3 × 0.0 m |
@@ -4145,7 +4303,7 @@ first (a `.cs` file in the `plugins` folder reloads while you play), then move i
   console says so: `[Plugins] Racing: the plugins folder's copy runs, not the addon's`. The addon's script stays off
   until the server restarts.
 - `rl_plugins` shows where each addon plugin comes from: `Racing: running (Workshop addon, scripts/racing.server.csx)`.
-- Addon plugins stop and start again with the others (`rl_plugins_reload`, a changed file).
+- Addon plugins stop and start again with the others (`rl_plugins_reload`, new code in a file), or alone with `rl_plugins_reload Racing`.
 - Example addon: [**Woodland M4**](https://steamcommunity.com/sharedfiles/filedetails/?id=3850168555) (Workshop item
   3850168555), Legacy's M4 repainted in woodland camouflage; its plugin gives it with `/woodland` (admins).
 - Example of a plugin shipped both ways: [**Rust AK-47 for Legacy**](https://steamcommunity.com/sharedfiles/filedetails/?id=3851217847)
@@ -4238,8 +4396,10 @@ public override object OnPluginCall( string method, object[] args ) =>
 	method == "inside" && args.Length == 2 && args[0] is RustPlayer p && args[1] is Vector3 at ? IsInside( p, at ) : null;
 ```
 
+Ask `HasPlugin` each time you need it, not once in `OnLoaded`: the other plugin may stop or come back while yours goes on (after version 3.6.0).
+
 The two kinds mix: a typed call reaches a plugin that only answers in text (a player becomes their SteamId, numbers are
-written with a dot), and a text answer is read into `T` (`"50"` becomes `50`). Plugins are separate scripts that reload
+written with a dot), and a text answer is read into `T` (`"50"` becomes `50`). Plugins stop and start
 on their own, so pass game values (players, positions, numbers, lists), never an object of a class declared in your plugin.
 
 [Economy](#economy) answers `balance`, `take`, `give` and `format`; [MapMaker](#mapmaker) `maps`, `load` and `places`.
@@ -4267,14 +4427,15 @@ hook or a library call becomes the line below.
 | `OnItemAdded`, `OnItemRemoved` | `OnItemAdded( player, item, amount )` for a player's inventory, `OnContainerChanged( container )` for a box or a furnace |
 | `OnAirdrop( Vector3 )` | `OnAirdrop( crate )`: `crate.WorldPosition` |
 | `OnResearchItem` | `CanResearch` |
+| `OnServerSave` | `OnWorldSave()` |
 | (no Oxide hook) | `OnGather`, `CanSpawnAnimal`, `CanDropDeathBag`, `OnDeployableUse`, the vehicle hooks (Legacy had no cars) |
 | `rust.SendChatMessage`, `SendReply` | `Reply( player, text )` |
 | `rust.BroadcastChat` | `Broadcast( text )` |
 | `rust.Notice`, `rust.InventoryNotice` | `player.Notify( text )` |
 | `rust.FindPlayer`, `rust.UserIDFromPlayer` | `FindPlayer( nameOrSteamId )`, `player.SteamId` |
 | `timer.Once`, `timer.Repeat`, `NextFrame` | `After( seconds, ... )`, `Every( seconds, ... )`, `After( 0, ... )` |
-| `permission.RegisterPermission`, `UserHasPermission`, groups | `RegisterPermission`, `HasPermission`, `CreateGroup`, `AddToGroup`... (section 1) |
-| `webrequest.EnqueueGet` | Not available: plugins cannot reach the internet, [Archipelago rooms](#archipelago-rooms) aside |
+| `permission.RegisterPermission`, `UserHasPermission`, groups | `RegisterPermission`, `HasPermission`, `CreateGroup`, `AddToGroup`... ([Groups and permissions](#groups-and-permissions)) |
+| `webrequest.EnqueueGet` | `HttpGet( url, reply => ... )`, and `HttpPost`: once the server owner allows it, see [Web requests](#web-requests) |
 | `OnStructureDecay`, `OnRunCommand`, loot tables | Not yet. Decay has its server settings (`rl_decay`, `rl_decay_rate`), loot its scale (`rl_loot_scale_min`) |
 
 ### Script engine rules
@@ -4303,24 +4464,19 @@ saved data, inventories, damage rules, deaths and respawns. [Creative.cs](https:
 
 ## 5. Share a plugin
 
-The server browser shows the plugins of a server: on its line, and in a window opened from the selected server's panel,
-which describes those of [rustlegacy-plugins](https://github.com/rustlegacyio/rustlegacy-plugins). Its search box finds
-servers by plugin name. A dedicated server sends their names to the rustlegacy.io server directory (`rl_directory_enabled`,
-in the hosting guide), which also lists them on <https://rustlegacy.io/servers>; with the directory off, the browser only
-shows how many plugins it runs. For now, share the `.cs` file directly (GitHub, Discord). Tell server owners which version of Rust Legacy you tested it
-with.
+Send the `.cs` file on GitHub, or on our [Discord](https://discord.gg/4ASt3cURrD). Tell server owners what it does, its commands, its settings and the version
+of Rust Legacy you tested it with; a comment at the top of the file is a good place.
 
-The ready-made plugins and this guide are on GitHub, under the MIT license:
-[rustlegacyio/rustlegacy-plugins](https://github.com/rustlegacyio/rustlegacy-plugins). Bug reports and pull requests
-are welcome there for plugins of one `.cs` file. **An addon** (shared `.csx` scripts, its own files) goes on the Steam Workshop, from your own s&box editor:
-that repository is a copy of the game's plugins folder, and an addon in it would reach no player.
+**To add yours to the ready-made plugins**, open a pull request on
+[rustlegacyio/rustlegacy-plugins](https://github.com/rustlegacyio/rustlegacy-plugins). It takes plugins made of one `.cs`
+file, under the MIT license. Bug reports are welcome there too.
 
-A plugin list is planned, so players and server owners can find them in one place. What it will need from authors:
+**An addon**, with its own models, images or sounds, goes on the Steam Workshop, from your own s&box editor:
+[Plugins in a Workshop addon](#plugins-in-a-workshop-addon).
 
-- One public file per plugin, or a GitHub repository with the `.cs` file at its root.
-- A header comment: what it does, its commands, its settings.
-- A version and the Rust Legacy version it was tested with.
+### What players see
 
-Two places are considered: a page on this site fed by a list of GitHub repositories (a plugin is added by pull request),
-and s&box addon packages on sbox.game (a plugin can already come in one: see **Plugins in a Workshop addon** above, with
-what has been tried). The choice will be announced here.
+The server browser shows the names of the plugins a server runs, and its search box finds servers by plugin name. The
+selected server's panel also describes the ready-made ones. Dedicated servers send this list to
+[rustlegacy.io/servers](https://rustlegacy.io/servers); with [`rl_directory_enabled 0`](https://docs.rustlegacy.io/hosting/settings/#public-pages-statistics-and-alerts), the
+browser only shows how many plugins they run.

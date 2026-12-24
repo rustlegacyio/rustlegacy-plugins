@@ -33,6 +33,6 @@ jobs:
           git show HEAD^1:.github/check.cs > "$RUNNER_TEMP/check.cs"
           git diff -z --name-only --no-renames --diff-filter=d HEAD^1 HEAD > "$RUNNER_TEMP/changed"
           dotnet run --file "$RUNNER_TEMP/check.cs" -- --changed "$RUNNER_TEMP/changed"
-      - name: All plugins
+      - name: All files
         if: github.event_name == 'push'
-        run: dotnet run --file .github/check.cs -- plugins examples
+        run: dotnet run --file .github/check.cs -- plugins examples api

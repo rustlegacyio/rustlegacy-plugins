@@ -1,11 +1,17 @@
 # Plugin recipes
 
-Plugins built step by step, each a complete file to copy. The [plugin guide](GUIDE.md) explains every hook and
-helper they use. To try one, follow **3. Test on your own computer** in the guide.
+Five plugins built step by step, each a complete file to copy. The [plugin guide](GUIDE.md) explains every hook and helper they use, and
+how to [try one on your own computer](GUIDE.md#3-test-on-your-own-computer).
+
+- [A new weapon](#a-new-weapon-variant-and-skin): an M4 with its own numbers, color and animated skin.
+- [A shop](#a-shop): players earn coins by playing and spend them in a window.
+- [A crate to break](#a-crate-to-break): a crate that breaks in three steps and leaves loot.
+- [Perks to drag](#perks-to-drag): three perks, two at a time, chosen by dragging cards.
+- [A hardcore server](#a-hardcore-server): half the resources, no bag on death, no Explosive Charges.
 
 ## A new weapon (variant and skin)
 
-A **Marksman M4**: an M4 that hits harder and spreads less, with a smaller clip, its own colour and an animated skin.
+A **Marksman M4**: an M4 that hits harder and spreads less, with a smaller clip, its own color and an animated skin.
 Admins give it with `/marksman`.
 
 1. Create `plugins/MarksmanM4.cs` with a class of the same name.

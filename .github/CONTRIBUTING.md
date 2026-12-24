@@ -1,8 +1,8 @@
 # Contributing
 
-Bug reports, fixes and new plugins are welcome.
+Bug reports, fixes, new plugins and new hooks are welcome.
 
-This repository is a copy of the plugins folder of the game. A plugin accepted here ships with Rust Legacy, so a pull request is reviewed like the game's own code.
+This repository is a copy of two folders of the game: its plugins, and the plugin API in [`api/`](../api). A plugin accepted here ships with Rust Legacy, so a pull request is reviewed like the game's own code.
 
 ## What goes here
 
@@ -11,9 +11,32 @@ This repository is a copy of the plugins folder of the game. A plugin accepted h
 | A plugin: one `.cs` file that runs on the server | A pull request here, in `plugins/` |
 | A fix for a plugin, the guide or the recipes | A pull request here |
 | Something with its own models, sounds or client script | Your own [Workshop addon](../GUIDE.md#plugins-in-a-workshop-addon): this repository can't hold addons |
-| An idea, or something the plugin API can't do yet | An [issue](https://github.com/rustlegacyio/rustlegacy-plugins/issues/new/choose) |
+| Something the plugin API can't do yet | A [hook request](https://github.com/rustlegacyio/rustlegacy-plugins/issues/new?template=hook.yml), or a pull request in `api/` |
+| Any other idea | An [issue](https://github.com/rustlegacyio/rustlegacy-plugins/issues/new/choose) |
 
 For a large plugin, open an issue first. It may already be planned, or fit better in the game itself.
+
+## A new hook or function
+
+You don't need to write code: a [hook request](https://github.com/rustlegacyio/rustlegacy-plugins/issues/new?template=hook.yml) is enough, and everyone can follow it.
+
+To write it yourself, send a pull request in `api/`:
+
+- **A function made from what the API already has**: write it in `api/RustPlugin.cs`. Nothing else is needed on our side.
+- **A hook**: add the `virtual` method to `api/RustPlugin.cs`, with a comment that says when it runs and what each answer does, and the method that calls it to `api/PluginHost.cs`.
+  The place in the game that raises it is private: say where you expect it ("just before a door opens"), and we add that line.
+- **Both**: add it to the tables of `GUIDE.md`.
+
+Names follow the ones there: `On...` tells a plugin that something happened, `Can...` asks it. `Can...` returns `bool?`, and `null` leaves the game's own rule.
+A hook that would run every frame, or for every player several times a second, needs a good reason. Existing hooks keep their name and parameters: published plugins use them.
+
+| Label | Meaning |
+|---|---|
+| `requested` | Not decided yet |
+| `accepted` | We will add it |
+| `in next update` | In the game's code, not released yet |
+| `released` | In the game: the comment says which version |
+| `declined` | We won't, and the comment says why |
 
 ## What we look at
 
@@ -35,5 +58,7 @@ Run the check yourself with the [.NET 10 SDK](https://dotnet.microsoft.com/downl
 ```
 dotnet run --file .github/check.cs -- plugins/MyPlugin.cs
 ```
+
+Found a way to cheat, crash a server or read what a plugin should not? Don't open an issue: [report it privately](SECURITY.md).
 
 Never put a webhook URL, a key or a password in a plugin: settings go in `plugins/config/<Name>.json`, on the server.
