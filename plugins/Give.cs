@@ -20,8 +20,8 @@ public class Give : RustPlugin
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<GiveConfig>();
-		AddCommand( "give", OnGive, "Item menu, or give an item directly", _config.AdminOnly, "[item] [amount]" );
-		AddTile( new PluginTile { Label = "Give items", Command = "/give", Icon = "redeem", Category = "World", AdminOnly = _config.AdminOnly } );
+		AddCommand( "give", OnGive, /*lang*/ "Item menu, or give an item directly", _config.AdminOnly, "[item] [amount]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Give items", Command = "/give", Icon = "redeem", Category = "World", AdminOnly = _config.AdminOnly } );
 		foreach ( var p in Players ) ShowButton( p );
 	}
 
@@ -29,14 +29,14 @@ public class Give : RustPlugin
 
 	void ShowButton( RustPlayer p )
 	{
-		if ( !_config.AdminOnly || IsAdmin( p ) ) SetButton( p, "menu", "Give", "/give", 2 );
+		if ( !_config.AdminOnly || IsAdmin( p ) ) SetButton( p, "menu", /*lang*/ "Give", "/give", 2 );
 	}
 
 	/// <summary>One window per category (and "All"), an icon per item: a click runs "/give Item amount" with the amount of the form.</summary>
 	PluginMenu BuildMenu( string shown )
 	{
-		var menu = new PluginMenu { Title = "Give items", Icon = "redeem", Color = "#ccff00", Wide = true, Grid = true, Search = true, KeepOpen = true };
-		menu.Fields.Add( new PluginMenuField { Id = "amount", Label = "Amount", Type = "choice", Value = "Stack", Options = new List<string> { "1", "10", "100", "Stack" } } );
+		var menu = new PluginMenu { Title = /*lang*/ "Give items", Icon = "redeem", Color = "#ccff00", Wide = true, Grid = true, Search = true, KeepOpen = true };
+		menu.Fields.Add( new PluginMenuField { Id = "amount", Label = /*lang*/ "Amount", Type = "choice", Value = "Stack", Options = new List<string> { "1", "10", "100", /*lang*/ "Stack" } } );
 		var items = new List<ItemDefinition>();
 		foreach ( var item in ItemDatabase.Items )
 			if ( item != null && !string.IsNullOrEmpty( item.Title ) && !item.IsTransient ) items.Add( item );
@@ -44,7 +44,7 @@ public class Give : RustPlugin
 		var categories = new List<string>();
 		foreach ( var item in items ) if ( !categories.Contains( item.CategoryName ) ) categories.Add( item.CategoryName );
 		categories.Sort();
-		menu.Tabs.Add( new PluginMenuButton { Label = "All", Icon = "apps", Command = "/give menu", Selected = shown == "" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "All", Icon = "apps", Command = "/give menu", Selected = shown == "" } );
 		foreach ( var category in categories )
 		{
 			menu.Tabs.Add( new PluginMenuButton { Label = category, Command = $"/give menu {category}", Selected = shown == category.ToLowerInvariant() } );
@@ -71,7 +71,7 @@ public class Give : RustPlugin
 			ShowMenu( p, BuildMenu( string.Join( " ", shown ).ToLowerInvariant() ) );
 			return;
 		}
-		if ( p.IsDead ) { Reply( p, "Respawn first." ); return; }
+		if ( p.IsDead ) { Reply( p, /*lang*/ "Respawn first." ); return; }
 		// the last word is the amount when it is a number: item names have spaces ("Large Wood Storage")
 		var amount = 1;
 		var words = new List<string>( cmd.Args );
@@ -83,11 +83,11 @@ public class Give : RustPlugin
 		var item = ItemVariants.Find( name );   // a plugin's item first
 		if ( item == null ) item = ItemDatabase.Find( name );
 		if ( item != null && item.IsTransient && !IsAdmin( p ) ) item = null;   // the admins' own (Uber, Invisible), which the menu leaves out
-		if ( item == null ) { Reply( p, $"No item called <b>{name}</b>. /give opens the list." ); return; }
+		if ( item == null ) { Reply( p, Lang.Msg( "No item called <b>{0}</b>. /give opens the list.", name ) ); return; }
 		if ( stacked ) amount = item.MaxStack;
 		amount = Math.Clamp( amount, 1, _config.MaxAmount );
 		amount -= Give( p, item.DisplayTitle, amount );
-		if ( amount <= 0 ) { Notify( p, "Your inventory is full" ); return; }
+		if ( amount <= 0 ) { Notify( p, /*lang*/ "Your inventory is full" ); return; }
 		p.NotifyInventoryGain( $"{amount} x {item.DisplayTitle}" );
 		Puts( $"{p.DisplayName} ({p.SteamId}) gave themselves {amount} x {item.DisplayTitle}" );
 	}

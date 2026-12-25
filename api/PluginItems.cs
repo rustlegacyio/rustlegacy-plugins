@@ -10,7 +10,8 @@ public sealed class PluginItem
 	/// <summary>The name players see.</summary>
 	public string Title { get; set; } = "";
 	public string Description { get; set; } = "";
-	/// <summary>An https image (<see cref="RichChat.ImageHosts"/>) or a game item's name whose icon to borrow; empty: the base's.</summary>
+	/// <summary>An https image (<see cref="RichChat.ImageHosts"/>), a picture of the game or of an addon ("ui/my_addon/gun.png") or a game item's name
+	/// whose icon to borrow; empty: the base's.</summary>
 	public string Icon { get; set; } = "";
 	/// <summary>Its color, "#rrggbb": tints its icon and frames it, colors its name and tints its model in hand. Empty: none.</summary>
 	public string Tint { get; set; } = "";
@@ -57,12 +58,21 @@ public sealed class PluginItem
 	/// in. 0: the base's own aiming.</summary>
 	public float Zoom { get; set; }
 
+	/// <summary>The game item it shoots instead of the base's ("Shotgun Shells" on an M4 with "Pellets"). Empty: the base's.</summary>
+	public string Ammo { get; set; } = "";
+	/// <summary>Always silenced, like a gun with the game's silencer: its "fire" sound carries less far, bots hear it less, no flash.</summary>
+	public bool Silenced { get; set; }
 	/// <summary>A weapon's own model in first person (with its arms: the Legacy ones are part of each view model): a model package
 	/// of the s&amp;box cloud, a model path (the game's or an addon's) or a mount:// path. Empty: the base's. Nothing shows until
 	/// it is loaded.</summary>
 	public string ViewModel { get; set; } = "";
 	/// <summary>The model the others see in its hand. Empty: the base's.</summary>
 	public string WorldModel { get; set; } = "";
+	/// <summary><see cref="ViewModel"/> and <see cref="WorldModel"/> are built on the base's own skeletons: the base's arms, animations, place in
+	/// the hands and barrel aiming are kept. <see cref="Sight"/>, <see cref="Muzzle"/> and <see cref="HeldMuzzle"/> are then points in their bone's own frame.</summary>
+	public bool BaseRig { get; set; }
+	/// <summary>With <see cref="BaseRig"/>: the barrel tip of <see cref="WorldModel"/>, "x,y,z" in that model, where the others see the flash. Empty: the base's.</summary>
+	public string HeldMuzzle { get; set; } = "";
 	/// <summary>The view model's animations by role: "deploy", "idle", "fire", "reload", and "aim" / "aimfire" played while aiming
 	/// (a model whose own animations bring its sights to the eye, as Rust's do), to the model's own animation names. "fire2" and "fire3":
 	/// played in turn with "fire". "dryfire": the trigger pulled on an empty magazine. A missing one: the game's computed motion.</summary>
@@ -136,6 +146,16 @@ public static class VariantPaint
 
 	static readonly Dictionary<(string, Color, string), Material> _painted = new();
 	static readonly List<Animation> _animations = new();
+	/// <summary>Skins whose picture did not come, and when to ask for it again: a cut of a few seconds must not last until the game closes.</summary>
+	static readonly Dictionary<Material, RealTimeUntil> _failed = new();
+
+	/// <summary>Another server: its skins are its own, those of the one before free their pictures.</summary>
+	internal static void Leave()
+	{
+		_painted.Clear();
+		_animations.Clear();
+		_failed.Clear();
+	}
 
 	/// <summary>Takes every <c>Materials.SetOverride</c> off a reused renderer. The engine's ClearMaterialOverrides and
 	/// ClearOverrides leave them, even past a change of model: a golden M4 gilded all that was held after it (spencer, 07/12).</summary>
@@ -352,7 +372,11 @@ public static class VariantPaint
 	internal static Material Painted( Material source, Color color, string texture = null, float fps = 0f )
 	{
 		var key = (source.ResourcePath, color, texture is null ? null : $"{texture}@{fps}");
-		if ( _painted.TryGetValue( key, out var known ) ) return known;
+		if ( _painted.TryGetValue( key, out var known ) )
+		{
+			if ( texture is not null && _failed.TryGetValue( known, out var again ) && again && _failed.Remove( known ) ) _ = LoadInto( known, texture.Split( ' ' ), fps );
+			return known;
+		}
 		if ( texture is not null )
 		{
 			// keeps the base's look until the images arrive, then every renderer sharing this copy shows them
@@ -379,7 +403,9 @@ public static class VariantPaint
 			if ( first < i ) { frames[i] = frames[first]; continue; }
 			try { frames[i] = await Texture.LoadAsync( urls[i], false ); }
 			catch ( Exception e ) { Log.Warning( $"[Plugins] item texture {urls[i]}: {e.Message}" ); }
-			var size = frames[i] is null || !frames[i].IsValid() ? 0L : (long)frames[i].Width * frames[i].Height;
+			// a download that failed is a valid picture of 1 x 1, black and transparent
+			var size = !PluginPictures.Came( frames[i] ) ? 0L : (long)frames[i].Width * frames[i].Height;
+			if ( size == 0 ) _failed[material] = PluginPictures.RetrySeconds;
 			if ( size == 0 || frames[i].Width > MaxSize || frames[i].Height > MaxSize || size > MaxPixels )
 			{
 				Log.Warning( $"[Plugins] item texture not loaded (missing, over {MaxSize} px or 8 megapixels): {urls[i]}" );
@@ -468,12 +494,16 @@ public static class ItemVariants
 			def.ViewModel = null;
 			def.VanillaViewModel = null;   // the plugin's model in every mode, not the base's Legacy one
 			def.VanillaNoViewModel = false;
+			def.VariantBaseRig = item.BaseRig;
+			def.MaxModSlots = 0;   // the base's silencer and sights fit its own model's shape, not this one's
+			PluginContent.Path( def.VariantViewModel );
+		}
+		if ( def.VariantViewModel is not null && !item.BaseRig )
+		{
 			// Legacy's barrel aiming swings the base's own model on its pivot: another model sits where ViewOffset / ViewAngles say
 			def.BarrelAiming = def.BarrelWhileSprint = def.BarrelWhileZoom = false;
-			def.MaxModSlots = 0;   // the base's silencer and sights fit its own model's bones, not this one's
 			def.SightBone = def.OpticsBone = def.DotBone = def.MuzzleBone = null;   // the base's bones: Sight / Muzzle give this model's
 			def.AimOffset = Vector3.Zero;   // Sight is the eye's own point, not a socket some inches in front of it
-			PluginContent.Path( def.VariantViewModel );
 		}
 		if ( !string.IsNullOrWhiteSpace( item.WorldModel ) )
 		{
@@ -508,6 +538,7 @@ public static class ItemVariants
 			def.MuzzleBone = muzzle.Bone;
 			def.MuzzlePosition = new Vector3( muzzle.Offset.X, muzzle.Offset.Y, muzzle.Offset.Z );
 		}
+		if ( def.VariantBaseRig && PluginVectors.Parse( item.HeldMuzzle ) is { } tip ) def.HeldMuzzlePosition = new Vector3( tip.X, tip.Y, tip.Z );
 		if ( PluginVectors.Parse( item.ViewOffset ) is { } o ) def.ViewOffset = new Vector3( o.X, o.Y, o.Z );
 		if ( PluginVectors.Parse( item.ViewAngles ) is { } a ) def.ViewRotate = new Angles( a.X, a.Y, a.Z );
 		var heldOffset = PluginVectors.Parse( item.WorldOffset );
@@ -518,11 +549,17 @@ public static class ItemVariants
 			var a2 = heldAngles ?? (0f, 0f, 0f);
 			def.VariantHeld = new Transform( new Vector3( o2.X, o2.Y, o2.Z ), new Angles( a2.X, a2.Y, a2.Z ).ToRotation(), Math.Clamp( item.WorldScale, 0.05f, 20f ) );
 		}
+		if ( !string.IsNullOrWhiteSpace( item.Ammo ) )
+		{
+			if ( ItemDatabase.Find( item.Ammo.Trim() ) is { Kind: ItemKind.Ammo } ammo ) def.AmmoItem = ammo;
+			else Log.Warning( $"[Plugins] item {item.Id}: no ammo called '{item.Ammo}'" );
+		}
+		def.VariantSilenced = item.Silenced;
 		foreach ( var (role, sound) in item.Sounds ?? new() )
 		{
 			switch ( role?.ToLowerInvariant() )
 			{
-				case "fire": def.FireSound = sound; break;
+				case "fire": def.FireSound = sound; if ( item.Silenced ) def.FireSoundSilenced = sound; break;
 				case "reload": def.ReloadSound = sound; break;
 				case "deploy": def.DeploySound = sound; break;
 				case "dryfire": def.DryFireSound = sound; break;
@@ -551,8 +588,8 @@ public static class ItemVariants
 		if ( view && def.VariantViewModel is { } vm && def.ViewModel is null && LoadModel( vm ) is { } loaded )
 		{
 			// Sight and Muzzle are written in the model's coordinates: into their bone's frame, the one the game animates
-			if ( ToBone( loaded, def.SightBone, def.SightPosition ) is { } sight ) (def.SightPosition, def.SightForward, def.SightUp) = sight;
-			if ( ToBone( loaded, def.MuzzleBone, def.MuzzlePosition ) is { } muzzle ) (def.MuzzlePosition, def.MuzzleForward, def.MuzzleUp) = muzzle;
+			if ( !def.VariantBaseRig && ToBone( loaded, def.SightBone, def.SightPosition ) is { } sight ) (def.SightPosition, def.SightForward, def.SightUp) = sight;
+			if ( !def.VariantBaseRig && ToBone( loaded, def.MuzzleBone, def.MuzzlePosition ) is { } muzzle ) (def.MuzzlePosition, def.MuzzleForward, def.MuzzleUp) = muzzle;
 			def.DeploySequence = Sequence( loaded, def.DeploySequence );
 			def.IdleSequence = Sequence( loaded, def.IdleSequence );
 			def.SwingSequence = Sequence( loaded, def.SwingSequence );
@@ -636,7 +673,7 @@ public static class ItemVariants
 	{
 		var baseDef = ItemDatabase.Find( item.Base );
 		if ( baseDef is null ) { Log.Warning( $"[Plugins] item {item.Id}: no game item called '{item.Base}'" ); return null; }
-		var icon = RichChat.SafeImageUrl( item.Icon ) ?? (string.IsNullOrWhiteSpace( item.Icon ) ? null : ItemDatabase.Find( item.Icon )?.IconPath);
+		var icon = RichChat.SafeImagePath( item.Icon ) ?? (string.IsNullOrWhiteSpace( item.Icon ) ? null : ItemDatabase.Find( item.Icon )?.IconPath);
 		// (Color?)null, not null: s&box's Color converts from a string, and "? parsed : null" made a null string into the error
 		// color, magenta (every custom item without Tint was framed and tinted pink)
 		Color? tint = !string.IsNullOrWhiteSpace( item.Tint ) && Color.TryParse( item.Tint.Trim(), out var parsed ) ? parsed : (Color?)null;

@@ -28,7 +28,7 @@ public class SafeZones : RustPlugin
 	const string Green = "#6fdc8c";
 	const string Red = "#ff5a4d";
 
-	public override string Description => "Places where nobody fights, builds or meets an animal. Attackers are not safe in them. /safezone";
+	public override string Description => /*lang*/ "Places where nobody fights, builds or meets an animal. Attackers are not safe in them. /safezone";
 
 	SafeZonesConfig _config;
 	/// <summary>SteamID → RealTime until which they are hostile.</summary>
@@ -37,8 +37,8 @@ public class SafeZones : RustPlugin
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<SafeZonesConfig>();
-		AddCommand( "safezone", OnCommand, "Where the safe zones are (admins: add, remove)", false, "" );
-		AddTile( new PluginTile { Label = "Safe zones", Command = "/safezone", Icon = "shield", Category = "Fights and raids", Description = "Where they are" } );
+		AddCommand( "safezone", OnCommand, /*lang*/ "Where the safe zones are (admins: add, remove)", false, "" );
+		AddTile( new PluginTile { Label = /*lang*/ "Safe zones", Command = "/safezone", Icon = "shield", Category = "Fights and raids", Description = /*lang*/ "Where they are" } );
 		PutAll();
 		Every( 1f, Calm );
 	}
@@ -131,8 +131,8 @@ public class SafeZones : RustPlugin
 		if ( i < 0 ) return;
 		ShowState( player );
 		Notify( player, Hostile( player )
-			? new PluginNotice { Id = "safe", Title = "Not safe yet", Text = $"You attacked someone: safe in {(int)MathF.Ceiling( _hostile[player.SteamId] - RealTime.Now )} s", Icon = "gpp_bad", Color = Red, Seconds = 4f }
-			: new PluginNotice { Id = "safe", Title = _config.Places[i].Name, Text = "Nobody can hurt you here", Icon = "shield", Color = Green, Seconds = 4f } );
+			? new PluginNotice { Id = "safe", Title = /*lang*/ "Not safe yet", Text = Lang.Msg( "You attacked someone: safe in {0} s", (int)MathF.Ceiling( _hostile[player.SteamId] - RealTime.Now ) ), Icon = "gpp_bad", Color = Red, Seconds = 4f }
+			: new PluginNotice { Id = "safe", Title = _config.Places[i].Name, Text = /*lang*/ "Nobody can hurt you here", Icon = "shield", Color = Green, Seconds = 4f } );
 	}
 
 	public override void OnZoneExit( RustPlayer player, PluginZone zone )
@@ -142,8 +142,8 @@ public class SafeZones : RustPlugin
 
 	void ShowState( RustPlayer p )
 	{
-		if ( Hostile( p ) ) SetStatus( p, "safe", "HOSTILE", Red, "gpp_bad" );
-		else SetStatus( p, "safe", "SAFE", Green, "shield" );
+		if ( Hostile( p ) ) SetStatus( p, "safe", /*lang*/ "HOSTILE", Red, "gpp_bad" );
+		else SetStatus( p, "safe", /*lang*/ "SAFE", Green, "shield" );
 	}
 
 	// ------------------------------------------------------------------ commands
@@ -152,24 +152,24 @@ public class SafeZones : RustPlugin
 	{
 		var p = cmd.Player;
 		var what = cmd.Arg( 0 );
-		if ( (what == "add" || what == "remove") && !IsAdmin( p ) ) { Reply( p, "Admins only." ); return; }
+		if ( (what == "add" || what == "remove") && !IsAdmin( p ) ) { Reply( p, /*lang*/ "Admins only." ); return; }
 		if ( what == "add" )
 		{
 			float meters = 0f;
-			if ( cmd.Args.Length < 2 || !float.TryParse( cmd.Args[1], out meters ) || meters < 5f || meters > 300f ) { Reply( p, "/safezone add <5 to 300 meters> [name]" ); return; }
+			if ( cmd.Args.Length < 2 || !float.TryParse( cmd.Args[1], out meters ) || meters < 5f || meters > 300f ) { Reply( p, /*lang*/ "/safezone add <5 to 300 meters> [name]" ); return; }
 			var name = "";
 			for ( var i = 2; i < cmd.Args.Length; i++ ) name += (name == "" ? "" : " ") + cmd.Args[i];
-			_config.Places.Add( new SafeZonesPlace { Name = name == "" ? "Safe zone" : name, Position = p.WorldPosition, Meters = meters } );
+			_config.Places.Add( new SafeZonesPlace { Name = name == "" ? /*lang*/ "Safe zone" : name, Position = p.WorldPosition, Meters = meters } );
 			SaveConfig( _config );
 			Put( _config.Places.Count - 1 );
 			foreach ( var other in Players ) ShowMap( other );
-			Reply( p, $"Safe zone of {meters:0} m around you." );
+			Reply( p, Lang.Msg( "Safe zone of {0} m around you.", $"{meters:0}" ) );
 			return;
 		}
 		if ( what == "remove" )
 		{
 			var i = ZoneOf( p.WorldPosition );
-			if ( i < 0 ) { Reply( p, "Stand in the zone to remove." ); return; }
+			if ( i < 0 ) { Reply( p, /*lang*/ "Stand in the zone to remove." ); return; }
 			// the zones are numbered by their place in the list: all of them again
 			for ( var z = 0; z < _config.Places.Count; z++ )
 			{
@@ -179,11 +179,12 @@ public class SafeZones : RustPlugin
 			_config.Places.RemoveAt( i );
 			SaveConfig( _config );
 			After( 0.2f, PutAll );   // a moment later: the old ones are gone by then
-			Reply( p, "Safe zone removed." );
+			Reply( p, /*lang*/ "Safe zone removed." );
 			return;
 		}
-		if ( _config.Places.Count == 0 ) { Reply( p, "No safe zone on this server." + (IsAdmin( p ) ? " <b>/safezone add 30 Market</b> makes one of 30 meters around you." : "") ); return; }
+		if ( _config.Places.Count == 0 ) { Reply( p, IsAdmin( p ) ? /*lang*/ "No safe zone on this server. <b>/safezone add 30 Market</b> makes one of 30 meters around you." : /*lang*/ "No safe zone on this server." ); return; }
 		foreach ( var place in _config.Places )
-			Reply( p, $"<color={Green}>{place.Name}</color>: <b>{MapCell( place.Position )}</b>, {(Meters( p.WorldPosition, place.Position ) <= place.Meters ? "you are in it" : $"{Meters( p.WorldPosition, place.Position ):#,0} m {Compass( p.WorldPosition, place.Position )}")}" );
+			Reply( p, Meters( p.WorldPosition, place.Position ) <= place.Meters ? Lang.Msg( "<color={0}>{1}</color>: <b>{2}</b>, you are in it", Green, Lang.Phrase( place.Name ), MapCell( place.Position ) )
+				: Lang.Msg( "<color={0}>{1}</color>: <b>{2}</b>, {3} m {4}", Green, Lang.Phrase( place.Name ), MapCell( place.Position ), $"{Meters( p.WorldPosition, place.Position ):#,0}", Lang.Phrase( Compass( p.WorldPosition, place.Position ) ) ) );
 	}
 }

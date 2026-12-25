@@ -80,16 +80,16 @@ public class BrConfig
 	public List<BrItem> Prize { get; set; } = new List<BrItem> { new BrItem { Item = "M4" }, new BrItem { Item = "556 Ammo", Amount = 100 }, new BrItem { Item = "Large Medkit", Amount = 3 } };
 	public List<BrCrate> Loot { get; set; } = new List<BrCrate>
 	{
-		new BrCrate { Title = "M4 crate", Model = "weaponlootbox", Weight = 2, Items = new List<BrItem> { new BrItem { Item = "M4" }, new BrItem { Item = "556 Ammo", Amount = 60 } } },
-		new BrCrate { Title = "Rifle crate", Model = "weaponlootbox", Weight = 2, Items = new List<BrItem> { new BrItem { Item = "Bolt Action Rifle" }, new BrItem { Item = "556 Ammo", Amount = 20 } } },
-		new BrCrate { Title = "MP5A4 crate", Model = "weaponlootbox", Weight = 3, Items = new List<BrItem> { new BrItem { Item = "MP5A4" }, new BrItem { Item = "9mm Ammo", Amount = 60 } } },
-		new BrCrate { Title = "Shotgun crate", Model = "weaponlootbox", Weight = 3, Items = new List<BrItem> { new BrItem { Item = "Shotgun" }, new BrItem { Item = "Shotgun Shells", Amount = 16 } } },
-		new BrCrate { Title = "P250 crate", Model = "weaponlootbox", Weight = 4, Items = new List<BrItem> { new BrItem { Item = "P250" }, new BrItem { Item = "9mm Ammo", Amount = 40 } } },
-		new BrCrate { Title = "Hunter's box", Model = "boxloot", Weight = 4, Items = new List<BrItem> { new BrItem { Item = "Hunting Bow" }, new BrItem { Item = "Arrow", Amount = 15 }, new BrItem { Item = "Bandage", Amount = 2 } } },
-		new BrCrate { Title = "Ammo box", Model = "ammolootbox", Weight = 3, Items = new List<BrItem> { new BrItem { Item = "9mm Ammo", Amount = 40 }, new BrItem { Item = "556 Ammo", Amount = 40 }, new BrItem { Item = "F1 Grenade", Amount = 2 } } },
-		new BrCrate { Title = "Medical box", Model = "medicallootbox", Weight = 5, Items = new List<BrItem> { new BrItem { Item = "Large Medkit", Amount = 2 }, new BrItem { Item = "Bandage", Amount = 3 } } },
-		new BrCrate { Title = "Kevlar box", Model = "boxloot", Weight = 2, Items = new List<BrItem> { new BrItem { Item = "Kevlar Helmet" }, new BrItem { Item = "Kevlar Vest" } } },
-		new BrCrate { Title = "Leather box", Model = "boxloot", Weight = 4, Items = new List<BrItem> { new BrItem { Item = "Leather Helmet" }, new BrItem { Item = "Leather Vest" }, new BrItem { Item = "Leather Pants" }, new BrItem { Item = "Leather Boots" } } },
+		new BrCrate { Title = /*lang*/ "M4 crate", Model = "weaponlootbox", Weight = 2, Items = new List<BrItem> { new BrItem { Item = "M4" }, new BrItem { Item = "556 Ammo", Amount = 60 } } },
+		new BrCrate { Title = /*lang*/ "Rifle crate", Model = "weaponlootbox", Weight = 2, Items = new List<BrItem> { new BrItem { Item = "Bolt Action Rifle" }, new BrItem { Item = "556 Ammo", Amount = 20 } } },
+		new BrCrate { Title = /*lang*/ "MP5A4 crate", Model = "weaponlootbox", Weight = 3, Items = new List<BrItem> { new BrItem { Item = "MP5A4" }, new BrItem { Item = "9mm Ammo", Amount = 60 } } },
+		new BrCrate { Title = /*lang*/ "Shotgun crate", Model = "weaponlootbox", Weight = 3, Items = new List<BrItem> { new BrItem { Item = "Shotgun" }, new BrItem { Item = "Shotgun Shells", Amount = 16 } } },
+		new BrCrate { Title = /*lang*/ "P250 crate", Model = "weaponlootbox", Weight = 4, Items = new List<BrItem> { new BrItem { Item = "P250" }, new BrItem { Item = "9mm Ammo", Amount = 40 } } },
+		new BrCrate { Title = /*lang*/ "Hunter's box", Model = "boxloot", Weight = 4, Items = new List<BrItem> { new BrItem { Item = "Hunting Bow" }, new BrItem { Item = "Arrow", Amount = 15 }, new BrItem { Item = "Bandage", Amount = 2 } } },
+		new BrCrate { Title = /*lang*/ "Ammo box", Model = "ammolootbox", Weight = 3, Items = new List<BrItem> { new BrItem { Item = "9mm Ammo", Amount = 40 }, new BrItem { Item = "556 Ammo", Amount = 40 }, new BrItem { Item = "F1 Grenade", Amount = 2 } } },
+		new BrCrate { Title = /*lang*/ "Medical box", Model = "medicallootbox", Weight = 5, Items = new List<BrItem> { new BrItem { Item = "Large Medkit", Amount = 2 }, new BrItem { Item = "Bandage", Amount = 3 } } },
+		new BrCrate { Title = /*lang*/ "Kevlar box", Model = "boxloot", Weight = 2, Items = new List<BrItem> { new BrItem { Item = "Kevlar Helmet" }, new BrItem { Item = "Kevlar Vest" } } },
+		new BrCrate { Title = /*lang*/ "Leather box", Model = "boxloot", Weight = 4, Items = new List<BrItem> { new BrItem { Item = "Leather Helmet" }, new BrItem { Item = "Leather Vest" }, new BrItem { Item = "Leather Pants" }, new BrItem { Item = "Leather Boots" } } },
 	};
 }
 
@@ -207,8 +207,8 @@ public class BrMatch
 public class BattleRoyale : RustPlugin
 {
 	const string Accent = "#ff4b3a";
-	const string ServerPlace = "Server place";
-	const string OpenCountry = "Open country";
+	const string ServerPlace = /*lang*/ "Server place";
+	const string OpenCountry = /*lang*/ "Open country";
 	/// <summary>Meters per second of the plane they jump from.</summary>
 	const float PlaneSpeed = 40f;
 	/// <summary>They jump over this part of the zone: the last ones out still land inside.</summary>
@@ -223,7 +223,7 @@ public class BattleRoyale : RustPlugin
 	/// <summary>The highest step from the ground to a doorway: a jump.</summary>
 	const float DoorStep = 0.95f * 39.37f;
 
-	public override string Description => "Battle royale: jump from the plane with a Rock, find crates, stay in the circle, one winner. /br";
+	public override string Description => /*lang*/ "Battle royale: jump from the plane with a Rock, find crates, stay in the circle, one winner. /br";
 
 	BrConfig _config;
 	BrData _data;
@@ -273,7 +273,7 @@ public class BattleRoyale : RustPlugin
 			standing += Standing( m ).Count;
 			waiting += m.Queue.Count;
 		}
-		return waiting > 0 ? $"{waiting} waiting" : standing > 0 ? $"{standing} standing" : "";
+		return waiting > 0 ? Lang.Msg( "{0} waiting", waiting ) : standing > 0 ? Lang.Msg( "{0} standing", standing ) : "";
 	}
 
 	public override void OnLoaded()
@@ -291,8 +291,8 @@ public class BattleRoyale : RustPlugin
 		_config.MaxZombies = Math.Clamp( _config.MaxZombies, 0, 200 );
 		_config.AttachmentChance = Math.Clamp( _config.AttachmentChance, 0f, 1f );
 		_data = LoadData<BrData>();
-		AddCommand( "br", OnCommand, "Battle Royale: jump, loot, be the last one alive", false, "join | leave | top" );
-		AddTile( new PluginTile { Label = "Battle Royale", Command = "/br", Icon = "local_fire_department", Category = "Play", Description = "Jump, loot, be the last one alive" } );
+		AddCommand( "br", OnCommand, /*lang*/ "Battle Royale: jump, loot, be the last one alive", false, "join | leave | top" );
+		AddTile( new PluginTile { Label = /*lang*/ "Battle Royale", Command = "/br", Icon = "local_fire_department", Category = "Play", Description = /*lang*/ "Jump, loot, be the last one alive" } );
 		List();
 		foreach ( var p in Players.ToList() )
 		{
@@ -303,7 +303,7 @@ public class BattleRoyale : RustPlugin
 	}
 
 	int Wins( string id ) => _data.Wins.ContainsKey( id ) ? _data.Wins[id] : 0;
-	string KillsOf( BrPlayer f ) => f.Kills == 1 ? "1 kill" : $"{f.Kills} kills";
+	string KillsOf( BrPlayer f ) => f.Kills == 1 ? /*lang*/ "1 kill" : Lang.Msg( "{0} kills", f.Kills );
 	/// <summary>Friends start with two; the server's number is for strangers.</summary>
 	int Needed( BrMatch m ) => m.Fill > 1 ? 1 : m.Private ? 2 : _config.MinPlayers;
 	/// <summary>It counts for the prize and the best survivors.</summary>
@@ -369,16 +369,16 @@ public class BattleRoyale : RustPlugin
 	{
 		var fields = new List<PluginMenuField>();
 		fields.Add( PlaceField( Places(), ServerPlace, true ) );
-		fields.Add( new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many fighters", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } );
+		fields.Add( new PluginMenuField { Id = "bots", Label = /*lang*/ "Bots", Hint = /*lang*/ "They join until there are this many fighters", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } );
 		fields.AddRange( SkyFields() );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Battle Royale", Command = "br", Icon = "local_fire_department", Color = Accent, Description = "Jump from the plane, find weapons, stay inside the wall, be the last alive. You lose nothing.",
+			Title = /*lang*/ "Battle Royale", Command = "br", Icon = "local_fire_department", Color = Accent, Description = /*lang*/ "Jump from the plane, find weapons, stay inside the wall, be the last alive. You lose nothing.",
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = _config.Bots > 1 ? 1 : 2, MaxPlayers = _config.MaxPlayers,
 			Pages = new List<PluginTile>
 			{
-				new PluginTile { Label = "Best survivors", Icon = "emoji_events", Command = "/br top", Description = "And the prize" },
-				new PluginTile { Label = "Settings", Icon = "settings", Command = "/br settings", AdminOnly = true },
+				new PluginTile { Label = /*lang*/ "Best survivors", Icon = "emoji_events", Command = "/br top", Description = /*lang*/ "And the prize" },
+				new PluginTile { Label = /*lang*/ "Settings", Icon = "settings", Command = "/br settings", AdminOnly = true },
 			},
 		} );
 	}
@@ -389,8 +389,8 @@ public class BattleRoyale : RustPlugin
 		foreach ( var m in _matches )
 		{
 			var waits = m.Room == null;
-			list.Add( new PluginMatch { Id = m.Id, Mode = $"{(int)(waits ? RadiusFor( m, m.Queue.Count ) : m.Radius)} m", Place = m.Vote != null ? "Vote" : waits ? m.Place : $"{m.Place}, {MapCell( m.Center )}",
-				State = waits ? $"waiting {m.Queue.Count} / {Needed( m )}" : $"{Left( m )} / {m.Started} standing", Players = waits ? m.Queue.Count : m.In.Count, MaxPlayers = _config.MaxPlayers,
+			list.Add( new PluginMatch { Id = m.Id, Mode = $"{(int)(waits ? RadiusFor( m, m.Queue.Count ) : m.Radius)} m", Place = m.Vote != null ? "Vote" : waits ? m.Place : Lang.Msg( "{0}, {1}", Lang.Phrase( m.Place ), MapCell( m.Center ) ),
+				State = waits ? Lang.Msg( "waiting {0} / {1}", m.Queue.Count, Needed( m ) ) : Lang.Msg( "{0} / {1} standing", Left( m ), m.Started ), Players = waits ? m.Queue.Count : m.In.Count, MaxPlayers = _config.MaxPlayers,
 				Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Queue[0] == player.SteamId, Inside = MatchOf( player ) == m || m.Queue.Contains( player.SteamId ), Room = m.Room } );
 		}
 		return list;
@@ -420,17 +420,17 @@ public class BattleRoyale : RustPlugin
 		var m = MatchOf( player );
 		if ( m != null )
 		{
-			if ( m.State == "over" ) { Reply( player, "You go home in a few seconds." ); return; }   // the winner is paid then
+			if ( m.State == "over" ) { Reply( player, /*lang*/ "You go home in a few seconds." ); return; }   // the winner is paid then
 			Leave( m, player );
-			Reply( player, "Back with your things." );
+			Reply( player, /*lang*/ "Back with your things." );
 			CheckLeft( m );
 		}
 		else if ( LeaveQueue( player.SteamId ) )
 		{
 			Lobby();
-			Reply( player, "You left the queue." );
+			Reply( player, /*lang*/ "You left the queue." );
 		}
-		else Reply( player, "You are not playing." );
+		else Reply( player, /*lang*/ "You are not playing." );
 	}
 
 	BrMatch NewMatch()
@@ -459,7 +459,7 @@ public class BattleRoyale : RustPlugin
 			_data.Center = p.WorldPosition;
 			SaveData( _data );
 			List();
-			Reply( p, _data.Placed ? "The last circle of the next matches is here." : "Each match now picks its own place." );
+			Reply( p, _data.Placed ? /*lang*/ "The last circle of the next matches is here." : /*lang*/ "Each match now picks its own place." );
 		}
 		else if ( what == "start" ) StartCommand( p );
 		else if ( what == "stop" ) StopCommand( p );
@@ -473,7 +473,7 @@ public class BattleRoyale : RustPlugin
 		foreach ( var other in _matches ) if ( m == null && other.State == "wait" && !other.Private ) m = other;
 		if ( m == null )
 		{
-			if ( MatchOf( p ) != null ) { Reply( p, "A match is on." ); return; }
+			if ( MatchOf( p ) != null ) { Reply( p, /*lang*/ "A match is on." ); return; }
 			m = NewMatch();
 			m.Queue.Add( p.SteamId );
 		}
@@ -490,22 +490,22 @@ public class BattleRoyale : RustPlugin
 			End( m, null );
 			stopped = true;
 		}
-		if ( !stopped ) Reply( p, "No match now." );
+		if ( !stopped ) Reply( p, /*lang*/ "No match now." );
 	}
 
 	void Settings( RustPlayer p )
 	{
-		var menu = new PluginMenu { Title = "Battle Royale settings", Icon = "settings", Color = Accent, Text = "The place is for the next matches: those running do not change." };
-		menu.Buttons.Add( new PluginMenuButton { Label = "Start now", Description = "The match that waits, or a new one", Icon = "play_arrow", Command = "/br start" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Stop", Description = "The match you are in or watch, else all of them", Icon = "stop", Command = "/br stop" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Last circle here", Icon = "my_location", Selected = _data.Placed, Command = "/br here" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Random place", Icon = "casino", Selected = !_data.Placed, Command = "/br random" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Battle Royale settings", Icon = "settings", Color = Accent, Text = /*lang*/ "The place is for the next matches: those running do not change." };
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Start now", Description = /*lang*/ "The match that waits, or a new one", Icon = "play_arrow", Command = "/br start" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Stop", Description = /*lang*/ "The match you are in or watch, else all of them", Icon = "stop", Command = "/br stop" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Last circle here", Icon = "my_location", Selected = _data.Placed, Command = "/br here" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Random place", Icon = "casino", Selected = !_data.Placed, Command = "/br random" } );
 		ShowMenu( p, menu );
 	}
 
 	void Top( RustPlayer p )
 	{
-		var menu = new PluginMenu { Title = "Last ones standing", Icon = "emoji_events", Color = Accent, Text = _data.Wins.Count == 0 ? "No winner yet." : "Matches won, all time." };
+		var menu = new PluginMenu { Title = /*lang*/ "Last ones standing", Icon = "emoji_events", Color = Accent, Text = _data.Wins.Count == 0 ? /*lang*/ "No winner yet." : /*lang*/ "Matches won, all time." };
 		// plain loops: the script engine does not infer LINQ lambdas over KeyValuePair
 		var left = new List<string>( _data.Wins.Keys );
 		for ( var rank = 1; rank <= 10 && left.Count > 0; rank++ )
@@ -513,12 +513,12 @@ public class BattleRoyale : RustPlugin
 			var best = left[0];
 			foreach ( var id in left ) if ( _data.Wins[id] > _data.Wins[best] ) best = id;
 			left.Remove( best );
-			menu.Buttons.Add( new PluginMenuButton { Label = $"{rank}. {(_data.Names.ContainsKey( best ) ? _data.Names[best] : "Unknown")}", Note = $"{_data.Wins[best]} won",
+			menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "{0}. {1}", rank, _data.Names.ContainsKey( best ) ? _data.Names[best] : Lang.Msg( "Unknown" ) ), Note = Lang.Msg( "{0} won", _data.Wins[best] ),
 				Icon = rank == 1 ? "emoji_events" : "military_tech", Color = rank == 1 ? "#ffd200" : "", Selected = best == p.SteamId } );
 		}
 		foreach ( var prize in _config.Prize )
-			menu.Buttons.Add( new PluginMenuButton { Group = $"For the winner, from {_config.PrizePlayers} players, once every {_config.PrizeMinutes} minutes", Label = prize.Amount > 1 ? $"{prize.Amount} x {prize.Item}" : prize.Item, Item = prize.Item } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Back", Icon = "arrow_back", Command = "/br" } );
+			menu.Buttons.Add( new PluginMenuButton { Group = Lang.Msg( "For the winner, from {0} players, once every {1} minutes", _config.PrizePlayers, _config.PrizeMinutes ), Label = prize.Amount > 1 ? Lang.Msg( "{0} x {1}", prize.Amount, Lang.Name( prize.Item ) ) : prize.Item, Item = prize.Item } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Back", Icon = "arrow_back", Command = "/br" } );
 		ShowMenu( p, menu );
 	}
 
@@ -529,8 +529,8 @@ public class BattleRoyale : RustPlugin
 		var why = Refusal( p );
 		if ( why != "" ) { Reply( p, why ); return; }
 		m.Queue.Add( p.SteamId );
-		Reply( p, "You are in the queue. Go on with what you were doing: the match takes you when it starts." );
-		if ( m.Queue.Count == 1 && !m.Private ) Invite( p, m, $"<b>{p.DisplayName}</b> wants to play <color={Accent}>Battle Royale</color>." );
+		Reply( p, /*lang*/ "You are in the queue. Go on with what you were doing: the match takes you when it starts." );
+		if ( m.Queue.Count == 1 && !m.Private ) Invite( p, m, Lang.Msg( "<b>{0}</b> wants to play <color={1}>Battle Royale</color>.", p.DisplayName, Accent ) );
 		Lobby();
 		if ( m.Vote != null ) ShowVote( p, m.Vote, "/br vote", Accent );
 	}
@@ -539,10 +539,10 @@ public class BattleRoyale : RustPlugin
 	void Vote( RustPlayer p, string number )
 	{
 		var m = QueueOf( p.SteamId );
-		if ( m == null || m.Vote == null ) { Reply( p, "No vote now." ); return; }
+		if ( m == null || m.Vote == null ) { Reply( p, /*lang*/ "No vote now." ); return; }
 		var place = m.Vote.Cast( p.SteamId, number );
 		if ( place == "" ) { ShowVote( p, m.Vote, "/br vote", Accent ); return; }
-		Reply( p, $"Your vote: <b>{place}</b>. <b>/br vote</b> to change it." );
+		Reply( p, Lang.Msg( "Your vote: <b>{0}</b>. <b>/br vote</b> to change it.", Lang.Phrase( place ) ) );
 		if ( OnlyBots( m ) ) m.StartsAt = 0f;   // nobody else to wait for
 		Lobby();
 	}
@@ -583,7 +583,7 @@ public class BattleRoyale : RustPlugin
 			var enough = m.StartsAt > 0f;
 			StartCard( p, Held( m ) && m.Queue[0] == p.SteamId ? m.Queue.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "local_fire_department", IconSize = 20, Row = true, Color = Accent,
-				Text = Held( m ) ? $"Battle Royale, private game: {m.Queue.Count} here" : enough ? "Battle Royale in <b>{time}</b>, " + (m.Queue.Count == 1 ? "1 player" : $"{m.Queue.Count} players") : $"Battle Royale: {m.Queue.Count} / {Needed( m )} players",
+				Text = Held( m ) ? Lang.Msg( "Battle Royale, private game: {0} here", m.Queue.Count ) : enough ? m.Queue.Count == 1 ? /*lang*/ "Battle Royale in <b>{time}</b>, 1 player" : Lang.Msg( "Battle Royale in <b>{time}</b>, {0} players", m.Queue.Count ) : Lang.Msg( "Battle Royale: {0} / {1} players", m.Queue.Count, Needed( m ) ),
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -608,7 +608,7 @@ public class BattleRoyale : RustPlugin
 			if ( !m.Queue.Contains( p.SteamId ) ) continue;
 			var why = Refusal( p );
 			if ( why == "" ) ready.Add( p );
-			else Reply( p, $"The match starts without you. {why}" );
+			else Reply( p, Lang.Msg( "The match starts without you. {0}", Lang.Phrase( why ) ) );
 		}
 		var enough = ready.Count > 0 && (forced || ready.Count >= Needed( m ));
 		if ( enough && m.Vote != null )
@@ -623,7 +623,7 @@ public class BattleRoyale : RustPlugin
 		{
 			foreach ( var p in ready )
 			{
-				Reply( p, enough ? "No place was found. An admin can pick one: /br here" : "Not enough players any more. You are still in the queue." );
+				Reply( p, enough ? /*lang*/ "No place was found. An admin can pick one: /br here" : /*lang*/ "Not enough players any more. You are still in the queue." );
 				if ( !enough ) m.Queue.Add( p.SteamId );
 			}
 			if ( m.Queue.Count == 0 ) _matches.Remove( m );
@@ -642,13 +642,13 @@ public class BattleRoyale : RustPlugin
 		foreach ( var f in m.In.Values )
 		{
 			if ( m.Plane == null || !Board( f.P, m.Plane ) ) DropIn( m, f.P );
-			Notify( f.P, new PluginNotice { Id = "br", Style = "banner", Place = "top", Title = "Battle Royale", Text = $"{(m.Started == 1 ? "1 player" : $"{m.Started} players")}{(m.Bots.Count == 1 ? ", 1 is a bot" : m.Bots.Count > 1 ? $", {m.Bots.Count} are bots" : "")}. Jump, find a crate, stay in the circle", Icon = "local_fire_department", Color = Accent, Seconds = 7f, Sound = "plugin_horn" } );
-			SetHud( f.P, "legend", new PluginHudBlock { X = 50, Y = 84, Look = "pill", Color = Accent, Text = "<color=#ff3b30>Guns</color>   <color=#ff9a2e>Bows, tools</color>   <color=#3fa9ff>Armor</color>   <color=#4dff6a>Medical</color>   <color=#ffe640>Ammo</color>" } );
+			Notify( f.P, new PluginNotice { Id = "br", Style = "banner", Place = "top", Title = /*lang*/ "Battle Royale", Text = Lang.Msg( "{0}{1}. Jump, find a crate, stay in the circle", m.Started == 1 ? Lang.Msg( "1 player" ) : Lang.Msg( "{0} players", m.Started ), m.Bots.Count == 1 ? Lang.Msg( ", 1 is a bot" ) : m.Bots.Count > 1 ? Lang.Msg( ", {0} are bots", m.Bots.Count ) : "" ), Icon = "local_fire_department", Color = Accent, Seconds = 7f, Sound = "plugin_horn" } );
+			SetHud( f.P, "legend", new PluginHudBlock { X = 50, Y = 84, Look = "pill", Color = Accent, Text = /*lang*/ "<color=#ff3b30>Guns</color>   <color=#ff9a2e>Bows, tools</color>   <color=#3fa9ff>Armor</color>   <color=#4dff6a>Medical</color>   <color=#ffe640>Ammo</color>" } );
 		}
 		After( 45f, () => { foreach ( var p in ready ) RemoveHud( p, "legend" ); } );
 		// the first wait begins when the last ones jump: 300 m to reach the circle, then across it
 		m.Until = RealTime.Now + (300f + m.Radius * JumpPart * 2f) / PlaneSpeed + StepSeconds( m ) * 0.6f;
-		if ( m.Real > 1 && !m.Private ) Broadcast( $"<color={Accent}><b>Battle Royale</b></color> started in {MapCell( m.Center )} with {m.Real} players. <b>/br</b> to watch, <b>/br join</b> for the next one." );
+		if ( m.Real > 1 && !m.Private ) Broadcast( Lang.Msg( "<color={0}><b>Battle Royale</b></color> started in {1} with {2} players. <b>/br</b> to watch, <b>/br join</b> for the next one.", Accent, MapCell( m.Center ), m.Real ) );
 	}
 
 	/// <summary>No place in the plane: by parachute over a free spot, else on it.</summary>
@@ -1188,16 +1188,16 @@ public class BattleRoyale : RustPlugin
 		var m = MatchOf( bot );
 		if ( m == null ) return;
 		m.Bots.Remove( bot.PluginName );
-		Feed( m, bot.DisplayName, info, info.Attacker == null );
+		Feed( m, bot.DisplayName, null, info, info.Attacker == null );
 		After( 0f, () => { if ( _matches.Contains( m ) ) CheckLeft( m ); } );
 	}
 
-	/// <summary>The kill feed, and the kill of who did it.</summary>
-	void Feed( BrMatch m, string victim, RustLegacy.DamageInfo info, bool gas )
+	/// <summary>The kill feed, and the kill of who did it. dead: the victim, null for a bot; two can have the same name.</summary>
+	void Feed( BrMatch m, string victim, RustPlayer dead, RustLegacy.DamageInfo info, bool gas )
 	{
 		var killer = PlayerOf( info.Attacker );
 		var by = "";
-		if ( killer != null && killer.DisplayName != victim && MatchOf( killer ) == m )
+		if ( killer != null && killer != dead && MatchOf( killer ) == m )
 		{
 			m.In[killer.SteamId].Kills++;
 			by = killer.DisplayName;
@@ -1210,7 +1210,7 @@ public class BattleRoyale : RustPlugin
 			if ( mob != null ) by = mob.SpeciesName;
 		}
 		var icon = ItemImage( info.Weapon, true );
-		m.Room.NotifyAll( new PluginNotice { Style = "kill", Title = by != "" ? by : gas ? "The gas" : "Died", Icon = icon == "" ? "close" : icon, Text = victim, Color = Accent, Seconds = 5f } );
+		m.Room.NotifyAll( new PluginNotice { Style = "kill", Title = by != "" ? by : gas ? /*lang*/ "The gas" : /*lang*/ "Died", Icon = icon == "" ? "close" : icon, Text = victim, Color = Accent, Seconds = 5f } );
 	}
 
 	// ------------------------------------------------------------------ the clock
@@ -1249,8 +1249,8 @@ public class BattleRoyale : RustPlugin
 				f.InGas = gas;
 				if ( gas )
 				{
-					SetStatus( f.P, "gas", "In the gas, run to the circle", Accent, "warning" );
-					SetMarker( f.P, "circle", m.Center + Vector3.Up * 60f, "Circle", "my_location", Accent );   // nothing else is seen from in there
+					SetStatus( f.P, "gas", /*lang*/ "In the gas, run to the circle", Accent, "warning" );
+					SetMarker( f.P, "circle", m.Center + Vector3.Up * 60f, /*lang*/ "Circle", "my_location", Accent );   // nothing else is seen from in there
 				}
 				else ClearGas( f.P );
 			}
@@ -1300,7 +1300,7 @@ public class BattleRoyale : RustPlugin
 		for ( var i = 0; i < m.Drops.Count; i++ )
 		{
 			now.Add( $"drop{i}" );
-			SetMapIcon( p, $"drop{i}", m.Drops[i], new PluginMapIcon { Icon = "flight", Color = "#ffd200", Size = 22f, Label = "Airdrop", OnCompass = true } );
+			SetMapIcon( p, $"drop{i}", m.Drops[i], new PluginMapIcon { Icon = "flight", Color = "#ffd200", Size = 22f, Label = /*lang*/ "Airdrop", OnCompass = true } );
 		}
 		foreach ( var crate in m.Supplies )
 		{
@@ -1310,7 +1310,7 @@ public class BattleRoyale : RustPlugin
 			if ( crate.Landed )
 			{
 				RemoveMapIcon( p, id );
-				SetMarker( p, id, crate.WorldPosition + Vector3.Up * 90f, "Airdrop", "inventory_2", "#ffd200", true );   // the maps and the compass show it too
+				SetMarker( p, id, crate.WorldPosition + Vector3.Up * 90f, /*lang*/ "Airdrop", "inventory_2", "#ffd200", true );   // the maps and the compass show it too
 			}
 			else SetMapIcon( p, id, crate.GameObject, new PluginMapIcon { Icon = "inventory_2", Color = "#ffd200", Size = 22f, OnCompass = true } );
 		}
@@ -1373,7 +1373,7 @@ public class BattleRoyale : RustPlugin
 		var radius = last ? 0f : RadiusAt( m, m.Step );
 		m.Until = RealTime.Now + (last ? 3600f : seconds * 0.4f);
 		m.Zone.Shrink( radius, seconds * 0.4f );
-		m.Room.NotifyAll( new PluginNotice { Id = "wall", Title = last ? "The circle closes for good" : "The wall is closing", Text = last ? "Finish it" : $"Down to {(int)radius} m", Icon = "warning", Color = Accent, Seconds = 5f, Sound = "plugin_alarm" } );
+		m.Room.NotifyAll( new PluginNotice { Id = "wall", Title = last ? /*lang*/ "The circle closes for good" : /*lang*/ "The wall is closing", Text = last ? /*lang*/ "Finish it" : Lang.Msg( "Down to {0} m", (int)radius ), Icon = "warning", Color = Accent, Seconds = 5f, Sound = "plugin_alarm" } );
 		// two in a match: at the first closing, and halfway
 		if ( !last && (m.Step == 1 || m.Step == Math.Max( 2, _config.Steps / 2 )) ) Airdrop( m );
 	}
@@ -1385,17 +1385,17 @@ public class BattleRoyale : RustPlugin
 		var spot = m.Room.FreeSpot( m.Center, circle * 0.5f );
 		var at = spot == null ? m.Center : spot.Value;
 		m.Room.CallAirdrop( at );
-		m.Room.NotifyAll( new PluginNotice { Id = "br", Style = "banner", Place = "top", Title = "Airdrop on its way", Text = $"{MapCell( at )}, on the ground in 2 minutes", Icon = "flight", Color = "#ffd200", Seconds = 7f, Sound = "plugin_horn" } );
+		m.Room.NotifyAll( new PluginNotice { Id = "br", Style = "banner", Place = "top", Title = /*lang*/ "Airdrop on its way", Text = Lang.Msg( "{0}, on the ground in 2 minutes", MapCell( at ) ), Icon = "flight", Color = "#ffd200", Seconds = 7f, Sound = "plugin_horn" } );
 		m.Drops.Add( at );
 	}
 
 	void ShowCard( BrMatch m, RustPlayer p )
 	{
 		var last = m.Step > _config.Steps;
-		var title = last ? "<b>Last circle</b>" : m.Closing ? "<b>Wall closing</b>  {time}" : "<b>Next shrink</b>  {time}";
-		var rows = new List<string> { $"Players left|<color={Accent}>{Left( m )}</color>" };
-		if ( m.In.ContainsKey( p.SteamId ) ) rows.Add( $"Kills|{m.In[p.SteamId].Kills}" );
-		var card = m.Id + " " + m.Step + title + string.Join( "\n", rows );
+		var title = last ? /*lang*/ "<b>Last circle</b>" : m.Closing ? /*lang*/ "<b>Wall closing</b>  {time}" : /*lang*/ "<b>Next shrink</b>  {time}";
+		var rows = new List<string> { $"{Lang.Msg( "Players left" )}|<color={Accent}>{Left( m )}</color>" };
+		if ( m.In.ContainsKey( p.SteamId ) ) rows.Add( $"{Lang.Msg( "Kills" )}|{m.In[p.SteamId].Kills}" );
+		var card = Lang.Msg( "{0} {1}{2}{3}", m.Id, m.Step, Lang.Phrase( title ), string.Join( "\n", rows ) );
 		if ( _shown.ContainsKey( p.SteamId ) && _shown[p.SteamId] == card ) return;
 		_shown[p.SteamId] = card;
 		SetHud( p, "card", new PluginHudBlock { X = 100, Y = 70, Look = "card", Color = Accent, Text = title, Rows = rows, Countdown = last ? 0f : Math.Max( 1f, m.Until - RealTime.Now ) } );
@@ -1421,8 +1421,8 @@ public class BattleRoyale : RustPlugin
 			ClearScreen( p );
 			ClearArrows( p );
 			var won = winner != null && winner.P == p;
-			var kills = m.In.ContainsKey( p.SteamId ) ? $"{KillsOf( m.In[p.SteamId] )}, back" : "Back";
-			Notify( p, new PluginNotice { Id = "br", Style = "banner", Place = "top", Title = won ? "You are the last one standing" : winner != null ? $"{winner.P.DisplayName} is the last one standing" : m.Bots.Count > 0 && Standing( m ).Count == 0 ? "The bots win" : "The match is over", Text = kills + " home in {time}", Icon = "emoji_events", Color = won ? "#ffd200" : Accent, Seconds = 8f, Sound = won ? "plugin_win" : "plugin_lose" } );
+			var kills = m.In.ContainsKey( p.SteamId ) ? Lang.Msg( "{0}, back", Lang.Phrase( KillsOf( m.In[p.SteamId] ) ) ) : /*lang*/ "Back";
+			Notify( p, new PluginNotice { Id = "br", Style = "banner", Place = "top", Title = won ? /*lang*/ "You are the last one standing" : winner != null ? Lang.Msg( "{0} is the last one standing", winner.P.DisplayName ) : m.Bots.Count > 0 && Standing( m ).Count == 0 ? /*lang*/ "The bots win" : /*lang*/ "The match is over", Text = Lang.Msg( "{0} home in {time}", Lang.Phrase( kills ) ), Icon = "emoji_events", Color = won ? "#ffd200" : Accent, Seconds = 8f, Sound = won ? "plugin_win" : "plugin_lose" } );
 		}
 		if ( winner != null && Ranked( m ) )
 		{
@@ -1430,7 +1430,7 @@ public class BattleRoyale : RustPlugin
 			_data.Owed[winner.P.SteamId] = LastWipe();
 			SaveData( _data );
 		}
-		if ( winner != null && m.Real > 1 && !m.Private ) Broadcast( $"<color=#ffd200><b>{winner.P.DisplayName}</b></color> is the last one standing, out of {m.Started} players." );
+		if ( winner != null && m.Real > 1 && !m.Private ) Broadcast( Lang.Msg( "<color=#ffd200><b>{0}</b></color> is the last one standing, out of {1} players.", winner.P.DisplayName, m.Started ) );
 		if ( winner != null ) m.Scores[winner.P.SteamId] = 0;
 		if ( winner != null || Standing( m ).Count == 0 ) MatchOver( m.Id, m.Scores );   // not when an admin stops it
 		After( 8f, () => { if ( _matches.Contains( m ) ) Finish( m ); } );
@@ -1443,7 +1443,7 @@ public class BattleRoyale : RustPlugin
 		{
 			Leave( m, f.P );
 			PayOwed( f.P );
-			if ( !m.Private && Refusal( f.P ) == "" ) Notify( f.P, new PluginNotice { Id = "invite", Title = "Battle Royale", Text = "Play again?", Icon = "local_fire_department", Color = Accent, Seconds = 12f, Accept = "/games play br", AcceptText = "Play again", RefuseText = "Not now" } );
+			if ( !m.Private && Refusal( f.P ) == "" ) Notify( f.P, new PluginNotice { Id = "invite", Title = /*lang*/ "Battle Royale", Text = /*lang*/ "Play again?", Icon = "local_fire_department", Color = Accent, Seconds = 12f, Accept = "/games play br", AcceptText = /*lang*/ "Play again", RefuseText = /*lang*/ "Not now" } );
 		}
 		Close( m );
 	}
@@ -1472,18 +1472,18 @@ public class BattleRoyale : RustPlugin
 		if ( _config.Prize.Count == 0 ) return;
 		var now = DateTime.UtcNow.Ticks / 10000000L;
 		var wait = _data.Paid.ContainsKey( p.SteamId ) ? _data.Paid[p.SteamId] + _config.PrizeMinutes * 60L - now : 0L;
-		if ( wait > 0 ) { Reply( p, $"Your next Battle Royale prize is {wait / 60 + 1} min away." ); return; }
+		if ( wait > 0 ) { Reply( p, Lang.Msg( "Your next Battle Royale prize is {0} min away.", wait / 60 + 1 ) ); return; }
 		_data.Paid[p.SteamId] = now;
 		SaveData( _data );
 		foreach ( var prize in _config.Prize ) Pay( p, prize.Item, prize.Amount );
-		Notify( p, new PluginNotice { Title = "You won the prize", Text = Wins( p.SteamId ) == 1 ? "Your first match won" : $"{Wins( p.SteamId )} matches won", Icon = "emoji_events", Color = "#ffd200", Seconds = 6f, Sound = "plugin_coin" } );
+		Notify( p, new PluginNotice { Title = /*lang*/ "You won the prize", Text = Wins( p.SteamId ) == 1 ? /*lang*/ "Your first match won" : Lang.Msg( "{0} matches won", Wins( p.SteamId ) ), Icon = "emoji_events", Color = "#ffd200", Seconds = 6f, Sound = "plugin_coin" } );
 	}
 
 	/// <summary>In their own inventory; what does not fit falls in a bag at their feet, a second later: they are on their way back.</summary>
 	void Pay( RustPlayer p, string item, int amount )
 	{
 		var left = Give( p, item, amount );
-		if ( left > 0 ) After( 1f, () => { if ( p.IsValid() ) Give( SpawnLootBag( p.WorldPosition, "Your prize", "", 600f ), item, left ); } );
+		if ( left > 0 ) After( 1f, () => { if ( p.IsValid() ) Give( SpawnLootBag( p.WorldPosition, /*lang*/ "Your prize", "", 600f ), item, left ); } );
 	}
 
 	// ------------------------------------------------------------------ in and out
@@ -1493,9 +1493,9 @@ public class BattleRoyale : RustPlugin
 	{
 		if ( RealTime.Now - _saidAt < 60f ) return;
 		_saidAt = RealTime.Now;
-		Broadcast( $"{text} <b>/br join</b> to play." );
+		Broadcast( Lang.Msg( "{0} <b>/br join</b> to play.", Lang.Phrase( text ) ) );
 		foreach ( var p in Players )
-			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = "Battle Royale", Text = text, Icon = "local_fire_department", Color = Accent, Seconds = 12f, Accept = $"/games join br {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = /*lang*/ "Battle Royale", Text = text, Icon = "local_fire_department", Color = Accent, Seconds = 12f, Accept = $"/games join br {m.Id}", AcceptText = /*lang*/ "Join", RefuseText = /*lang*/ "Not now" } );
 	}
 
 	/// <summary>Why this player cannot come in now; "" when they can.</summary>
@@ -1504,16 +1504,15 @@ public class BattleRoyale : RustPlugin
 		var why = CannotPlay( p );
 		if ( why != "" ) return why;
 		var blocked = CallPlugin( "RaidBlock", "blocked", p.SteamId );
-		return blocked == null || blocked == "" || blocked == "0" ? "" : "Not during a raid.";
+		return blocked == null || blocked == "" || blocked == "0" ? "" : /*lang*/ "Not during a raid.";
 	}
 
 	/// <summary>Into the room with a Rock, or they stay out.</summary>
 	void TakeIn( BrMatch m, RustPlayer p )
 	{
-		if ( !m.Room.Add( p, aside: true ) ) { Reply( p, "You cannot play now." ); return; }   // the game keeps their things and gives them back
+		if ( !m.Room.Add( p, aside: true ) ) { Reply( p, /*lang*/ "You cannot play now." ); return; }   // the game keeps their things and gives them back
 		CloseMenu( p );
-		_data.Names[p.SteamId] = p.DisplayName;
-		SaveData( _data );
+		_data.Names[p.SteamId] = p.DisplayName;   // written with their first win, not once per player as the plane leaves
 		m.In[p.SteamId] = new BrPlayer { P = p };
 		Give( p, "Rock" );
 	}
@@ -1548,7 +1547,7 @@ public class BattleRoyale : RustPlugin
 		if ( (old.Wipe != 0 && old.Wipe != LastWipe()) || old.Given == p.GameObject.Id.ToString() ) return;
 		if ( p.IsDead ) Respawn( p );
 		RestoreInventory( p, old.Inventory );
-		Reply( p, "Your things from before the game are back." );
+		Reply( p, /*lang*/ "Your things from before the game are back." );
 	}
 
 	// ------------------------------------------------------------------ hooks
@@ -1572,7 +1571,7 @@ public class BattleRoyale : RustPlugin
 
 	/// <summary>No /home or /tpa out of the game.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		MatchOf( player ) != null && command != "br" && !IsAdmin( player ) ? "Leave the game first: /br leave" : null;
+		MatchOf( player ) != null && command != "br" && !IsAdmin( player ) ? /*lang*/ "Leave the game first: /br leave" : null;
 
 	RustPlayer PlayerOf( GameObject attacker )
 	{
@@ -1599,9 +1598,9 @@ public class BattleRoyale : RustPlugin
 		m.Scores[player.SteamId] = -place;
 		m.Room.Watch( player );
 		ClearGas( player );
-		Feed( m, player.DisplayName, info, fallen.InGas );
+		Feed( m, player.DisplayName, player, info, fallen.InGas );
 		CheckLeft( m );
-		if ( m.Started > 1 ) Notify( player, new PluginNotice { Id = "place", Title = $"Place {place} of {m.Started}", Text = $"{KillsOf( fallen )}.{(m.State == "play" ? " Watch the end, or /br leave: your things wait for you." : "")}", Icon = "military_tech", Color = Accent, Seconds = 9f, Sound = "plugin_lose" } );
+		if ( m.Started > 1 ) Notify( player, new PluginNotice { Id = "place", Title = Lang.Msg( "Place {0} of {1}", place, m.Started ), Text = m.State == "play" ? Lang.Msg( "{0}. Watch the end, or /br leave: your things wait for you.", Lang.Phrase( KillsOf( fallen ) ) ) : Lang.Msg( "{0}.", Lang.Phrase( KillsOf( fallen ) ) ), Icon = "military_tech", Color = Accent, Seconds = 9f, Sound = "plugin_lose" } );
 	}
 
 	/// <summary>They pressed Respawn before the game made them watch.</summary>

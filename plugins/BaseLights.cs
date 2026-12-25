@@ -59,7 +59,7 @@ public class BaseLights : RustPlugin
 	/// <summary>A light shines while a player is in its 150 m square or the next ones: a player's game shows 64 plugin lights at most.</summary>
 	const float Square = 150f * 39.37f;
 
-	public override string Description => "Colored lights for your base: look at something you built and type /light.";
+	public override string Description => /*lang*/ "Colored lights for your base: look at something you built and type /light.";
 
 	BaseLightsConfig _config;
 	BaseLightsData _data;
@@ -78,8 +78,8 @@ public class BaseLights : RustPlugin
 		_config.MaxMeters = Math.Clamp( _config.MaxMeters, 2f, 30f );
 		_data = LoadData<BaseLightsData>();
 		foreach ( var l in _data.Lights ) if ( !_toFind.Contains( l.Owner ) ) _toFind.Add( l.Owner );
-		AddCommand( "light", OnLight, "Light the wall or object you look at, list your lights" );
-		AddTile( new PluginTile { Label = "Base lights", Command = "/light", Icon = "lightbulb", Category = "Bases and friends", Description = "Light the wall or object you look at" } );
+		AddCommand( "light", OnLight, /*lang*/ "Light the wall or object you look at, list your lights" );
+		AddTile( new PluginTile { Label = /*lang*/ "Base lights", Command = "/light", Icon = "lightbulb", Category = "Bases and friends", Description = /*lang*/ "Light the wall or object you look at" } );
 		After( 5f, () => Every( 0.5f, FindNext ) );   // the world's buildings first
 		Every( 3f, Refresh );
 		Every( 30f, Save );
@@ -219,14 +219,14 @@ public class BaseLights : RustPlugin
 	{
 		var p = cmd.Player;
 		if ( p.IsDead ) return;
-		if ( _toFind.Count > 0 ) { Reply( p, "The lights are coming back on, try again in a moment." ); return; }
+		if ( _toFind.Count > 0 ) { Reply( p, /*lang*/ "The lights are coming back on, try again in a moment." ); return; }
 		if ( cmd.Arg( 0 ) == "set" ) { Set( p, cmd ); return; }
 		if ( cmd.Arg( 0 ) == "remove" ) { Remove( p, cmd.Arg( 1 ) ); return; }
 		_targets.Remove( p.SteamId );
 		var aim = Aim( p, 6f );
 		if ( aim != null && (aim.Kind == "object" || aim.Kind == "building") )
 		{
-			if ( !MayLight( p, OwnerOf( aim.Target ) ) ) Reply( p, "This is not yours or your team's." );
+			if ( !MayLight( p, OwnerOf( aim.Target ) ) ) Reply( p, /*lang*/ "This is not yours or your team's." );
 			// a prop's light shines 24 units above it: this puts it 60 cm off the surface
 			else _targets[p.SteamId] = new BaseLightsTarget { Object = aim.Target, OnPiece = aim.Kind == "building", Lamp = aim.Point + aim.Normal * 24f - Vector3.Up * 24f };
 		}
@@ -245,11 +245,11 @@ public class BaseLights : RustPlugin
 	{
 		var target = TargetOf( p );
 		var meters = 0f;
-		if ( target == null || cmd.Args.Length < 5 || !float.TryParse( cmd.Args[3], out meters ) ) { Reply( p, "Look at something you built and type /light." ); return; }
+		if ( target == null || cmd.Args.Length < 5 || !float.TryParse( cmd.Args[3], out meters ) ) { Reply( p, /*lang*/ "Look at something you built and type /light." ); return; }
 		var light = On( target.Object );
 		if ( light == null )
 		{
-			if ( CountOf( p.SteamId ) >= _config.PerPlayer ) { Notify( p, $"You already have {_config.PerPlayer} lights" ); return; }
+			if ( CountOf( p.SteamId ) >= _config.PerPlayer ) { Notify( p, Lang.Msg( "You already have {0} lights", _config.PerPlayer ) ); return; }
 			_data.LastId++;
 			light = new BaseLight
 			{
@@ -269,7 +269,7 @@ public class BaseLights : RustPlugin
 		Window( p );
 	}
 
-	List<string> Colors() => new List<string> { "Warm", "Cold", "Red", "Blue", "Green", "Purple" };
+	List<string> Colors() => new List<string> { /*lang*/ "Warm", /*lang*/ "Cold", /*lang*/ "Red", /*lang*/ "Blue", /*lang*/ "Green", /*lang*/ "Purple" };
 
 	void Remove( RustPlayer p, string typed )
 	{
@@ -285,32 +285,37 @@ public class BaseLights : RustPlugin
 
 	void Window( RustPlayer p )
 	{
-		var menu = new PluginMenu { Title = "Base lights", Icon = "lightbulb", Color = "#ffb060", KeepOpen = true };
+		var menu = new PluginMenu { Title = /*lang*/ "Base lights", Icon = "lightbulb", Color = "#ffb060", KeepOpen = true };
 		var target = TargetOf( p );
 		if ( target != null )
 		{
 			var light = On( target.Object );
 			var seen = light != null ? light : new BaseLight();
 			menu.Color = ColorOf( seen.Color );
-			menu.Text = $"<b>{ItemOf( target.Object )}</b>";
-			menu.Fields.Add( new PluginMenuField { Id = "on", Label = "Light", Type = "toggle", Value = seen.On ? "1" : "0" } );
-			menu.Fields.Add( new PluginMenuField { Id = "color", Label = "Color", Type = "choice", Options = Colors(), Value = seen.Color } );
-			menu.Fields.Add( new PluginMenuField { Id = "meters", Label = "Reach (m)", Type = "slider", Min = 2, Max = _config.MaxMeters, Step = 1, Value = $"{Math.Min( seen.Meters, _config.MaxMeters ):0}" } );
-			menu.Fields.Add( new PluginMenuField { Id = "night", Label = "Only at night", Type = "toggle", Value = seen.NightOnly ? "1" : "0" } );
-			menu.Buttons.Add( new PluginMenuButton { Label = light != null ? "Apply" : "Place the light", Icon = "check", Command = "/light set {on} {color} {meters} {night}" } );
-			if ( light != null ) menu.Buttons.Add( new PluginMenuButton { Label = "Remove", Icon = "delete", Color = "#ff5a4d", Command = $"/light remove {light.Id}" } );
+			menu.Text = Lang.Msg( "<b>{0}</b>", Lang.Name( ItemOf( target.Object ) ) );
+			menu.Fields.Add( new PluginMenuField { Id = "on", Label = /*lang*/ "Light", Type = "toggle", Value = seen.On ? "1" : "0" } );
+			menu.Fields.Add( new PluginMenuField { Id = "color", Label = /*lang*/ "Color", Type = "choice", Options = Colors(), Value = seen.Color } );
+			menu.Fields.Add( new PluginMenuField { Id = "meters", Label = /*lang*/ "Reach (m)", Type = "slider", Min = 2, Max = _config.MaxMeters, Step = 1, Value = $"{Math.Min( seen.Meters, _config.MaxMeters ):0}" } );
+			menu.Fields.Add( new PluginMenuField { Id = "night", Label = /*lang*/ "Only at night", Type = "toggle", Value = seen.NightOnly ? "1" : "0" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = light != null ? /*lang*/ "Apply" : /*lang*/ "Place the light", Icon = "check", Command = "/light set {on} {color} {meters} {night}" } );
+			if ( light != null ) menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Remove", Icon = "delete", Color = "#ff5a4d", Command = $"/light remove {light.Id}" } );
 		}
-		else menu.Text = "Look at a wall, a ceiling or an object of your base and type <b>/light</b>.";
+		else menu.Text = /*lang*/ "Look at a wall, a ceiling or an object of your base and type <b>/light</b>.";
 		foreach ( var l in _data.Lights )
 		{
 			if ( l.By != p.SteamId || !_carriers.ContainsKey( l.Id ) ) continue;
+			var color = Lang.Phrase( l.Color );
+			var reach = $"{l.Meters:0}";
+			var away = $"{Meters( p.WorldPosition, l.At ):#,0}";
+			var way = Lang.Phrase( Compass( p.WorldPosition, l.At ) );
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Label = l.Item, Description = $"{l.Color}, {l.Meters:0} m{(l.NightOnly ? ", at night" : "")}{(l.On ? "" : ", off")}. {Meters( p.WorldPosition, l.At ):#,0} m {Compass( p.WorldPosition, l.At )}",
-				Note = "Remove", Icon = "lightbulb", Color = ColorOf( l.Color ), Group = "Your lights", Command = $"/light remove {l.Id}",
+				Label = l.Item, Description = l.NightOnly ? (l.On ? Lang.Msg( "{0}, {1} m, at night. {2} m {3}", color, reach, away, way ) : Lang.Msg( "{0}, {1} m, at night, off. {2} m {3}", color, reach, away, way ))
+					: l.On ? Lang.Msg( "{0}, {1} m. {2} m {3}", color, reach, away, way ) : Lang.Msg( "{0}, {1} m, off. {2} m {3}", color, reach, away, way ),
+				Note = /*lang*/ "Remove", Icon = "lightbulb", Color = ColorOf( l.Color ), Group = /*lang*/ "Your lights", Command = $"/light remove {l.Id}",
 			} );
 		}
-		menu.Footer = $"{CountOf( p.SteamId )} / {_config.PerPlayer} lights";
+		menu.Footer = Lang.Msg( "{0} / {1} lights", CountOf( p.SteamId ), _config.PerPlayer );
 		ShowMenu( p, menu );
 	}
 }

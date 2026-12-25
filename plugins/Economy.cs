@@ -44,19 +44,20 @@ public class EconomyConfig
 	public long GatherPer100 { get; set; } = 4;
 	/// <summary>Money for killing another player.</summary>
 	public long KillReward { get; set; } = 30;
+	// each category is marked once for the translations: the others are the same word
 	public List<ShopItem> Shop { get; set; } = new List<ShopItem>
 	{
-		S( "Wood", 500, 40, 10, "Resources" ), S( "Stones", 500, 50, 12, "Resources" ), S( "Metal Fragments", 100, 60, 15, "Resources" ),
+		S( "Wood", 500, 40, 10, /*lang*/ "Resources" ), S( "Stones", 500, 50, 12, "Resources" ), S( "Metal Fragments", 100, 60, 15, "Resources" ),
 		S( "Low Quality Metal", 20, 90, 25, "Resources" ), S( "Sulfur", 100, 70, 18, "Resources" ), S( "Cloth", 50, 45, 10, "Resources" ),
 		S( "Leather", 30, 45, 10, "Resources" ), S( "Gunpowder", 50, 120, 30, "Resources" ),
-		S( "Hunting Bow", 1, 60, 0, "Weapons" ), S( "Pipe Shotgun", 1, 150, 0, "Weapons" ), S( "Revolver", 1, 220, 0, "Weapons" ),
+		S( "Hunting Bow", 1, 60, 0, /*lang*/ "Weapons" ), S( "Pipe Shotgun", 1, 150, 0, "Weapons" ), S( "Revolver", 1, 220, 0, "Weapons" ),
 		S( "P250", 1, 350, 0, "Weapons" ), S( "MP5A4", 1, 900, 0, "Weapons" ), S( "M4", 1, 1500, 0, "Weapons" ),
-		S( "Arrow", 20, 30, 0, "Ammo" ), S( "Shotgun Shells", 20, 60, 0, "Ammo" ), S( "9mm Ammo", 50, 90, 0, "Ammo" ), S( "556 Ammo", 50, 140, 0, "Ammo" ),
-		S( "Bandage", 5, 25, 0, "Medical" ), S( "Small Medkit", 3, 60, 0, "Medical" ), S( "Large Medkit", 2, 110, 0, "Medical" ),
+		S( "Arrow", 20, 30, 0, /*lang*/ "Ammo" ), S( "Shotgun Shells", 20, 60, 0, "Ammo" ), S( "9mm Ammo", 50, 90, 0, "Ammo" ), S( "556 Ammo", 50, 140, 0, "Ammo" ),
+		S( "Bandage", 5, 25, 0, /*lang*/ "Medical" ), S( "Small Medkit", 3, 60, 0, "Medical" ), S( "Large Medkit", 2, 110, 0, "Medical" ),
 		S( "Anti-Radiation Pills", 5, 50, 0, "Medical" ), S( "Cooked Chicken Breast", 5, 25, 0, "Medical" ),
-		S( "Hatchet", 1, 80, 0, "Tools" ), S( "Pick Axe", 1, 120, 0, "Tools" ), S( "Sleeping Bag", 1, 30, 0, "Tools" ),
+		S( "Hatchet", 1, 80, 0, /*lang*/ "Tools" ), S( "Pick Axe", 1, 120, 0, "Tools" ), S( "Sleeping Bag", 1, 30, 0, "Tools" ),
 		S( "Camp Fire", 1, 20, 0, "Tools" ), S( "Furnace", 1, 150, 0, "Tools" ), S( "Wood Storage Box", 1, 40, 0, "Tools" ),
-		S( "Wood Planks", 20, 50, 0, "Building" ), S( "Wooden Door", 1, 60, 0, "Building" ), S( "Metal Door", 1, 250, 0, "Building" ),
+		S( "Wood Planks", 20, 50, 0, /*lang*/ "Building" ), S( "Wooden Door", 1, 60, 0, "Building" ), S( "Metal Door", 1, 250, 0, "Building" ),
 		S( "Explosive Charge", 1, 2500, 0, "Building" ),
 	};
 
@@ -86,7 +87,7 @@ public class Economy : RustPlugin
 {
 	const long MaxAmount = 1_000_000_000;
 
-	public override string Description => "Money earned by playing, gathering and kills, a shop to buy and sell, payments between players. /eco";
+	public override string Description => /*lang*/ "Money earned by playing, gathering and kills, a shop to buy and sell, payments between players. /eco";
 
 	EconomyConfig _config;
 	EconomyData _data;
@@ -107,12 +108,12 @@ public class Economy : RustPlugin
 		_config = LoadConfig<EconomyConfig>();
 		_data = LoadData<EconomyData>();
 		_nextPayday = RealTime.Now + PaydaySeconds();
-		AddCommand( "eco", OnEco, "Your money and the economy menu", false, "[settings | give | take | set]" );
-		AddTile( new PluginTile { Label = "Shop", Command = "/shop", Icon = "storefront", Category = "Money", Description = "Buy, sell and pay" } );
-		AddPlayerAction( "Pay", "/pay {id}", "payments" );
-		AddCommand( "shop", OnShop, "Buy items" );
-		AddCommand( "sell", OnSell, "Sell items to the shop" );
-		AddCommand( "pay", OnPay, "Send money to a player", false, "<player> <amount>" );
+		AddCommand( "eco", OnEco, /*lang*/ "Your money and the economy menu", false, "[settings | give | take | set]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Shop", Command = "/shop", Icon = "storefront", Category = "Money", Description = /*lang*/ "Buy, sell and pay" } );
+		AddPlayerAction( /*lang*/ "Pay", "/pay {id}", "payments" );
+		AddCommand( "shop", OnShop, /*lang*/ "Buy items" );
+		AddCommand( "sell", OnSell, /*lang*/ "Sell items to the shop" );
+		AddCommand( "pay", OnPay, /*lang*/ "Send money to a player", false, "<player> <amount>" );
 		if ( _config.CashItem != "" && ItemImage( _config.CashItem ) == "" )
 		{
 			Log.Warning( $"[Economy] no item called '{_config.CashItem}': no cash" );
@@ -120,20 +121,26 @@ public class Economy : RustPlugin
 		}
 		if ( _config.CashItem != "" )
 		{
-			AddCommand( "withdraw", OnWithdraw, "Take money out as cash", false, "<amount>" );
-			AddCommand( "deposit", OnDeposit, "Put your cash on your balance", false, "[amount]" );
+			AddCommand( "withdraw", OnWithdraw, /*lang*/ "Take money out as cash", false, "<amount>" );
+			AddCommand( "deposit", OnDeposit, /*lang*/ "Put your cash on your balance", false, "[amount]" );
 		}
-		AddCommand( "balance", c => Reply( c.Player, $"You have <b>{Money( Balance( c.Player ) )}</b>." ), "Your balance" );
-		AddCommand( "richest", c => Richest( c.Player ), "The ten richest players" );
+		AddCommand( "balance", c => Reply( c.Player, Lang.Msg( "You have <b>{0}</b>.", Money( Balance( c.Player ) ) ) ), /*lang*/ "Your balance" );
+		AddCommand( "richest", c => Richest( c.Player ), /*lang*/ "The ten richest players" );
 		foreach ( var p in Players ) Welcome( p );
-		// payday and the HUD every 10 s, the file at most every 30 s
+		// payday and the HUD every 10 s
 		Every( 10f, Tick );
-		Every( 30f, () => { if ( _dirty ) { _dirty = false; SaveData( _data ); } } );
+		Every( 300f, SaveLater );   // an island that is not saved has no OnWorldSave
 	}
 
-	public override void OnUnloaded()
+	/// <summary>With the inventories: after a crash, what was sold and the money it paid are of the same minute.</summary>
+	public override void OnWorldSave() => SaveLater();
+	public override void OnUnloaded() => SaveLater();
+
+	void SaveLater()
 	{
-		if ( _dirty ) SaveData( _data );
+		if ( !_dirty ) return;
+		_dirty = false;
+		SaveData( _data );
 	}
 
 	public override void OnPlayerConnected( RustPlayer player ) => Welcome( player );
@@ -142,7 +149,7 @@ public class Economy : RustPlugin
 	{
 		if ( !_data.Balances.ContainsKey( p.SteamId ) ) { _data.Balances[p.SteamId] = _config.StartingBalance; _dirty = true; }
 		_data.Names[p.SteamId] = p.DisplayName;
-		SetButton( p, "shop", "Shop", "/shop" );   // keys 1 to 4 are taken by Creative, Give, Remover/Arena and Kits
+		SetButton( p, "shop", /*lang*/ "Shop", "/shop" );   // keys 1 to 4 are taken by Creative, Give, Remover/Arena and Kits
 		Hud( p );
 	}
 
@@ -211,7 +218,7 @@ public class Economy : RustPlugin
 			foreach ( var p in Players )
 			{
 				Add( p, _config.PaydayAmount );
-				Notify( p, new PluginNotice { Title = "Payday", Text = $"+{Money( _config.PaydayAmount )}", Icon = "payments", Color = "#ccff00", Sound = Prefs( p ).Sound ? "plugin_coin" : "", Seconds = 4f } );
+				Notify( p, new PluginNotice { Title = /*lang*/ "Payday", Text = $"+{Money( _config.PaydayAmount )}", Icon = "payments", Color = "#ccff00", Sound = Prefs( p ).Sound ? "plugin_coin" : "", Seconds = 4f } );
 			}
 		}
 		foreach ( var p in Players ) Hud( p );
@@ -254,7 +261,7 @@ public class Economy : RustPlugin
 		if ( _kills.ContainsKey( key ) && RealTime.Now - _kills[key] < 1800f ) return;
 		_kills[key] = RealTime.Now;
 		Add( killer, _config.KillReward );
-		Notify( killer, new PluginNotice { Title = $"+{Money( _config.KillReward )}", Text = $"Killed {player.DisplayName}", Icon = "payments", Color = "#ccff00", Sound = "plugin_coin", Seconds = 4f } );
+		Notify( killer, new PluginNotice { Title = $"+{Money( _config.KillReward )}", Text = Lang.Msg( "Killed {0}", player.DisplayName ), Icon = "payments", Color = "#ccff00", Sound = "plugin_coin", Seconds = 4f } );
 	}
 
 	// ------------------------------------------------------------------ menus
@@ -264,25 +271,25 @@ public class Economy : RustPlugin
 	{
 		var tabs = new List<PluginMenuButton>
 		{
-			new PluginMenuButton { Label = "Shop", Icon = "storefront", Command = "/shop", Selected = on == "shop" },
-			new PluginMenuButton { Label = "Sell", Icon = "sell", Command = "/sell", Selected = on == "sell" },
-			new PluginMenuButton { Label = "Pay", Icon = "send", Command = "/pay", Selected = on == "pay" },
+			new PluginMenuButton { Label = /*lang*/ "Shop", Icon = "storefront", Command = "/shop", Selected = on == "shop" },
+			new PluginMenuButton { Label = /*lang*/ "Sell", Icon = "sell", Command = "/sell", Selected = on == "sell" },
+			new PluginMenuButton { Label = /*lang*/ "Pay", Icon = "send", Command = "/pay", Selected = on == "pay" },
 		};
-		if ( _config.CashItem != "" ) tabs.Add( new PluginMenuButton { Label = "Cash", Icon = "local_atm", Command = "/withdraw", Selected = on == "cash" } );
-		tabs.Add( new PluginMenuButton { Label = "Richest", Icon = "emoji_events", Command = "/richest", Selected = on == "richest" } );
-		tabs.Add( new PluginMenuButton { Label = "Settings", Icon = "settings", Command = "/eco settings", Selected = on == "settings" } );
+		if ( _config.CashItem != "" ) tabs.Add( new PluginMenuButton { Label = /*lang*/ "Cash", Icon = "local_atm", Command = "/withdraw", Selected = on == "cash" } );
+		tabs.Add( new PluginMenuButton { Label = /*lang*/ "Richest", Icon = "emoji_events", Command = "/richest", Selected = on == "richest" } );
+		tabs.Add( new PluginMenuButton { Label = /*lang*/ "Settings", Icon = "settings", Command = "/eco settings", Selected = on == "settings" } );
 		return tabs;
 	}
 
 	PluginMenu Window( RustPlayer p, string tab, string text )
 	{
-		var menu = new PluginMenu { Title = "Economy", Icon = "payments", Color = "#ccff00", Wide = true, Tabs = Tabs( tab ), Text = text, KeepOpen = true };
-		menu.Stats.Add( new PluginMenuStat { Label = "Balance", Value = Money( Balance( p ) ), Icon = "account_balance_wallet", Color = "#ccff00" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Economy", Icon = "payments", Color = "#ccff00", Wide = true, Tabs = Tabs( tab ), Text = text, KeepOpen = true };
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Balance", Value = Money( Balance( p ) ), Icon = "account_balance_wallet", Color = "#ccff00" } );
 		var rank = 1;
 		foreach ( var id in _data.Balances.Keys ) if ( _data.Balances[id] > Balance( p ) ) rank++;
-		menu.Stats.Add( new PluginMenuStat { Label = "Rank", Value = $"#{rank}", Icon = "leaderboard" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Rank", Value = $"#{rank}", Icon = "leaderboard" } );
 		if ( _config.PaydayAmount > 0 )
-			menu.Stats.Add( new PluginMenuStat { Label = $"Payday in {(int)Math.Max( 1f, MathF.Ceiling( (_nextPayday - RealTime.Now) / 60f ) )} min", Value = $"+{Money( _config.PaydayAmount )}", Icon = "schedule" } );
+			menu.Stats.Add( new PluginMenuStat { Label = Lang.Msg( "Payday in {0} min", (int)Math.Max( 1f, MathF.Ceiling( (_nextPayday - RealTime.Now) / 60f ) ) ), Value = $"+{Money( _config.PaydayAmount )}", Icon = "schedule" } );
 		return menu;
 	}
 
@@ -297,7 +304,7 @@ public class Economy : RustPlugin
 			Settings( p );
 			return;
 		}
-		if ( !IsAdmin( p ) ) { Reply( p, "/eco give, take and set are for admins." ); return; }
+		if ( !IsAdmin( p ) ) { Reply( p, /*lang*/ "/eco give, take and set are for admins." ); return; }
 		var target = cmd.Args.Length > 2 ? FindPlayer( NameIn( cmd.Args, 1 ) ) : null;
 		// set also takes 0; a missing or wrong amount never touches the balance
 		var amount = cmd.Args.Length > 2 ? (cmd.Arg( 0 ) == "set" && cmd.Args[cmd.Args.Length - 1] == "0" ? 0 : ParseAmount( cmd.Args[cmd.Args.Length - 1] )) : -1;
@@ -306,7 +313,7 @@ public class Economy : RustPlugin
 		else if ( cmd.Arg( 0 ) == "take" ) Add( target, -amount );
 		else if ( cmd.Arg( 0 ) == "set" ) Add( target, amount - Balance( target ) );
 		else { Reply( p, "/eco give|take|set <player> <amount>" ); return; }
-		Reply( p, $"{target.DisplayName} now has <b>{Money( Balance( target ) )}</b>." );
+		Reply( p, Lang.Msg( "{0} now has <b>{1}</b>.", target.DisplayName, Money( Balance( target ) ) ) );
 	}
 
 	/// <summary>Saved at once, and the HUD follows without waiting for the next tick.</summary>
@@ -325,18 +332,18 @@ public class Economy : RustPlugin
 	void Settings( RustPlayer p )
 	{
 		var prefs = Prefs( p );
-		var menu = Window( p, "settings", "Only for you. Saved for your next visits." );
-		menu.Buttons.Add( Switch( "Balance", "Your money in the top right corner", "money", prefs.Balance ) );
+		var menu = Window( p, "settings", /*lang*/ "Only for you. Saved for your next visits." );
+		menu.Buttons.Add( Switch( /*lang*/ "Balance", /*lang*/ "Your money in the top right corner", "money", prefs.Balance ) );
 		if ( _config.PaydayAmount > 0 )
 		{
-			menu.Buttons.Add( Switch( "Payday bar", "Fills up to the next payday, in the top right corner", "bar", prefs.Bar ) );
-			menu.Buttons.Add( Switch( "Payday sound", "The coins when you are paid", "sound", prefs.Sound ) );
+			menu.Buttons.Add( Switch( /*lang*/ "Payday bar", /*lang*/ "Fills up to the next payday, in the top right corner", "bar", prefs.Bar ) );
+			menu.Buttons.Add( Switch( /*lang*/ "Payday sound", /*lang*/ "The coins when you are paid", "sound", prefs.Sound ) );
 		}
 		ShowMenu( p, menu );
 	}
 
 	static PluginMenuButton Switch( string label, string about, string part, bool on ) =>
-		new PluginMenuButton { Label = label, Description = about, Icon = on ? "check_box" : "check_box_outline_blank", Note = on ? "On" : "Off", Command = $"/eco {part} {(on ? "off" : "on")}", Selected = on };
+		new PluginMenuButton { Label = label, Description = about, Icon = on ? "check_box" : "check_box_outline_blank", Note = on ? /*lang*/ "On" : /*lang*/ "Off", Command = $"/eco {part} {(on ? "off" : "on")}", Selected = on };
 
 	void OnShop( ChatCommand cmd )
 	{
@@ -363,42 +370,42 @@ public class Economy : RustPlugin
 				var poor = balance < s.Price;
 				menu.Buttons.Add( new PluginMenuButton
 				{
-					Label = s.Amount > 1 ? $"{s.Amount} x {s.Item}" : s.Item,
+					Label = s.Amount > 1 ? Lang.Msg( "{0} x {1}", s.Amount, Lang.Name( s.Item ) ) : s.Item,
 					Note = Money( s.Price ),
 					Item = s.Item,
 					Group = category,
 					Command = $"/shop buy {i}",
 					Disabled = poor,
 					Color = poor ? "" : "#ccff00",
-					Tooltip = poor ? $"{Money( s.Price - balance )} more needed" : $"Buy {s.Amount} x {s.Item} for {Money( s.Price )}",
+					Tooltip = poor ? Lang.Msg( "{0} more needed", Money( s.Price - balance ) ) : Lang.Msg( "Buy {0} x {1} for {2}", s.Amount, Lang.Name( s.Item ), Money( s.Price ) ),
 				} );
 			}
-		if ( menu.Buttons.Count == 0 ) menu.Text = "The shop sells nothing yet.";
+		if ( menu.Buttons.Count == 0 ) menu.Text = /*lang*/ "The shop sells nothing yet.";
 		ShowMenu( p, menu );
 	}
 
 	void Buy( RustPlayer p, string index )
 	{
-		if ( !int.TryParse( index, out var i ) || i < 0 || i >= _config.Shop.Count || _config.Shop[i].Price <= 0 ) { Reply( p, "No such item in the shop." ); return; }
+		if ( !int.TryParse( index, out var i ) || i < 0 || i >= _config.Shop.Count || _config.Shop[i].Price <= 0 ) { Reply( p, /*lang*/ "No such item in the shop." ); return; }
 		var s = _config.Shop[i];
-		if ( p.IsDead ) { Reply( p, "Respawn first." ); return; }
-		if ( Playing( p ) != "" ) { Notify( p, "Not during a game" ); return; }
-		if ( Balance( p ) < s.Price ) { Notify( p, $"Not enough money: {Money( s.Price )}" ); Shop( p ); return; }
+		if ( p.IsDead ) { Reply( p, /*lang*/ "Respawn first." ); return; }
+		if ( Playing( p ) != "" ) { Notify( p, /*lang*/ "Not during a game" ); return; }
+		if ( Balance( p ) < s.Price ) { Notify( p, Lang.Msg( "Not enough money: {0}", Money( s.Price ) ) ); Shop( p ); return; }
 		Add( p, -s.Price );
 		var left = Give( p, s.Item, s.Amount );
 		// a full inventory: what did not fit is paid back
 		if ( left > 0 ) Add( p, s.Price * left / s.Amount );
-		if ( left >= s.Amount ) Notify( p, "Your inventory is full" );
-		else Notify( p, new PluginNotice { Title = $"{s.Amount - left} x {s.Item}", Text = $"Bought for {Money( s.Price - s.Price * left / s.Amount )}", Icon = s.Item, Color = "#ccff00", Sound = "plugin_cash", Seconds = 3f, Id = "shop" } );
+		if ( left >= s.Amount ) Notify( p, /*lang*/ "Your inventory is full" );
+		else Notify( p, new PluginNotice { Title = Lang.Msg( "{0} x {1}", s.Amount - left, Lang.Name( s.Item ) ), Text = Lang.Msg( "Bought for {0}", Money( s.Price - s.Price * left / s.Amount ) ), Icon = s.Item, Color = "#ccff00", Sound = "plugin_cash", Seconds = 3f, Id = "shop" } );
 		Shop( p );
 	}
 
 	void OnSell( ChatCommand cmd )
 	{
 		var p = cmd.Player;
-		if ( cmd.Args.Length > 0 && Playing( p ) != "" ) { Notify( p, "Not during a game" ); return; }
+		if ( cmd.Args.Length > 0 && Playing( p ) != "" ) { Notify( p, /*lang*/ "Not during a game" ); return; }
 		if ( cmd.Args.Length > 0 ) { Sell( p, cmd.Arg( 0 ), cmd.Arg( 1 ) == "all" ); return; }
-		var menu = Window( p, "sell", "A click sells one lot, <b>All</b> everything you carry of it." );
+		var menu = Window( p, "sell", /*lang*/ "A click sells one lot, <b>All</b> everything you carry of it." );
 		foreach ( var s in _config.Shop )
 		{
 			if ( s.SellPrice <= 0 ) continue;
@@ -407,8 +414,8 @@ public class Economy : RustPlugin
 			var lots = have / Math.Max( 1, s.Amount );
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Label = $"{s.Amount} x {s.Item}",
-				Description = $"You carry {have}",
+				Label = Lang.Msg( "{0} x {1}", s.Amount, Lang.Name( s.Item ) ),
+				Description = Lang.Msg( "You carry {0}", have ),
 				Note = $"+{Money( s.SellPrice )}",
 				Item = s.Item,
 				Command = $"/sell {index}",
@@ -416,20 +423,20 @@ public class Economy : RustPlugin
 				Color = lots > 0 ? "#ccff00" : "",
 			} );
 			if ( lots > 1 )
-				menu.Buttons.Add( new PluginMenuButton { Label = $"All {lots * s.Amount}", Note = $"+{Money( s.SellPrice * lots )}", Command = $"/sell {index} all", Item = s.Item } );
+				menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "All {0}", lots * s.Amount ), Note = $"+{Money( s.SellPrice * lots )}", Command = $"/sell {index} all", Item = s.Item } );
 		}
 		ShowMenu( p, menu );
 	}
 
 	void Sell( RustPlayer p, string index, bool all )
 	{
-		if ( !int.TryParse( index, out var i ) || i < 0 || i >= _config.Shop.Count || _config.Shop[i].SellPrice <= 0 ) { Reply( p, "The shop does not buy that." ); return; }
+		if ( !int.TryParse( index, out var i ) || i < 0 || i >= _config.Shop.Count || _config.Shop[i].SellPrice <= 0 ) { Reply( p, /*lang*/ "The shop does not buy that." ); return; }
 		var s = _config.Shop[i];
 		var amount = Math.Max( 1, s.Amount );
 		var lots = all ? CountItem( p, s.Item ) / amount : 1;
-		if ( lots <= 0 || !TakeItem( p, s.Item, lots * amount ) ) { Notify( p, $"You need {amount} x {s.Item}" ); return; }
+		if ( lots <= 0 || !TakeItem( p, s.Item, lots * amount ) ) { Notify( p, Lang.Msg( "You need {0} x {1}", amount, Lang.Name( s.Item ) ) ); return; }
 		Add( p, s.SellPrice * lots );
-		Notify( p, new PluginNotice { Title = $"+{Money( s.SellPrice * lots )}", Text = $"Sold {lots * amount} x {s.Item}", Icon = s.Item, Color = "#ccff00", Sound = "plugin_cash", Seconds = 3f, Id = "shop" } );
+		Notify( p, new PluginNotice { Title = $"+{Money( s.SellPrice * lots )}", Text = Lang.Msg( "Sold {0} x {1}", lots * amount, Lang.Name( s.Item ) ), Icon = s.Item, Color = "#ccff00", Sound = "plugin_cash", Seconds = 3f, Id = "shop" } );
 		OnSell( new ChatCommand { Player = p, Name = "sell", Args = new string[0] } );
 	}
 
@@ -441,25 +448,25 @@ public class Economy : RustPlugin
 			// the players online, or the one named, and an amount set once in the form: each button sends "/pay <id> <amount>"
 			var only = cmd.Args.Length == 1 ? FindPlayer( cmd.Args[0] ) : null;
 			var menu = Window( p, "pay", "" );
-			menu.Fields.Add( new PluginMenuField { Id = "amount", Label = "Amount", Hint = "Then click a player", Type = "number", Placeholder = "50" } );
+			menu.Fields.Add( new PluginMenuField { Id = "amount", Label = /*lang*/ "Amount", Hint = /*lang*/ "Then click a player", Type = "number", Placeholder = "50" } );
 			menu.Search = true;
 			foreach ( var other in Players )
-				if ( other != p && (only == null || other == only) ) menu.Buttons.Add( new PluginMenuButton { Label = other.DisplayName, Icon = "person", Command = $"/pay {other.SteamId} {{amount}}", Tooltip = $"Send to {other.DisplayName}" } );
-			if ( menu.Buttons.Count == 0 ) menu.Text = "Nobody else is online.";
+				if ( other != p && (only == null || other == only) ) menu.Buttons.Add( new PluginMenuButton { Label = other.DisplayName, Icon = "person", Command = $"/pay {other.SteamId} {{amount}}", Tooltip = Lang.Msg( "Send to {0}", other.DisplayName ) } );
+			if ( menu.Buttons.Count == 0 ) menu.Text = /*lang*/ "Nobody else is online.";
 			ShowMenu( p, menu );
 			return;
 		}
 		var name = NameIn( cmd.Args, 0 );
 		var target = FindPlayer( name );
 		var amount = ParseAmount( cmd.Args[cmd.Args.Length - 1] );
-		if ( target == null ) { Reply( p, $"Nobody online called <b>{name}</b>." ); return; }
-		if ( target == p ) { Reply( p, "You cannot pay yourself." ); return; }
-		if ( amount < 0 ) { Notify( p, "Type a whole amount above 0" ); return; }
-		if ( Balance( p ) < amount ) { Notify( p, $"You only have {Money( Balance( p ) )}" ); return; }
+		if ( target == null ) { Reply( p, Lang.Msg( "Nobody online called <b>{0}</b>.", name ) ); return; }
+		if ( target == p ) { Reply( p, /*lang*/ "You cannot pay yourself." ); return; }
+		if ( amount < 0 ) { Notify( p, /*lang*/ "Type a whole amount above 0" ); return; }
+		if ( Balance( p ) < amount ) { Notify( p, Lang.Msg( "You only have {0}", Money( Balance( p ) ) ) ); return; }
 		Add( p, -amount );
 		Add( target, amount );
-		Notify( p, new PluginNotice { Title = $"-{Money( amount )}", Text = $"Sent to {target.DisplayName}", Icon = "send", Color = "#ccff00" } );
-		Notify( target, new PluginNotice { Title = $"+{Money( amount )}", Text = $"From {p.DisplayName}", Icon = "payments", Color = "#ccff00", Sound = "plugin_coin" } );
+		Notify( p, new PluginNotice { Title = $"-{Money( amount )}", Text = Lang.Msg( "Sent to {0}", target.DisplayName ), Icon = "send", Color = "#ccff00" } );
+		Notify( target, new PluginNotice { Title = $"+{Money( amount )}", Text = Lang.Msg( "From {0}", p.DisplayName ), Icon = "payments", Color = "#ccff00", Sound = "plugin_coin" } );
 		CloseMenu( p );
 	}
 
@@ -468,19 +475,19 @@ public class Economy : RustPlugin
 	void Cash( RustPlayer p )
 	{
 		var carried = CountItem( p, _config.CashItem );
-		var menu = Window( p, "cash", "Cash can be handed over, stashed, lost and stolen. Your balance cannot." );
-		menu.Stats.Add( new PluginMenuStat { Label = "You carry", Value = Money( carried ), Icon = "local_atm" } );
-		menu.Fields.Add( new PluginMenuField { Id = "amount", Label = "Amount", Type = "number", Placeholder = "100" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Withdraw", Icon = "local_atm", Command = "/withdraw {amount}", Color = "#ccff00", Disabled = Balance( p ) <= 0 } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Deposit", Icon = "account_balance_wallet", Command = "/deposit {amount}", Disabled = carried <= 0 } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Deposit all", Icon = "account_balance_wallet", Note = Money( carried ), Command = "/deposit all", Disabled = carried <= 0 } );
+		var menu = Window( p, "cash", /*lang*/ "Cash can be handed over, stashed, lost and stolen. Your balance cannot." );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "You carry", Value = Money( carried ), Icon = "local_atm" } );
+		menu.Fields.Add( new PluginMenuField { Id = "amount", Label = /*lang*/ "Amount", Type = "number", Placeholder = "100" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Withdraw", Icon = "local_atm", Command = "/withdraw {amount}", Color = "#ccff00", Disabled = Balance( p ) <= 0 } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Deposit", Icon = "account_balance_wallet", Command = "/deposit {amount}", Disabled = carried <= 0 } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Deposit all", Icon = "account_balance_wallet", Note = Money( carried ), Command = "/deposit all", Disabled = carried <= 0 } );
 		ShowMenu( p, menu );
 	}
 
 	bool CanCash( RustPlayer p )
 	{
-		if ( p.IsDead ) { Reply( p, "Respawn first." ); return false; }
-		if ( Playing( p ) != "" ) { Notify( p, "Not during a game" ); return false; }
+		if ( p.IsDead ) { Reply( p, /*lang*/ "Respawn first." ); return false; }
+		if ( Playing( p ) != "" ) { Notify( p, /*lang*/ "Not during a game" ); return false; }
 		return true;
 	}
 
@@ -500,13 +507,13 @@ public class Economy : RustPlugin
 		if ( cmd.Args.Length == 0 ) { Cash( p ); return; }
 		if ( !CanCash( p ) ) return;
 		var amount = ParseAmount( cmd.Arg( 0 ) );
-		if ( amount < 0 ) { Notify( p, "Type a whole amount above 0" ); return; }
-		if ( Balance( p ) < amount ) { Notify( p, $"You only have {Money( Balance( p ) )}" ); return; }
+		if ( amount < 0 ) { Notify( p, /*lang*/ "Type a whole amount above 0" ); return; }
+		if ( Balance( p ) < amount ) { Notify( p, Lang.Msg( "You only have {0}", Money( Balance( p ) ) ) ); return; }
 		Add( p, -amount );
 		var left = Give( p, _config.CashItem, (int)amount );
 		if ( left > 0 ) Add( p, left );   // what did not fit stays on the balance
-		if ( left >= amount ) { Notify( p, "Your inventory is full" ); return; }
-		Cashed( p, $"{Money( amount - left )} in cash", left > 0 ? "Your inventory is full" : "Taken from your balance" );
+		if ( left >= amount ) { Notify( p, /*lang*/ "Your inventory is full" ); return; }
+		Cashed( p, Lang.Msg( "{0} in cash", Money( amount - left ) ), left > 0 ? /*lang*/ "Your inventory is full" : /*lang*/ "Taken from your balance" );
 	}
 
 	void OnDeposit( ChatCommand cmd )
@@ -515,13 +522,13 @@ public class Economy : RustPlugin
 		if ( !CanCash( p ) ) return;
 		var carried = CountItem( p, _config.CashItem );
 		var amount = cmd.Args.Length == 0 || cmd.Arg( 0 ) == "all" ? carried : ParseAmount( cmd.Arg( 0 ) );
-		if ( carried <= 0 ) { Notify( p, "You carry no cash" ); return; }
-		if ( amount < 0 ) { Notify( p, "Type a whole amount above 0" ); return; }
-		if ( amount > carried ) { Notify( p, $"You only carry {Money( carried )}" ); return; }
-		if ( Balance( p ) + amount > MaxAmount ) { Notify( p, $"A balance stops at {Money( MaxAmount )}" ); return; }
+		if ( carried <= 0 ) { Notify( p, /*lang*/ "You carry no cash" ); return; }
+		if ( amount < 0 ) { Notify( p, /*lang*/ "Type a whole amount above 0" ); return; }
+		if ( amount > carried ) { Notify( p, Lang.Msg( "You only carry {0}", Money( carried ) ) ); return; }
+		if ( Balance( p ) + amount > MaxAmount ) { Notify( p, Lang.Msg( "A balance stops at {0}", Money( MaxAmount ) ) ); return; }
 		if ( !TakeItem( p, _config.CashItem, (int)amount ) ) return;
 		Add( p, amount );
-		Cashed( p, $"+{Money( amount )}", "On your balance" );
+		Cashed( p, $"+{Money( amount )}", /*lang*/ "On your balance" );
 	}
 
 	void Richest( RustPlayer p )
@@ -541,7 +548,7 @@ public class Economy : RustPlugin
 			{
 				Label = $"{i + 1}.  {name}",
 				Icon = i == 0 ? "emoji_events" : "person",
-				Description = id == p.SteamId ? "You" : "\u200b",
+				Description = id == p.SteamId ? /*lang*/ "You" : "\u200b",
 				Bar = _data.Balances[top[0]] > 0 ? (float)_data.Balances[id] / _data.Balances[top[0]] : 0f,
 				Note = Money( _data.Balances[id] ),
 				Selected = id == p.SteamId,

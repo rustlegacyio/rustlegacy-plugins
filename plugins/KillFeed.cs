@@ -54,7 +54,7 @@ public class KillFeed : RustPlugin
 {
 	const string Accent = "#ff9a3c";
 
-	public override string Description => "Every PvP kill on screen with its weapon and distance, kill streaks and your stats. /killfeed";
+	public override string Description => /*lang*/ "Every PvP kill on screen with its weapon and distance, kill streaks and your stats. /killfeed";
 
 	KillFeedConfig _config;
 	KillFeedData _data;
@@ -74,8 +74,8 @@ public class KillFeed : RustPlugin
 	{
 		_config = LoadConfig<KillFeedConfig>();
 		_data = LoadData<KillFeedData>();
-		AddCommand( "killfeed", OnCommand, "Your kills, the best killers, the feed on or off", false, "[on | off | sound | top | shots]" );
-		AddTile( new PluginTile { Label = "Kill feed", Command = "/killfeed", Icon = "my_location", Category = "Fights and raids", Description = "Your kills, the best killers" } );
+		AddCommand( "killfeed", OnCommand, /*lang*/ "Your kills, the best killers, the feed on or off", false, "[on | off | sound | top | shots]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Kill feed", Command = "/killfeed", Icon = "my_location", Category = "Fights and raids", Description = /*lang*/ "Your kills, the best killers" } );
 		Every( 30f, Save );
 	}
 
@@ -127,16 +127,16 @@ public class KillFeed : RustPlugin
 			if ( _lastKiller.ContainsKey( killer.SteamId ) && _lastKiller[killer.SteamId] == player.SteamId )
 			{
 				_lastKiller.Remove( killer.SteamId );
-				marks += "  <color=#9a9a9a>revenge</color>";
+				marks.Add( /*lang*/ "<color=#9a9a9a>revenge</color>" );
 			}
 			_lastKiller[player.SteamId] = killer.SteamId;
 			if ( _inARow.Count > 2000 ) _inARow.Clear();
 			_inARow.Remove( $"{player.SteamId} {killer.SteamId}" );
 			_inARow[pair] = Count( _inARow, pair ) + 1;
-			if ( _inARow[pair] == 3 ) marks += "  <color=#9a9a9a>domination</color>";
+			if ( _inARow[pair] == 3 ) marks.Add( /*lang*/ "<color=#9a9a9a>domination</color>" );
 		}
-		if ( streakLost >= 5 ) marks += $"  <color=#9a9a9a>ends a streak of {streakLost}</color>";
-		Line( killer.DisplayName, KillIcon( info ), player.DisplayName + marks, Accent, "" );
+		if ( streakLost >= 5 ) marks.Add( Lang.Msg( "<color=#9a9a9a>ends a streak of {0}</color>", streakLost ) );
+		Line( killer.DisplayName, KillIcon( info ), With( player.DisplayName, marks ), Accent, "" );
 
 		if ( mate || (_countedAt.ContainsKey( pair ) && RealTime.Now - _countedAt[pair] < _config.SameVictimMinutes * 60f) ) return;
 		if ( _countedAt.Count > 2000 ) _countedAt.Clear();
@@ -160,7 +160,7 @@ public class KillFeed : RustPlugin
 	{
 		// not the NPCs of a plugin (the arena's bots)
 		if ( !_config.ShowBots || bot.IsPluginNpc || killer == null || Secret( killer ) ) return;
-		Line( killer.DisplayName, KillIcon( info ), $"<color=#b0b0b0>{bot.DisplayName}</color>" + Marks( info, 0 ), Accent, "" );
+		Line( killer.DisplayName, KillIcon( info ), With( $"<color=#b0b0b0>{bot.DisplayName}</color>", Marks( info, 0 ) ), Accent, "" );
 	}
 
 	/// <summary>An AI survivor, an animal, a fall: only with their settings.</summary>
@@ -175,11 +175,11 @@ public class KillFeed : RustPlugin
 		}
 		if ( bot != null )
 		{
-			if ( _config.ShowBots && !bot.IsPluginNpc ) Line( bot.DisplayName, KillIcon( info ), player.DisplayName + Marks( info, 0 ), "#b0b0b0", "" );
+			if ( _config.ShowBots && !bot.IsPluginNpc ) Line( bot.DisplayName, KillIcon( info ), With( player.DisplayName, Marks( info, 0 ) ), "#b0b0b0", "" );
 			return;
 		}
 		if ( !_config.ShowOtherDeaths ) return;
-		var cause = animal != null && animal.Species != null ? animal.Species.Name : "Died";
+		var cause = animal != null && animal.Species != null ? animal.Species.Name : /*lang*/ "Died";
 		Line( cause, animal != null ? "pets" : "close", player.DisplayName, "#b0b0b0", "" );
 	}
 
@@ -192,13 +192,21 @@ public class KillFeed : RustPlugin
 	}
 
 	/// <summary>The distance and the headshot, after the victim's name.</summary>
-	string Marks( RustLegacy.DamageInfo info, int meters )
+	List<string> Marks( RustLegacy.DamageInfo info, int meters )
 	{
-		var marks = "";
-		if ( meters > _config.LongShot ) marks += $"  <color=#ffd200>{meters} m, long shot</color>";
-		else if ( meters > _config.DistanceFrom ) marks += $"  <color=#9a9a9a>{meters} m</color>";
-		if ( info.Bone != null && RustLegacy.BodyParts.Classify( info.Bone ) == RustLegacy.BodyPart.Head ) marks += "  <color=#ff5a4d>HS</color>";
+		var marks = new List<string>();
+		if ( meters > _config.LongShot ) marks.Add( Lang.Msg( "<color=#ffd200>{0} m, long shot</color>", meters ) );
+		else if ( meters > _config.DistanceFrom ) marks.Add( Lang.Msg( "<color=#9a9a9a>{0} m</color>", meters ) );
+		if ( info.Bone != null && RustLegacy.BodyParts.Classify( info.Bone ) == RustLegacy.BodyPart.Head ) marks.Add( /*lang*/ "<color=#ff5a4d>HS</color>" );
 		return marks;
+	}
+
+	/// <summary>A name and its marks, each in the language of who reads.</summary>
+	string With( string name, List<string> marks )
+	{
+		var text = name;
+		foreach ( var mark in marks ) text = Lang.Msg( "{0}  {1}", text, Lang.Phrase( mark ) );
+		return text;
 	}
 
 	string KillIcon( RustLegacy.DamageInfo info )
@@ -233,13 +241,13 @@ public class KillFeed : RustPlugin
 		if ( !_firstBlood && PlayerCount >= _config.FirstBloodPlayers )
 		{
 			_firstBlood = true;
-			Send( new PluginNotice { Id = "call", Style = "banner", Place = "top", Title = "First blood", Text = killer.DisplayName, Icon = "my_location", Color = "#ff5a4d", Seconds = 4f }, "plugin_streak_1" );
+			Send( new PluginNotice { Id = "call", Style = "banner", Place = "top", Title = /*lang*/ "First blood", Text = killer.DisplayName, Icon = "my_location", Color = "#ff5a4d", Seconds = 4f }, "plugin_streak_1" );
 		}
-		else if ( streak == 3 ) Line( killer.DisplayName, "local_fire_department", "3 in a row", "#ffd200", "plugin_streak_1" );
-		else if ( streak == 5 ) Line( killer.DisplayName, "local_fire_department", "5 in a row, rampage", "#ff9a3c", "plugin_streak_2" );
-		else if ( streak == 7 ) Line( killer.DisplayName, "local_fire_department", "7 in a row, unstoppable", "#ff5a4d", "plugin_streak_2" );
+		else if ( streak == 3 ) Line( killer.DisplayName, "local_fire_department", /*lang*/ "3 in a row", "#ffd200", "plugin_streak_1" );
+		else if ( streak == 5 ) Line( killer.DisplayName, "local_fire_department", /*lang*/ "5 in a row, rampage", "#ff9a3c", "plugin_streak_2" );
+		else if ( streak == 7 ) Line( killer.DisplayName, "local_fire_department", /*lang*/ "7 in a row, unstoppable", "#ff5a4d", "plugin_streak_2" );
 		else if ( streak == 10 )
-			Send( new PluginNotice { Id = "call", Style = "banner", Place = "top", Title = killer.DisplayName, Text = "10 kills without dying", Icon = "military_tech", Color = "#ffd200", Seconds = 6f }, "plugin_streak_3" );
+			Send( new PluginNotice { Id = "call", Style = "banner", Place = "top", Title = killer.DisplayName, Text = /*lang*/ "10 kills without dying", Icon = "military_tech", Color = "#ffd200", Seconds = 6f }, "plugin_streak_3" );
 	}
 
 	// ------------------------------------------------------------------ window
@@ -258,10 +266,10 @@ public class KillFeed : RustPlugin
 
 	PluginMenu Window( string tab )
 	{
-		var menu = new PluginMenu { Title = "Kill feed", Icon = "my_location", Color = Accent, Wide = true, KeepOpen = true };
-		menu.Tabs.Add( new PluginMenuButton { Label = "My stats", Icon = "person", Command = "/killfeed", Selected = tab == "" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Top killers", Icon = "emoji_events", Command = "/killfeed top", Selected = tab == "top" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Longest shots", Icon = "my_location", Command = "/killfeed shots", Selected = tab == "shots" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Kill feed", Icon = "my_location", Color = Accent, Wide = true, KeepOpen = true };
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "My stats", Icon = "person", Command = "/killfeed", Selected = tab == "" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Top killers", Icon = "emoji_events", Command = "/killfeed top", Selected = tab == "top" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Longest shots", Icon = "my_location", Command = "/killfeed shots", Selected = tab == "shots" } );
 		return menu;
 	}
 
@@ -270,15 +278,15 @@ public class KillFeed : RustPlugin
 	void Mine( RustPlayer p, KillFeedStats s )
 	{
 		var menu = Window( "" );
-		menu.Stats.Add( new PluginMenuStat { Label = "Kills", Value = $"{s.Kills:#,0}", Icon = "my_location" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Deaths", Value = $"{s.Deaths:#,0}", Icon = "close", Color = "#b0b0b0" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "K/D", Value = Ratio( s ), Icon = "leaderboard" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Best streak", Value = $"{s.BestStreak}", Icon = "local_fire_department", Color = "#ffd200" } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Records", Label = "Longest shot", Description = s.Longest > 0 ? s.LongestWeapon : "None yet", Note = s.Longest > 0 ? $"{s.Longest} m" : "", Item = s.LongestWeapon, Icon = "my_location" } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Records", Label = "Current streak", Description = "Kills since your last death", Note = $"{Count( _streaks, p.SteamId )}", Icon = "local_fire_department" } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "On your screen", Label = "Kill feed", Note = s.Hidden ? "Off" : "On", Icon = "my_location", Selected = !s.Hidden, Command = s.Hidden ? "/killfeed on" : "/killfeed off" } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "On your screen", Label = "Announcer sounds", Note = s.Muted ? "Off" : "On", Icon = "volume_up", Selected = !s.Muted, Command = "/killfeed sound" } );
-		menu.Footer = $"PvP only. Teammates do not count, nor the same player twice within {_config.SameVictimMinutes:0.#} min.";
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Kills", Value = $"{s.Kills:#,0}", Icon = "my_location" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Deaths", Value = $"{s.Deaths:#,0}", Icon = "close", Color = "#b0b0b0" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "K/D", Value = Ratio( s ), Icon = "leaderboard" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Best streak", Value = $"{s.BestStreak}", Icon = "local_fire_department", Color = "#ffd200" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Records", Label = /*lang*/ "Longest shot", Description = s.Longest > 0 ? s.LongestWeapon : /*lang*/ "None yet", Note = s.Longest > 0 ? Lang.Msg( "{0} m", s.Longest ) : "", Item = s.LongestWeapon, Icon = "my_location" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Records", Label = /*lang*/ "Current streak", Description = /*lang*/ "Kills since your last death", Note = $"{Count( _streaks, p.SteamId )}", Icon = "local_fire_department" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "On your screen", Label = /*lang*/ "Kill feed", Note = s.Hidden ? /*lang*/ "Off" : /*lang*/ "On", Icon = "my_location", Selected = !s.Hidden, Command = s.Hidden ? "/killfeed on" : "/killfeed off" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "On your screen", Label = /*lang*/ "Announcer sounds", Note = s.Muted ? /*lang*/ "Off" : /*lang*/ "On", Icon = "volume_up", Selected = !s.Muted, Command = "/killfeed sound" } );
+		menu.Footer = Lang.Msg( "PvP only. Teammates do not count, nor the same player twice within {0} min.", _config.SameVictimMinutes.ToString( "0.#" ) );
 		ShowMenu( p, menu );
 	}
 
@@ -300,15 +308,15 @@ public class KillFeed : RustPlugin
 			if ( top.Count > 10 ) top.RemoveAt( 10 );
 		}
 		var menu = Window( tab );
-		if ( top.Count == 0 ) menu.Text = "Nobody yet.";
+		if ( top.Count == 0 ) menu.Text = /*lang*/ "Nobody yet.";
 		for ( var i = 0; i < top.Count; i++ )
 		{
 			var s = _data.Players[top[i]];
 			menu.Buttons.Add( new PluginMenuButton
 			{
 				Label = $"{i + 1}.  {s.Name}",
-				Description = shots ? s.LongestWeapon : $"K/D {Ratio( s )}, best streak {s.BestStreak}",
-				Note = shots ? $"{s.Longest} m" : $"{s.Kills:#,0} kills",
+				Description = shots ? s.LongestWeapon : Lang.Msg( "K/D {0}, best streak {1}", Ratio( s ), s.BestStreak ),
+				Note = shots ? Lang.Msg( "{0} m", s.Longest ) : Lang.Msg( "{0} kills", s.Kills.ToString( "#,0" ) ),
 				Item = shots ? s.LongestWeapon : "",
 				Selected = top[i] == p.SteamId,
 				Color = i == 0 ? "#ffd700" : i == 1 ? "#c0c0c0" : i == 2 ? "#cd7f32" : "",

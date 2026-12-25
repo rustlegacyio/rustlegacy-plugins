@@ -39,7 +39,7 @@ public class Backpack : RustPlugin
 {
 	const string Brown = "#d9a566";
 
-	public override string Description => "12 to 36 more slots, dropped next to your bag when you die. /backpack";
+	public override string Description => /*lang*/ "12 to 36 more slots, dropped next to your bag when you die. /backpack";
 
 	BackpackConfig _config;
 	BackpackData _data;
@@ -55,8 +55,8 @@ public class Backpack : RustPlugin
 		_data = LoadData<BackpackData>();
 		RegisterPermission( "backpack.large" );
 		RegisterPermission( "backpack.huge" );
-		AddCommand( "backpack", OnBackpack, "Open your backpack" );
-		AddTile( new PluginTile { Label = "Backpack", Command = "/backpack", Icon = "backpack", Category = "Bases and friends" } );
+		AddCommand( "backpack", OnBackpack, /*lang*/ "Open your backpack" );
+		AddTile( new PluginTile { Label = /*lang*/ "Backpack", Command = "/backpack", Icon = "backpack", Category = "Bases and friends" } );
 		foreach ( var p in Players ) Welcome( p );
 		Every( 5f, CheckWipe );
 	}
@@ -66,7 +66,7 @@ public class Backpack : RustPlugin
 
 	void Welcome( RustPlayer p )
 	{
-		SetButton( p, "open", "Backpack", "/backpack" );
+		SetButton( p, "open", /*lang*/ "Backpack", "/backpack" );
 		Dress( p );
 	}
 
@@ -103,18 +103,18 @@ public class Backpack : RustPlugin
 		Close( p );
 		CheckWipe();
 		if ( p.IsDead ) return;
-		if ( Playing( p ) != "" ) { Notify( p, "No backpack during a game" ); return; }
-		if ( RoomOf( p ) != null ) { Notify( p, "Your backpack is on the main island" ); return; }   // a second island is another life
+		if ( Playing( p ) != "" ) { Notify( p, /*lang*/ "No backpack during a game" ); return; }
+		if ( RoomOf( p ) != null ) { Notify( p, /*lang*/ "Your backpack is on the main island" ); return; }   // a second island is another life
 		int blocked = 0;
 		int.TryParse( CallPlugin( "RaidBlock", "blocked", id ) ?? "0", out blocked );
 		if ( blocked > 0 )
 		{
-			Notify( p, new PluginNotice { Id = "blocked", Title = "Backpack", Text = $"Raid block: {blocked / 60}:{blocked % 60:00} left", Icon = "lock", Color = "#ff7a6b", Seconds = 4 } );
+			Notify( p, new PluginNotice { Id = "blocked", Title = /*lang*/ "Backpack", Text = Lang.Msg( "Raid block: {0} left", $"{blocked / 60}:{blocked % 60:00}" ), Icon = "lock", Color = "#ff7a6b", Seconds = 4 } );
 			return;
 		}
 		_count++;
 		_open[id] = $"{id}#{_count}";
-		if ( !OpenBox( p, _open[id], "Backpack", SlotsOf( id ), _data.Packs.ContainsKey( id ) ? _data.Packs[id] : null ) ) _open.Remove( id );
+		if ( !OpenBox( p, _open[id], /*lang*/ "Backpack", SlotsOf( id ), _data.Packs.ContainsKey( id ) ? _data.Packs[id] : null ) ) _open.Remove( id );
 		else PlaySound( p, "plugin_bag" );
 	}
 
@@ -140,7 +140,7 @@ public class Backpack : RustPlugin
 			// out of the data, then out of the box (it closes), then back in their hands
 			Close( player );
 			foreach ( var s in refused ) GiveBack( player, s );
-			Notify( player, new PluginNotice { Id = "banned", Title = "Backpack", Text = $"{refused[0].ToStack().Definition.DisplayTitle} does not go in it", Icon = "block", Color = "#ff7a6b", Seconds = 4 } );
+			Notify( player, new PluginNotice { Id = "banned", Title = /*lang*/ "Backpack", Text = Lang.Msg( "{0} does not go in it", Lang.Name( refused[0].ToStack().Definition.DisplayTitle ) ), Icon = "block", Color = "#ff7a6b", Seconds = 4 } );
 		}
 		Dress( player );
 	}
@@ -160,7 +160,7 @@ public class Backpack : RustPlugin
 		var stack = s.ToStack();
 		var left = p.Inventory.Give( stack.Definition, stack.Amount, stack );
 		if ( left <= 0 ) return;
-		var bag = SpawnLootBag( p.WorldPosition, "Backpack", "", 600f, 1 );
+		var bag = SpawnLootBag( p.WorldPosition, /*lang*/ "Backpack", "", 600f, 1 );
 		bag.SetSlot( 0, stack.WithAmount( left ) );
 	}
 
@@ -192,7 +192,7 @@ public class Backpack : RustPlugin
 		_data.Packs.Remove( id );
 		SaveData( _data );
 		// beside their own bag, not inside it
-		var bag = SpawnLootBag( position + new Vector3( 30f, 0f, 10f ), "Backpack", "woodland", Math.Max( 1f, _config.BagMinutes ) * 60f, Math.Max( 1, things.Count ) );
+		var bag = SpawnLootBag( position + new Vector3( 30f, 0f, 10f ), /*lang*/ "Backpack", "woodland", Math.Max( 1f, _config.BagMinutes ) * 60f, Math.Max( 1, things.Count ) );
 		if ( bag == null )
 		{
 			_data.Packs[id] = things;

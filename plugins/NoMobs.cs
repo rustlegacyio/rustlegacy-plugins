@@ -24,8 +24,8 @@ public class NoMobs : RustPlugin
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<NoMobsConfig>();
-		AddCommand( "mobs", OnMobs, "Which mobs spawn", true, "[zombie | mutant | animal] [on | off]" );
-		AddTile( new PluginTile { Label = "Mobs", Command = "/mobs", Icon = "pest_control", AdminOnly = true, Description = "Which mobs spawn" } );
+		AddCommand( "mobs", OnMobs, /*lang*/ "Which mobs spawn", true, "[zombie | mutant | animal] [on | off]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Mobs", Command = "/mobs", Icon = "pest_control", AdminOnly = true, Description = /*lang*/ "Which mobs spawn" } );
 		var removed = RemoveBlocked();
 		if ( removed > 0 ) Puts( $"removed {removed} mobs" );
 	}
@@ -47,6 +47,7 @@ public class NoMobs : RustPlugin
 		foreach ( var a in Scene.GetAllComponents<Animal>().ToList() )
 		{
 			if ( a == null || a.Species == null || Allowed( a.Species.Kind, a.Species.Name ) ) continue;
+			if ( RoomOf( a.GameObject ) != null || !string.IsNullOrEmpty( a.CustomSpecies ) ) continue;   // of another plugin: a mini-game, or a mob of its own
 			a.GameObject.Destroy();
 			removed++;
 		}
@@ -65,16 +66,17 @@ public class NoMobs : RustPlugin
 			if ( kind == "animal" ) _config.Animals = state == "on";
 			SaveConfig( _config );
 			var removed = RemoveBlocked();
-			Reply( p, state == "on" ? $"<b>{kind}s</b> spawn again (at their next respawn)." : $"<b>{kind}s</b> blocked, {removed} removed." );
+			var kinds = kind == "zombie" ? /*lang*/ "zombies" : kind == "mutant" ? /*lang*/ "mutants" : /*lang*/ "animals";
+			Reply( p, state == "on" ? Lang.Msg( "<b>{0}</b> spawn again (at their next respawn).", Lang.Phrase( kinds ) ) : Lang.Msg( "<b>{0}</b> blocked, {1} removed.", Lang.Phrase( kinds ), removed ) );
 		}
-		var menu = new PluginMenu { Title = "Mobs", Icon = "pest_control", Text = "Which mobs spawn. Those of a kind you turn off leave the island at once.", KeepOpen = true };
-		menu.Buttons.Add( Switch( "Zombies", "zombie", _config.Zombies ) );
-		menu.Buttons.Add( Switch( "Mutants", "mutant", _config.Mutants ) );
-		menu.Buttons.Add( Switch( "Wildlife", "animal", _config.Animals ) );
-		if ( _config.BlockedSpecies.Count > 0 ) menu.Footer = $"Blocked whatever their kind: {string.Join( ", ", _config.BlockedSpecies )} (plugins/config/NoMobs.json).";
+		var menu = new PluginMenu { Title = /*lang*/ "Mobs", Icon = "pest_control", Text = /*lang*/ "Which mobs spawn. Those of a kind you turn off leave the island at once.", KeepOpen = true };
+		menu.Buttons.Add( Switch( /*lang*/ "Zombies", "zombie", _config.Zombies ) );
+		menu.Buttons.Add( Switch( /*lang*/ "Mutants", "mutant", _config.Mutants ) );
+		menu.Buttons.Add( Switch( /*lang*/ "Wildlife", "animal", _config.Animals ) );
+		if ( _config.BlockedSpecies.Count > 0 ) menu.Footer = Lang.Msg( "Blocked whatever their kind: {0} (plugins/config/NoMobs.json).", string.Join( ", ", _config.BlockedSpecies ) );
 		ShowMenu( p, menu );
 	}
 
 	static PluginMenuButton Switch( string label, string kind, bool on ) =>
-		new PluginMenuButton { Label = label, Icon = on ? "check_box" : "check_box_outline_blank", Note = on ? "On" : "Off", Command = $"/mobs {kind} {(on ? "off" : "on")}", Selected = on };
+		new PluginMenuButton { Label = label, Icon = on ? "check_box" : "check_box_outline_blank", Note = on ? /*lang*/ "On" : /*lang*/ "Off", Command = $"/mobs {kind} {(on ? "off" : "on")}", Selected = on };
 }

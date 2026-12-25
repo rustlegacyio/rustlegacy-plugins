@@ -31,8 +31,8 @@ public class AlphaWolf : RustPlugin
 		mob.Loot.Add( new PluginMobLoot { Item = "Animal Fat", Min = 10, Max = 15 } );
 		mob.Loot.Add( new PluginMobLoot { Item = "Raw Chicken Breast", Min = 8, Max = 10 } );
 		DefineMob( mob );
-		AddCommand( "alpha", OnCommand, "The Alpha Wolf", true, "[clear]" );
-		AddTile( new PluginTile { Label = "Alpha Wolf", Command = "/alpha", Icon = "pets", AdminOnly = true, Description = "An Alpha Wolf where you look" } );
+		AddCommand( "alpha", OnCommand, /*lang*/ "The Alpha Wolf", true, "[clear]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Alpha Wolf", Command = "/alpha", Icon = "pets", AdminOnly = true, Description = /*lang*/ "An Alpha Wolf where you look" } );
 		Every( _config.EveryMinutes * 60f, Appear );
 	}
 
@@ -47,7 +47,7 @@ public class AlphaWolf : RustPlugin
 		var at = spot == null ? start : spot.Value;
 		_alpha = SpawnMob( "Alpha Wolf", at );
 		if ( _alpha == null ) return;
-		NotifyAll( new PluginNotice { Title = "Alpha Wolf", Text = $"Hunting near {MapCell( at )}", Icon = "pets", Color = "#ff6a4d", Sound = "plugin_alarm", Seconds = 8f } );
+		NotifyAll( new PluginNotice { Title = /*lang*/ "Alpha Wolf", Text = Lang.Msg( "Hunting near {0}", MapCell( at ) ), Icon = "pets", Color = "#ff6a4d", Sound = "plugin_alarm", Seconds = 8f } );
 	}
 
 	/// <summary>Its death may call a supply drop on the spot: whoever sees the plane can come and steal it.</summary>
@@ -55,7 +55,8 @@ public class AlphaWolf : RustPlugin
 	{
 		if ( species != "Alpha Wolf" ) return;
 		var drop = killer != null && Game.Random.Float( 0f, 1f ) < _config.AirdropChance;
-		if ( killer != null ) Broadcast( $"<b>{killer.DisplayName}</b> killed the <color=#ff6a4d>Alpha Wolf</color> in <b>{MapCell( position )}</b>{(drop ? ": a supply drop is on its way there" : "")}." );
+		if ( killer != null ) Broadcast( drop ? Lang.Msg( "<b>{0}</b> killed the <color=#ff6a4d>Alpha Wolf</color> in <b>{1}</b>: a supply drop is on its way there.", killer.DisplayName, MapCell( position ) )
+			: Lang.Msg( "<b>{0}</b> killed the <color=#ff6a4d>Alpha Wolf</color> in <b>{1}</b>.", killer.DisplayName, MapCell( position ) ) );
 		if ( drop ) CallAirdrop( position );
 	}
 
@@ -64,13 +65,13 @@ public class AlphaWolf : RustPlugin
 		var p = cmd.Player;
 		if ( cmd.Arg( 0 ) == "clear" )
 		{
-			Reply( p, Alive ? "Alpha Wolf removed." : "There is no Alpha Wolf." );
+			Reply( p, Alive ? /*lang*/ "Alpha Wolf removed." : /*lang*/ "There is no Alpha Wolf." );
 			if ( Alive ) _alpha.GameObject.Destroy();
 			return;
 		}
-		if ( Alive ) { Reply( p, $"One is already out, near {MapCell( _alpha.WorldPosition )}. /alpha clear removes it." ); return; }
+		if ( Alive ) { Reply( p, Lang.Msg( "One is already out, near {0}. /alpha clear removes it.", MapCell( _alpha.WorldPosition ) ) ); return; }
 		var forward = p.Controller.EyeAngles.ToRotation().Forward.WithZ( 0f ).Normal;
 		_alpha = SpawnMob( "Alpha Wolf", p.WorldPosition + forward * 400f + Vector3.Up * 20f );
-		Reply( p, _alpha != null ? "Alpha Wolf spawned in front of you." : "Could not spawn it (see the console)." );
+		Reply( p, _alpha != null ? /*lang*/ "Alpha Wolf spawned in front of you." : /*lang*/ "Could not spawn it (see the console)." );
 	}
 }

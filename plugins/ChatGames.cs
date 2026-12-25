@@ -67,7 +67,7 @@ public class ChatGames : RustPlugin
 {
 	const string Accent = "#ccff00";
 
-	public override string Description => "Small games to win in the chat: math, mixed up words, a hidden number, a quiz. /game";
+	public override string Description => /*lang*/ "Small games to win in the chat: math, mixed up words, a hidden number, a quiz. /game";
 
 	ChatGamesConfig _config;
 	ChatGamesData _data;
@@ -88,15 +88,15 @@ public class ChatGames : RustPlugin
 	int _high;
 	bool _narrowed;
 
-	public override string TileNote( RustPlayer player ) => _game != "" ? "On now" : "";
+	public override string TileNote( RustPlayer player ) => _game != "" ? /*lang*/ "On now" : "";
 
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<ChatGamesConfig>();
 		_config.Seconds = Math.Clamp( _config.Seconds, 10, 300 );
 		_data = LoadData<ChatGamesData>();
-		AddCommand( "game", OnGame, "Chat games: the best players" );
-		AddTile( new PluginTile { Label = "Chat games", Command = "/game", Icon = "forum", Category = "Play", Description = "The best players" } );
+		AddCommand( "game", OnGame, /*lang*/ "Chat games: the best players" );
+		AddTile( new PluginTile { Label = /*lang*/ "Chat games", Command = "/game", Icon = "forum", Category = "Play", Description = /*lang*/ "The best players" } );
 		Every( 1f, Tick );
 		Every( 10f, PayOwed );
 		if ( _config.EveryMinutes <= 0f ) return;
@@ -113,8 +113,8 @@ public class ChatGames : RustPlugin
 	{
 		var p = cmd.Player;
 		if ( cmd.Arg( 0 ) != "start" ) { Board( p ); return; }
-		if ( !IsAdmin( p ) ) { Reply( p, "/game start is for admins." ); return; }
-		if ( _game != "" ) { Reply( p, "A game is already under way." ); return; }
+		if ( !IsAdmin( p ) ) { Reply( p, /*lang*/ "/game start is for admins." ); return; }
+		if ( _game != "" ) { Reply( p, /*lang*/ "A game is already under way." ); return; }
 		var kind = cmd.Arg( 1 );
 		Start( kind == "math" || kind == "scramble" || kind == "number" || kind == "type" || kind == "quiz" ? kind : "" );
 		CloseMenu( p );
@@ -147,13 +147,13 @@ public class ChatGames : RustPlugin
 		_game = kind;
 		_endsAt = RealTime.Now + _config.Seconds;
 		// a sentence to type is on the card only: in the chat it could be copied
-		Broadcast( $"<color={Accent}>{_title}</color>  {(kind == "type" ? "It is on your screen." : _question)}" );
+		Broadcast( Lang.Msg( "<color={0}>{1}</color>  {2}", Accent, Lang.Phrase( _title ), kind == "type" ? Lang.Msg( "It is on your screen." ) : _question ) );
 		foreach ( var p in Players ) Card( p );
 	}
 
 	void Sums()
 	{
-		_title = "Quick math";
+		_title = /*lang*/ "Quick math";
 		var a = Game.Random.Int( 3, 12 );
 		var b = Game.Random.Int( 3, 12 );
 		var c = Game.Random.Int( 2, 40 );
@@ -164,7 +164,7 @@ public class ChatGames : RustPlugin
 
 	void Scramble()
 	{
-		_title = "Unscramble this item";
+		_title = "Unscramble this item";   // not translated, nor its letters: the answer to write is the English name
 		_answer = Pick( _config.Words );
 		// each word keeps its place
 		var mixed = "";
@@ -191,17 +191,17 @@ public class ChatGames : RustPlugin
 
 	void Number()
 	{
-		_title = "Guess the number";
+		_title = /*lang*/ "Guess the number";
 		_low = 1;
 		_high = 100;
 		_narrowed = false;
 		_answer = Game.Random.Int( 1, 100 ).ToString();
-		_question = "Between 1 and 100";
+		_question = Lang.Msg( "Between {0} and {1}", _low, _high );
 	}
 
 	void Sentence()
 	{
-		_title = "First to write it";
+		_title = /*lang*/ "First to write it";
 		_answer = Pick( _config.Sentences );
 		_question = _answer;
 	}
@@ -215,21 +215,21 @@ public class ChatGames : RustPlugin
 		var names = new List<string>( recipe.Ingredients.Keys );
 		if ( names.Count > 1 )
 		{
-			_title = "What do they make?";
+			_title = "What do they make?";   // not translated, nor the ingredients: the answer to write is the English name
 			_answer = item;
 			foreach ( var name in names ) _question += (_question == "" ? "" : " + ") + $"{recipe.Ingredients[name]} {name}";
 			return;
 		}
-		_title = "Recipe quiz";
+		_title = /*lang*/ "Recipe quiz";
 		_answer = recipe.Ingredients[names[0]].ToString();
-		_question = $"How many {names[0]} to craft {item}?";
+		_question = Lang.Msg( "How many {0} to craft {1}?", Lang.Name( names[0] ), Lang.Name( item ) );
 	}
 
 	// ------------------------------------------------------------------ the game
 
 	bool Paid() => _config.Money > 0 && HasPlugin( "Economy" );
 
-	string PrizeText() => Paid() ? CallPlugin( "Economy", "format", _config.Money.ToString() ) : _prize != null ? $"{_prize.Amount} x {_prize.Item}" : "";
+	string PrizeText() => Paid() ? CallPlugin( "Economy", "format", _config.Money.ToString() ) : _prize != null ? Lang.Msg( "{0} x {1}", _prize.Amount, Lang.Name( _prize.Item ) ) : "";
 
 	/// <summary>The question, the prize and the time left, at the right of the screen.</summary>
 	void Card( RustPlayer p )
@@ -238,7 +238,8 @@ public class ChatGames : RustPlugin
 		SetHud( p, "card", new PluginHudBlock
 		{
 			X = 100, Y = 38, Look = "card", Color = Accent, Bar = (_endsAt - RealTime.Now) / _config.Seconds, Countdown = Math.Max( 1f, _endsAt - RealTime.Now ),
-			Text = $"<color={Accent}><size=15>{_title}</size></color>\n<b><size=22>{_question}</size></b>{(_hint == "" ? "" : $"\n<size=16>{_hint}</size>")}\n<size=14>Answer in the chat{(prize == "" ? "" : $" to win <b>{prize}</b>")}   {{time}}</size>",
+			Text = Lang.Msg( "<color={0}><size=15>{1}</size></color>\n<b><size=22>{2}</size></b>{3}\n<size=14>{4}   {time}</size>", Accent, Lang.Phrase( _title ), _question,
+				_hint == "" ? "" : Lang.Msg( "\n<size=16>{0}</size>", _hint ), prize == "" ? Lang.Msg( "Answer in the chat" ) : Lang.Msg( "Answer in the chat to win <b>{0}</b>", prize ) ),
 			Css = "max-width: 420px", TextCss = "text-align: center", BarCss = "height: 4px; border-width: 0px",
 		} );
 	}
@@ -248,18 +249,18 @@ public class ChatGames : RustPlugin
 		if ( _game == "" ) return;
 		if ( RealTime.Now >= _endsAt )
 		{
-			Broadcast( _game == "type" ? "Nobody wrote it in time." : $"Time is up. The answer was <b>{_answer}</b>." );
+			Broadcast( _game == "type" ? /*lang*/ "Nobody wrote it in time." : Lang.Msg( "Time is up. The answer was <b>{0}</b>.", _answer ) );
 			Stop();
 		}
 		else if ( _game == "number" && _narrowed )
 		{
 			_narrowed = false;
-			_question = $"Between {_low} and {_high}";
+			_question = Lang.Msg( "Between {0} and {1}", _low, _high );
 			foreach ( var p in Players ) Card( p );
 		}
 		else if ( _hint == "" && _endsAt - RealTime.Now < _config.Seconds / 2f && (_game == "scramble" || _title == "What do they make?") )
 		{
-			_hint = $"It starts with {_answer.Substring( 0, 1 ).ToUpperInvariant()}";
+			_hint = Lang.Msg( "It starts with {0}", _answer.Substring( 0, 1 ).ToUpperInvariant() );
 			foreach ( var p in Players ) Card( p );
 		}
 	}
@@ -311,7 +312,7 @@ public class ChatGames : RustPlugin
 		}
 		SaveData( _data );
 		foreach ( var other in Players )
-			Notify( other, new PluginNotice { Title = $"{p.DisplayName} wins", Text = $"<b>{_answer}</b>" + (prize == "" ? "" : $"   {prize}"), Icon = "emoji_events", Color = Accent, Seconds = 6, Sound = other == p ? "plugin_win" : "" } );
+			Notify( other, new PluginNotice { Title = Lang.Msg( "{0} wins", p.DisplayName ), Text = prize == "" ? Lang.Msg( "<b>{0}</b>", _answer ) : Lang.Msg( "<b>{0}</b>   {1}", _answer, prize ), Icon = "emoji_events", Color = Accent, Seconds = 6, Sound = other == p ? "plugin_win" : "" } );
 		PayOwed();
 	}
 
@@ -330,8 +331,8 @@ public class ChatGames : RustPlugin
 				if ( ItemImage( won.Item ) == "" ) { Puts( $"no item called '{won.Item}': check the prizes in the settings" ); continue; }
 				var left = Give( p, won.Item, won.Amount );
 				if ( left <= 0 ) continue;
-				Give( RoomOf( p ) != null ? RoomOf( p ).SpawnLootBag( p.WorldPosition, "Prize", "woodland", 600f, 20 ) : SpawnLootBag( p.WorldPosition, "Prize", "woodland", 600f, 20 ), won.Item, left );
-				Reply( p, "Your inventory is full: the rest is in the bag at your feet." );
+				Give( RoomOf( p ) != null ? RoomOf( p ).SpawnLootBag( p.WorldPosition, /*lang*/ "Prize", "woodland", 600f, 20 ) : SpawnLootBag( p.WorldPosition, /*lang*/ "Prize", "woodland", 600f, 20 ), won.Item, left );
+				Reply( p, /*lang*/ "Your inventory is full: the rest is in the bag at your feet." );
 			}
 		}
 	}
@@ -345,10 +346,10 @@ public class ChatGames : RustPlugin
 		var mine = Wins( p.SteamId );
 		var rank = 1;
 		foreach ( var id in _data.Wins.Keys ) if ( _data.Wins[id] > mine ) rank++;
-		var menu = new PluginMenu { Title = "Chat games", Icon = "forum", Color = Accent };
-		menu.Stats.Add( new PluginMenuStat { Label = "Your wins", Value = $"{mine:#,0}", Icon = "emoji_events" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Your rank", Value = mine == 0 ? "-" : $"#{rank}", Icon = "leaderboard" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Prize", Value = Paid() ? PrizeText() : "Items", Icon = "redeem" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Chat games", Icon = "forum", Color = Accent };
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Your wins", Value = $"{mine:#,0}", Icon = "emoji_events" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Your rank", Value = mine == 0 ? "-" : $"#{rank}", Icon = "leaderboard" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Prize", Value = Paid() ? PrizeText() : /*lang*/ "Items", Icon = "redeem" } );
 		var top = new List<string>( _data.Wins.Keys );
 		for ( var i = 0; i < top.Count && i < 10; i++ )
 		{
@@ -359,25 +360,25 @@ public class ChatGames : RustPlugin
 			top[i] = id;
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Group = "Best players", Label = $"<b>#{i + 1}</b>  {(_data.Names.ContainsKey( id ) ? _data.Names[id] : "Someone")}", Note = _data.Wins[id] == 1 ? "1 win" : $"{_data.Wins[id]:#,0} wins",
+				Group = /*lang*/ "Best players", Label = Lang.Msg( "<b>#{0}</b>  {1}", i + 1, _data.Names.ContainsKey( id ) ? _data.Names[id] : Lang.Msg( "Someone" ) ), Note = _data.Wins[id] == 1 ? /*lang*/ "1 win" : Lang.Msg( "<b>{0} wins</b>", $"{_data.Wins[id]:#,0}" ),   // bold already: "{0} wins" is the other text, a player who wins
 				Selected = id == p.SteamId, Color = i == 0 ? "#ffd700" : i == 1 ? "#c0c0c0" : i == 2 ? "#cd7f32" : "",
 			} );
 		}
-		if ( _game != "" ) menu.Text = $"On now: <b>{_title}</b>. Close this window and answer in the chat.";
-		else if ( top.Count == 0 ) menu.Text = "Nobody has won yet.";
+		if ( _game != "" ) menu.Text = Lang.Msg( "On now: <b>{0}</b>. Close this window and answer in the chat.", Lang.Phrase( _title ) );
+		else if ( top.Count == 0 ) menu.Text = /*lang*/ "Nobody has won yet.";
 		if ( IsAdmin( p ) )
 		{
-			StartButton( menu, "Math", "calculate", "math" );
-			StartButton( menu, "Scramble", "shuffle", "scramble" );
-			StartButton( menu, "Number", "tag", "number" );
-			StartButton( menu, "Sentence", "keyboard", "type" );
-			StartButton( menu, "Quiz", "quiz", "quiz" );
+			StartButton( menu, /*lang*/ "Math", "calculate", "math" );
+			StartButton( menu, /*lang*/ "Scramble", "shuffle", "scramble" );
+			StartButton( menu, /*lang*/ "Number", "tag", "number" );
+			StartButton( menu, /*lang*/ "Sentence", "keyboard", "type" );
+			StartButton( menu, /*lang*/ "Quiz", "quiz", "quiz" );
 		}
 		if ( _config.EveryMinutes > 0f )
-			menu.Footer = PlayerCount >= _config.MinPlayers ? $"The next game in {(int)Math.Max( 1f, MathF.Ceiling( (_nextAt - RealTime.Now) / 60f ) )} min. The first right answer in the chat wins." : $"A game every {_config.EveryMinutes:0} min, from {_config.MinPlayers} players online.";
+			menu.Footer = PlayerCount >= _config.MinPlayers ? Lang.Msg( "The next game in {0} min. The first right answer in the chat wins.", (int)Math.Max( 1f, MathF.Ceiling( (_nextAt - RealTime.Now) / 60f ) ) ) : Lang.Msg( "A game every {0} min, from {1} players online.", $"{_config.EveryMinutes:0}", _config.MinPlayers );
 		ShowMenu( p, menu );
 	}
 
 	void StartButton( PluginMenu menu, string label, string icon, string kind ) =>
-		menu.Buttons.Add( new PluginMenuButton { Group = "Start one now (admins)", Label = label, Icon = icon, Command = $"/game start {kind}", Disabled = _game != "" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Start one now (admins)", Label = label, Icon = icon, Command = $"/game start {kind}", Disabled = _game != "" } );
 }

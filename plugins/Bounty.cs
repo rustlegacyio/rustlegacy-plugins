@@ -60,6 +60,10 @@ public class BountyDebt
 	public string To { get; set; } = "";
 	public string Item { get; set; } = "";
 	public long Amount { get; set; }
+	/// <summary>Whose head it was on; "": a file of an older version, which has the whole text in <see cref="Why"/>.</summary>
+	public string Head { get; set; } = "";
+	/// <summary>Nobody collected it: back to who placed it.</summary>
+	public bool Refund { get; set; }
 	public string Why { get; set; } = "";
 }
 
@@ -67,13 +71,15 @@ public class BountyData
 {
 	public List<BountyEntry> Active { get; set; } = new List<BountyEntry>();
 	public List<BountyDebt> Owed { get; set; } = new List<BountyDebt>();
+	/// <summary>The world the items were taken from (WipedAt), -1: a file of an older version, not known.</summary>
+	public long Wipe { get; set; } = -1;
 }
 
 public class Bounty : RustPlugin
 {
 	const string Accent = "#ff5a4d";
 
-	public override string Description => "Put a price on a player's head: whoever kills them collects it. /bounty";
+	public override string Description => /*lang*/ "Put a price on a player's head: whoever kills them collects it. /bounty";
 
 	BountyConfig _config;
 	BountyData _data;
@@ -82,17 +88,35 @@ public class Bounty : RustPlugin
 	/// <summary>Told once that their inventory is full.</summary>
 	List<string> _told = new List<string>();
 
-	public override string TileNote( RustPlayer player ) => _data.Active.Count > 0 ? $"{_data.Active.Count} open" : "";
+	public override string TileNote( RustPlayer player ) => _data.Active.Count > 0 ? Lang.Msg( "{0} open", _data.Active.Count ) : "";
 
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<BountyConfig>();
 		_data = LoadData<BountyData>();
-		AddCommand( "bounty", OnCommand, "The prices on players' heads", false, "[new | <player>]" );
-		AddTile( new PluginTile { Label = "Bounties", Command = "/bounty", Icon = "paid", Category = "Money", Description = "The prices on players' heads" } );
-		AddPlayerAction( "Put a bounty", "/bounty {id}", "my_location" );
+		AddCommand( "bounty", OnCommand, /*lang*/ "The prices on players' heads", false, "[new | <player>]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Bounties", Command = "/bounty", Icon = "paid", Category = "Money", Description = /*lang*/ "The prices on players' heads" } );
+		AddPlayerAction( /*lang*/ "Put a bounty", "/bounty {id}", "my_location" );
+		CheckWipe();
 		foreach ( var p in Players ) Plaque( p );
 		Every( 30f, Tick );
+	}
+
+	public override void OnWipe( bool full ) => CheckWipe();
+
+	/// <summary>Items staked in a world do not go through its wipe; money does, as Economy's balances.</summary>
+	void CheckWipe()
+	{
+		// the lobbies of this machine share one data folder, each with its own world
+		if ( ServerSession.LobbyRequested || WipedAt == 0 || WipedAt == _data.Wipe ) return;
+		if ( _data.Wipe != -1 )
+		{
+			for ( var i = _data.Active.Count - 1; i >= 0; i-- ) if ( _data.Active[i].Item != "" ) _data.Active.RemoveAt( i );
+			for ( var i = _data.Owed.Count - 1; i >= 0; i-- ) if ( _data.Owed[i].Item != "" ) _data.Owed.RemoveAt( i );
+			foreach ( var p in Players ) Plaque( p );
+		}
+		_data.Wipe = WipedAt;
+		SaveData( _data );
 	}
 
 	public override void OnPlayerConnected( RustPlayer player ) => Plaque( player );
@@ -108,14 +132,16 @@ public class Bounty : RustPlugin
 
 	string Amount( string item, long amount )
 	{
-		if ( item != "" ) return $"{amount:#,0} x {item}";
+		if ( item != "" ) return Lang.Msg( "{0} x {1}", $"{amount:#,0}", Lang.Name( item ) );
 		var money = CallPlugin( "Economy", "format", amount.ToString() );
 		return money != null ? money : $"${amount:#,0}";
 	}
 
 	// ------------------------------------------------------------------ what is owed
 
-	void Owe( string to, string item, long amount, string why ) => _data.Owed.Add( new BountyDebt { To = to, Item = item, Amount = amount, Why = why } );
+	void Owe( string to, string item, long amount, string head, bool refund ) => _data.Owed.Add( new BountyDebt { To = to, Item = item, Amount = amount, Head = head, Refund = refund } );
+
+	string Why( BountyDebt debt ) => debt.Head == "" ? debt.Why : debt.Refund ? Lang.Msg( "Bounty on {0} refunded", debt.Head ) : Lang.Msg( "Bounty on {0}", debt.Head );
 
 	/// <summary>Pays what can be paid now; the rest waits for the next tick. Each payment is saved at once.</summary>
 	void Settle()
@@ -138,7 +164,7 @@ public class Bounty : RustPlugin
 				{
 					if ( _told.Contains( p.SteamId ) ) continue;
 					_told.Add( p.SteamId );
-					Toast( p, debt.Why, $"Make room for {Amount( debt.Item, debt.Amount )}", "inventory_2", "" );
+					Toast( p, Why( debt ), Lang.Msg( "Make room for {0}", Amount( debt.Item, debt.Amount ) ), "inventory_2", "" );
 					continue;
 				}
 				_told.Remove( p.SteamId );
@@ -146,7 +172,7 @@ public class Bounty : RustPlugin
 			debt.Amount -= paid;
 			if ( debt.Amount <= 0 ) _data.Owed.RemoveAt( i );
 			SaveData( _data );
-			if ( p != null ) Toast( p, debt.Why, $"+{Amount( debt.Item, paid )}", "payments", "plugin_cash" );
+			if ( p != null ) Toast( p, Why( debt ), Lang.Msg( "+{0}", Amount( debt.Item, paid ) ), "payments", "plugin_cash" );
 		}
 	}
 
@@ -158,12 +184,13 @@ public class Bounty : RustPlugin
 	/// <summary>Every 30 s: the refunds of the expired ones, then the payments waiting.</summary>
 	void Tick()
 	{
+		CheckWipe();
 		for ( var i = _data.Active.Count - 1; i >= 0; i-- )
 		{
 			var b = _data.Active[i];
 			if ( Now() < b.Ends ) continue;
 			_data.Active.RemoveAt( i );
-			Owe( b.By, b.Item, b.Amount, $"Bounty on {b.TargetName} refunded" );
+			Owe( b.By, b.Item, b.Amount, b.TargetName, true );
 			SaveData( _data );
 			Plaque( Online( b.Target ) );
 		}
@@ -184,16 +211,19 @@ public class Bounty : RustPlugin
 	{
 		var sums = new Dictionary<string, long>();
 		foreach ( var b in list ) sums[b.Item] = (sums.ContainsKey( b.Item ) ? sums[b.Item] : 0) + b.Amount;
-		var text = "";
-		foreach ( var item in sums.Keys ) text += (text == "" ? "" : " + ") + Amount( item, sums[item] );
-		return text;
+		var parts = new List<string>();
+		foreach ( var item in sums.Keys ) parts.Add( Amount( item, sums[item] ) );
+		return parts.Count == 0 ? "" : Sum( parts, 0, parts.Count );
 	}
+
+	/// <summary>These parts with a + between, one half inside the other: a text eight texts deep is not read.</summary>
+	string Sum( List<string> parts, int from, int count ) => count == 1 ? parts[from] : Lang.Msg( "{0} + {1}", Sum( parts, from, count / 2 ), Sum( parts, from + count / 2, count - count / 2 ) );
 
 	/// <summary>The BOUNTY plaque above the target's health.</summary>
 	void Plaque( RustPlayer p )
 	{
 		if ( p == null ) return;
-		if ( On( p.SteamId ).Count > 0 ) SetStatus( p, "bounty", "BOUNTY", Accent, "my_location" );
+		if ( On( p.SteamId ).Count > 0 ) SetStatus( p, "bounty", /*lang*/ "BOUNTY", Accent, "my_location" );
 		else RemoveStatus( p, "bounty" );
 	}
 
@@ -206,7 +236,7 @@ public class Bounty : RustPlugin
 		if ( killer == null || killer == player || killer.HideBody || killer.HideName || Playing( player ) != "" || Playing( killer ) != "" ) return;
 		if ( TeamOf( player.SteamId ).Contains( killer.SteamId ) || CallPlugin( "Clans", "same", killer.SteamId, player.SteamId ) == "yes" )
 		{
-			Toast( killer, "No bounty", "Not for the target's own team", "group", "" );
+			Toast( killer, /*lang*/ "No bounty", /*lang*/ "Not for the target's own team", "group", "" );
 			return;
 		}
 		var won = new List<BountyEntry>();
@@ -215,11 +245,11 @@ public class Bounty : RustPlugin
 		foreach ( var b in won )
 		{
 			_data.Active.Remove( b );
-			Owe( killer.SteamId, b.Item, b.Amount, $"Bounty on {b.TargetName}" );
+			Owe( killer.SteamId, b.Item, b.Amount, b.TargetName, false );
 		}
 		SaveData( _data );
 		Plaque( player );
-		NotifyAll( new PluginNotice { Title = "Bounty collected", Text = $"<b>{killer.DisplayName}</b> got {Reward( won )} for {player.DisplayName}", Icon = "payments", Color = "#ffd200", Seconds = 7f } );
+		NotifyAll( new PluginNotice { Title = /*lang*/ "Bounty collected", Text = Lang.Msg( "<b>{0}</b> got {1} for {2}", killer.DisplayName, Reward( won ), player.DisplayName ), Icon = "payments", Color = "#ffd200", Seconds = 7f } );
 		Settle();
 	}
 
@@ -227,28 +257,28 @@ public class Bounty : RustPlugin
 	void Place( RustPlayer p, string[] args )
 	{
 		var target = args.Length == 5 ? Online( args[1] ) : null;
-		if ( target == null ) { Reply( p, "That player is not online any more." ); return; }
-		if ( target == p ) { Reply( p, "Not on your own head." ); return; }
-		if ( p.IsDead || Playing( p ) != "" ) { Notify( p, "Not now" ); return; }
+		if ( target == null ) { Reply( p, /*lang*/ "That player is not online any more." ); return; }
+		if ( target == p ) { Reply( p, /*lang*/ "Not on your own head." ); return; }
+		if ( p.IsDead || Playing( p ) != "" ) { Notify( p, /*lang*/ "Not now" ); return; }
 		var mine = 0;
 		foreach ( var b in _data.Active ) if ( b.By == p.SteamId ) mine++;
-		if ( mine >= _config.MaxPerPlayer ) { Notify( p, $"You already have {mine} running" ); return; }
-		if ( _placedAt.ContainsKey( p.SteamId ) && RealTime.Now - _placedAt[p.SteamId] < _config.WaitSeconds ) { Notify( p, $"The next one in {(int)MathF.Ceiling( _config.WaitSeconds - (RealTime.Now - _placedAt[p.SteamId]) )} s" ); return; }
+		if ( mine >= _config.MaxPerPlayer ) { Notify( p, Lang.Msg( "You already have {0} running", mine ) ); return; }
+		if ( _placedAt.ContainsKey( p.SteamId ) && RealTime.Now - _placedAt[p.SteamId] < _config.WaitSeconds ) { Notify( p, Lang.Msg( "The next one in {0} s", (int)MathF.Ceiling( _config.WaitSeconds - (RealTime.Now - _placedAt[p.SteamId]) ) ) ); return; }
 		long amount = 0;
-		if ( !long.TryParse( args[3], out amount ) || amount <= 0 ) { Notify( p, "Type a whole amount" ); return; }
+		if ( !long.TryParse( args[3], out amount ) || amount <= 0 ) { Notify( p, /*lang*/ "Type a whole amount" ); return; }
 
 		var item = "";
 		if ( args[2] == "money" )
 		{
-			if ( amount < _config.MinMoney || amount > _config.MaxMoney ) { Notify( p, $"From {Amount( "", _config.MinMoney )} to {Amount( "", _config.MaxMoney )}" ); return; }
-			if ( CallPlugin( "Economy", "take", p.SteamId, amount.ToString() ) != "ok" ) { Notify( p, $"You do not have {Amount( "", amount )}" ); return; }
+			if ( amount < _config.MinMoney || amount > _config.MaxMoney ) { Notify( p, Lang.Msg( "From {0} to {1}", Amount( "", _config.MinMoney ), Amount( "", _config.MaxMoney ) ) ); return; }
+			if ( CallPlugin( "Economy", "take", p.SteamId, amount.ToString() ) != "ok" ) { Notify( p, Lang.Msg( "You do not have {0}", Amount( "", amount ) ) ); return; }
 		}
 		else
 		{
 			BountyItem allowed = null;
 			foreach ( var i in Stakes( p ) ) if ( i.Item == args[2] ) allowed = i;
-			if ( allowed == null ) { Notify( p, "Pick an item you carry enough of" ); return; }
-			if ( amount < allowed.Min || amount > CountItem( p, allowed.Item ) ) { Notify( p, $"From {allowed.Min} to {CountItem( p, allowed.Item )} x {allowed.Item}" ); return; }
+			if ( allowed == null ) { Notify( p, /*lang*/ "Pick an item you carry enough of" ); return; }
+			if ( amount < allowed.Min || amount > CountItem( p, allowed.Item ) ) { Notify( p, Lang.Msg( "From {0} to {1} x {2}", allowed.Min, CountItem( p, allowed.Item ), Lang.Name( allowed.Item ) ) ); return; }
 			if ( !TakeItem( p, allowed.Item, (int)amount ) ) return;
 			item = allowed.Item;
 		}
@@ -264,8 +294,8 @@ public class Bounty : RustPlugin
 		var total = Reward( On( target.SteamId ) );
 		foreach ( var other in Players )
 		{
-			if ( other == target ) Toast( target, "There is a price on your head", $"{total} to whoever kills you", "my_location", "plugin_alarm" );
-			else Toast( other, $"Wanted: {target.DisplayName}", $"{total}, placed by {(entry.Anonymous ? "someone" : p.DisplayName)}", "my_location", "" );
+			if ( other == target ) Toast( target, /*lang*/ "There is a price on your head", Lang.Msg( "{0} to whoever kills you", total ), "my_location", "plugin_alarm" );
+			else Toast( other, Lang.Msg( "Wanted: {0}", target.DisplayName ), entry.Anonymous ? Lang.Msg( "{0}, placed by someone", total ) : Lang.Msg( "{0}, placed by {1}", total, p.DisplayName ), "my_location", "" );
 		}
 		Wanted( p );
 	}
@@ -293,24 +323,24 @@ public class Bounty : RustPlugin
 		else
 		{
 			var target = FindPlayer( string.Join( " ", cmd.Args ) );
-			if ( target == null ) Reply( cmd.Player, "Nobody online by that name." );
-			else if ( target == cmd.Player ) Reply( cmd.Player, "Not on your own head." );
+			if ( target == null ) Reply( cmd.Player, /*lang*/ "Nobody online by that name." );
+			else if ( target == cmd.Player ) Reply( cmd.Player, /*lang*/ "Not on your own head." );
 			else Form( cmd.Player, target );
 		}
 	}
 
 	PluginMenu Window( string tab )
 	{
-		var menu = new PluginMenu { Title = "Bounties", Icon = "my_location", Color = Accent, KeepOpen = true };
-		menu.Tabs.Add( new PluginMenuButton { Label = "Wanted", Icon = "my_location", Command = "/bounty", Selected = tab == "" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Place a bounty", Icon = "add", Command = "/bounty new", Selected = tab == "new" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Bounties", Icon = "my_location", Color = Accent, KeepOpen = true };
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Wanted", Icon = "my_location", Command = "/bounty", Selected = tab == "" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Place a bounty", Icon = "add", Command = "/bounty new", Selected = tab == "new" } );
 		return menu;
 	}
 
 	string TimeLeft( long ends )
 	{
 		var minutes = Math.Max( 1, (ends - Now()) / 60 );
-		return minutes >= 60 ? $"{minutes / 60} h {minutes % 60} min left" : $"{minutes} min left";
+		return minutes >= 60 ? Lang.Msg( "{0} h {1} min left", minutes / 60, minutes % 60 ) : Lang.Msg( "{0} min left", minutes );
 	}
 
 	void Wanted( RustPlayer p )
@@ -322,24 +352,27 @@ public class Bounty : RustPlugin
 			if ( seen.Contains( first.Target ) ) continue;
 			seen.Add( first.Target );
 			var list = On( first.Target );
+			var names = new List<string>();
 			var by = new List<string>();
 			foreach ( var b in list )
 			{
-				var name = b.By == p.SteamId ? "you" : b.Anonymous ? "someone" : b.ByName;
-				if ( !by.Contains( name ) ) by.Add( name );
+				var name = b.By == p.SteamId ? /*lang*/ "you" : b.Anonymous ? /*lang*/ "someone" : b.ByName;
+				if ( names.Contains( name ) ) continue;
+				names.Add( name );
+				by.Add( b.By == p.SteamId || b.Anonymous ? Lang.Phrase( name ) : name );
 			}
 			var online = Online( first.Target ) != null;
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Label = first.Target == p.SteamId ? $"{first.TargetName} (you)" : first.TargetName,
-				Description = $"{(online ? "Online" : "Offline")}, {TimeLeft( first.Ends )}, by {string.Join( ", ", by )}",
+				Label = first.Target == p.SteamId ? Lang.Msg( "{0} (you)", first.TargetName ) : first.TargetName,
+				Description = online ? Lang.Msg( "Online, {0}, by {1}", TimeLeft( first.Ends ), Lang.List( by ) ) : Lang.Msg( "Offline, {0}, by {1}", TimeLeft( first.Ends ), Lang.List( by ) ),
 				Note = Reward( list ), Icon = "person", Color = online ? Accent : "#777777", Selected = first.Target == p.SteamId,
 				Command = first.Target == p.SteamId || !online ? "" : $"/bounty {first.Target}",
-				Tooltip = first.Target == p.SteamId || !online ? "" : "Raise it",
+				Tooltip = first.Target == p.SteamId || !online ? "" : /*lang*/ "Raise it",
 			} );
 		}
-		menu.Text = seen.Count == 0 ? "Nobody is wanted." : "Kill them while they are online to collect the reward.";
-		menu.Footer = $"Refunded after {_config.Hours:0.#} h if nobody collects.";
+		menu.Text = seen.Count == 0 ? /*lang*/ "Nobody is wanted." : /*lang*/ "Kill them while they are online to collect the reward.";
+		menu.Footer = Lang.Msg( "Refunded after {0} h if nobody collects.", $"{_config.Hours:0.#}" );
 		ShowMenu( p, menu );
 	}
 
@@ -353,20 +386,20 @@ public class Bounty : RustPlugin
 			var list = On( other.SteamId );
 			menu.Buttons.Add( new PluginMenuButton { Label = other.DisplayName, Note = list.Count > 0 ? Reward( list ) : "", Icon = "person", Command = $"/bounty {other.SteamId}" } );
 		}
-		menu.Text = menu.Buttons.Count == 0 ? "Nobody else is online." : "Whose head?";
+		menu.Text = menu.Buttons.Count == 0 ? /*lang*/ "Nobody else is online." : /*lang*/ "Whose head?";
 		ShowMenu( p, menu );
 	}
 
 	void Form( RustPlayer p, RustPlayer target )
 	{
-		var menu = new PluginMenu { Title = $"Bounty on {target.DisplayName}", Icon = "my_location", Color = Accent, KeepOpen = true };
+		var menu = new PluginMenu { Title = Lang.Msg( "Bounty on {0}", target.DisplayName ), Icon = "my_location", Color = Accent, KeepOpen = true };
 		var stake = "money";
 		var balance = CallPlugin( "Economy", "balance", p.SteamId );
 		long have = 0;
 		if ( balance != null && long.TryParse( balance, out have ) )
 		{
-			menu.Stats.Add( new PluginMenuStat { Label = "Your balance", Value = Amount( "", have ), Icon = "payments" } );
-			menu.Fields.Add( new PluginMenuField { Id = "amount", Label = "Reward", Type = "number", Value = _config.MinMoney.ToString(), Hint = $"At least {Amount( "", _config.MinMoney )}" } );
+			menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Your balance", Value = Amount( "", have ), Icon = "payments" } );
+			menu.Fields.Add( new PluginMenuField { Id = "amount", Label = /*lang*/ "Reward", Type = "number", Value = _config.MinMoney.ToString(), Hint = Lang.Msg( "At least {0}", Amount( "", _config.MinMoney ) ) } );
 		}
 		else
 		{
@@ -374,19 +407,19 @@ public class Bounty : RustPlugin
 			var items = Stakes( p );
 			if ( items.Count == 0 )
 			{
-				menu.Text = "You carry nothing to stake. It takes one of these:";
-				foreach ( var i in _config.Items ) menu.Buttons.Add( new PluginMenuButton { Label = $"{i.Min} x {i.Item}", Item = i.Item } );
+				menu.Text = /*lang*/ "You carry nothing to stake. It takes one of these:";
+				foreach ( var i in _config.Items ) menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "{0} x {1}", i.Min, Lang.Name( i.Item ) ), Item = i.Item } );
 				ShowMenu( p, menu );
 				return;
 			}
-			var field = new PluginMenuField { Id = "item", Label = "Reward", Type = "item", Hint = "The smallest amount depends on the item", Value = items[0].Item };
+			var field = new PluginMenuField { Id = "item", Label = /*lang*/ "Reward", Type = "item", Hint = /*lang*/ "The smallest amount depends on the item", Value = items[0].Item };
 			foreach ( var i in items ) field.Options.Add( i.Item );
 			menu.Fields.Add( field );
-			menu.Fields.Add( new PluginMenuField { Id = "amount", Label = "How many", Type = "number", Value = items[0].Min.ToString() } );
+			menu.Fields.Add( new PluginMenuField { Id = "amount", Label = /*lang*/ "How many", Type = "number", Value = items[0].Min.ToString() } );
 		}
-		menu.Fields.Add( new PluginMenuField { Id = "anon", Label = "Anonymous", Hint = "Nobody sees your name", Type = "toggle", Value = "0" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Place the bounty", Icon = "check", Color = Accent, Command = $"/bounty place {target.SteamId} {stake} " + "{amount} {anon}" } );
-		menu.Footer = $"Paid now, refunded after {_config.Hours:0.#} h if nobody collects.";
+		menu.Fields.Add( new PluginMenuField { Id = "anon", Label = /*lang*/ "Anonymous", Hint = /*lang*/ "Nobody sees your name", Type = "toggle", Value = "0" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Place the bounty", Icon = "check", Color = Accent, Command = $"/bounty place {target.SteamId} {stake} " + "{amount} {anon}" } );
+		menu.Footer = Lang.Msg( "Paid now, refunded after {0} h if nobody collects.", $"{_config.Hours:0.#}" );
 		ShowMenu( p, menu );
 	}
 }

@@ -10,13 +10,21 @@ public static class PluginPictures
 	/// <summary>About 200 MB with their mips.</summary>
 	const long MaxPixels = 40_000_000;
 
+	/// <summary>A picture that did not come is asked for again after this long.</summary>
+	internal const float RetrySeconds = 60f;
+
 	static readonly Dictionary<string, Task<Texture>> _loaded = new();
+	static readonly Dictionary<string, RealTimeUntil> _failed = new();
 	static long _pixels;
+
+	/// <summary>The engine answers a failed download with a valid picture of 1 x 1, black and transparent.</summary>
+	internal static bool Came( Texture picture ) => picture is not null && picture.IsValid() && picture.Width > 1 && picture.Height > 1;
 
 	/// <summary>Null when the address is refused, the picture missing or too big.</summary>
 	internal static Task<Texture> Load( string url )
 	{
 		if ( Application.IsDedicatedServer || RichChat.SafeImagePath( url ) is null ) return Task.FromResult<Texture>( null );
+		if ( _failed.TryGetValue( url, out var again ) && again && _failed.Remove( url ) ) _loaded.Remove( url );
 		if ( _loaded.TryGetValue( url, out var known ) ) return known;
 		// those on screen keep their own texture, the others are freed
 		if ( _pixels > MaxPixels || _loaded.Count > 200 ) { _loaded.Clear(); _pixels = 0; }
@@ -28,7 +36,8 @@ public static class PluginPictures
 		Texture picture = null;
 		try { picture = await Texture.LoadAsync( url, false ); }
 		catch ( Exception e ) { Log.Warning( $"[Plugins] picture {url}: {e.Message}" ); }
-		if ( picture is null || !picture.IsValid() || picture.Width > MaxSide || picture.Height > MaxSide )
+		if ( !Came( picture ) ) _failed[url] = RetrySeconds;
+		if ( !Came( picture ) || picture.Width > MaxSide || picture.Height > MaxSide )
 		{
 			Log.Warning( $"[Plugins] picture not shown (missing, or over {MaxSide} px): {url}" );
 			return null;

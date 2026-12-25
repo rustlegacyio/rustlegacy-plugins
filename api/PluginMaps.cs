@@ -80,9 +80,9 @@ public sealed class PluginMap
 	/// <summary>What it still needs before a game can use it, "": nothing.</summary>
 	public string Missing() => Kind switch
 	{
-		"race" => Count( "checkpoint" ) < 2 ? "2 checkpoints" : "",
-		"ctf" => Count( "flag", "Red" ) == 0 ? "a Red flag base" : Count( "flag", "Blue" ) == 0 ? "a Blue flag base" : "",
-		_ => Count( "spawn" ) < 2 ? "2 spawn points" : "",
+		"race" => Count( "checkpoint" ) < 2 ? /*lang*/ "2 checkpoints" : "",
+		"ctf" => Count( "flag", "Red" ) == 0 ? /*lang*/ "a Red flag base" : Count( "flag", "Blue" ) == 0 ? /*lang*/ "a Blue flag base" : "",
+		_ => Count( "spawn" ) < 2 ? /*lang*/ "2 spawn points" : "",
 	};
 
 	/// <summary>Its places as another plugin gets them (OnPluginCall answers text), a line each; <see cref="Read"/> turns them back.</summary>

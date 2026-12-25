@@ -233,6 +233,8 @@ public class HordeMatch
 	public PluginTeam Side { get; set; }
 	/// <summary>The last zombies are outlined.</summary>
 	public bool Marked { get; set; }
+	/// <summary>Ids of their outlines, on everyone who sees the match: the dead are swept away before the outlines are looked at again.</summary>
+	public HashSet<string> Glows { get; set; } = new HashSet<string>();
 	/// <summary>All that was picked for it, its time of day too (SkyFields); null: the day.</summary>
 	public Dictionary<string, string> Sky { get; set; }
 	/// <summary>Id of the game it is the second try of.</summary>
@@ -328,7 +330,7 @@ public class Horde : RustPlugin
 	const string LampOff = "models/plugins/outpost/lamp.vmdl";
 	const string LampLit = "models/plugins/outpost/lamp_lit.vmdl";
 
-	public override string Description => "Survive rounds of zombies together: guns on the walls, a mystery box, bonuses, a boss every five. /horde";
+	public override string Description => /*lang*/ "Survive rounds of zombies together: guns on the walls, a mystery box, bonuses, a boss every five. /horde";
 
 	HordeConfig _config;
 	HordeData _data;
@@ -437,7 +439,7 @@ public class Horde : RustPlugin
 	{
 		var playing = 0;
 		foreach ( var m in _matches ) playing += m.In.Count;
-		return playing > 0 ? $"{playing} playing" : "";
+		return playing > 0 ? Lang.Msg( "{0} playing", playing ) : "";
 	}
 
 	public override void OnLoaded()
@@ -451,14 +453,14 @@ public class Horde : RustPlugin
 		var m4 = ItemDatabase.Find( "M4" );
 		if ( m4 != null )
 		{
-			var reaper = new PluginItem { Id = Reaper, Base = "M4", Title = "The Reaper", Description = "It came out of the box.", Tint = "#ff3020", PaintModel = true, Tracer = "#ff3020" };
+			var reaper = new PluginItem { Id = Reaper, Base = "M4", Title = /*lang*/ "The Reaper", Description = /*lang*/ "It came out of the box.", Tint = "#ff3020", PaintModel = true, Tracer = "#ff3020" };
 			reaper.Stats["Damage"] = m4.Damage * 2.5f;
 			reaper.Stats["DamageMin"] = m4.DamageMin * 2.5f;
 			reaper.Stats["ClipSize"] = 40;
 			DefineItem( reaper );
 		}
-		AddCommand( "horde", OnCommand, "Survive the zombies together", false, "join | leave | again | top" );
-		AddTile( new PluginTile { Label = "Horde", Command = "/horde", Icon = "waves", Category = "Play", Description = "Zombies, round after round" } );
+		AddCommand( "horde", OnCommand, /*lang*/ "Survive the zombies together", false, "join | leave | again | top" );
+		AddTile( new PluginTile { Label = /*lang*/ "Horde", Command = "/horde", Icon = "waves", Category = "Play", Description = /*lang*/ "Zombies, round after round" } );
 		List();
 		foreach ( var p in Players.ToList() ) GiveOld( p );
 		Every( 1f, Tick );
@@ -481,8 +483,8 @@ public class Horde : RustPlugin
 	}
 
 	/// <summary>"50 x 9mm Ammo": "50 9mm Ammo" cannot be read.</summary>
-	string Pack( HordeItem item ) => item.Amount > 1 ? $"{item.Amount} x {item.Item}" : item.Item;
-	string Rounds( int n ) => n == 1 ? "1 round" : $"{n} rounds";
+	string Pack( HordeItem item ) => item.Amount > 1 ? Lang.Msg( "{0} x {1}", item.Amount, Lang.Name( item.Item ) ) : Lang.Name( item.Item );
+	string Rounds( int n ) => n == 1 ? /*lang*/ "1 round" : Lang.Msg( "{0} rounds", n );
 	string Short( string name ) => (name.Length > 16 ? name.Substring( 0, 16 ) : name).Replace( "|", " " );
 	int Best( string id ) => _data.Best.ContainsKey( id ) ? _data.Best[id] : 0;
 	long Now() => DateTime.UtcNow.Ticks / 10000000L;
@@ -555,13 +557,13 @@ public class Horde : RustPlugin
 		var place = PlaceField( Places(), _data.Placed ? ServerField : "" );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Horde", Command = "horde", Icon = "waves", Color = Accent, Description = "Hold out together, round after round. You lose nothing, and come back where you were.",
+			Title = /*lang*/ "Horde", Command = "horde", Icon = "waves", Color = Accent, Description = /*lang*/ "Hold out together, round after round. You lose nothing, and come back where you were.",
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, MinPlayers = 1, MaxPlayers = _config.MaxPlayers,
-			Fields = new List<PluginMenuField> { place, new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many fighters. No rewards with them", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } }.Concat( SkyFields( "Night" ) ).ToList(),
+			Fields = new List<PluginMenuField> { place, new PluginMenuField { Id = "bots", Label = /*lang*/ "Bots", Hint = /*lang*/ "They join until there are this many fighters. No rewards with them", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } }.Concat( SkyFields( "Night" ) ).ToList(),
 			Pages = new List<PluginTile>
 			{
-				new PluginTile { Label = "Best survivors", Icon = "emoji_events", Description = "And the rewards", Command = "/horde top" },
-				new PluginTile { Label = "Settings", Icon = "settings", Command = "/horde settings", AdminOnly = true },
+				new PluginTile { Label = /*lang*/ "Best survivors", Icon = "emoji_events", Description = /*lang*/ "And the rewards", Command = "/horde top" },
+				new PluginTile { Label = /*lang*/ "Settings", Icon = "settings", Command = "/horde settings", AdminOnly = true },
 			},
 		} );
 	}
@@ -571,7 +573,7 @@ public class Horde : RustPlugin
 	{
 		var list = new List<PluginMatch>();
 		foreach ( var m in _matches )
-			list.Add( new PluginMatch { Id = m.Id, Place = $"{m.Place}, {MapCell( m.Center )}", State = m.State == "over" ? "over" : m.Wave == 0 ? "about to start" : $"round {m.Wave}",
+			list.Add( new PluginMatch { Id = m.Id, Place = Lang.Msg( "{0}, {1}", Lang.Phrase( m.Place ), MapCell( m.Center ) ), State = m.State == "over" ? /*lang*/ "over" : m.Wave == 0 ? /*lang*/ "about to start" : Lang.Msg( "round {0}", m.Wave ),
 				Players = m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = m.State == "over", Private = m.Private, MayStart = Held( m ) && Opener( m ) == player, Inside = MatchOf( player ) == m, Room = m.Room } );
 		return list;
 	}
@@ -584,12 +586,12 @@ public class Horde : RustPlugin
 	public override void OnMatchLeave( RustPlayer player )
 	{
 		var m = MatchOf( player );
-		if ( m == null ) { Reply( player, "You are not playing." ); return; }
+		if ( m == null ) { Reply( player, /*lang*/ "You are not playing." ); return; }
 		var f = m.In[player.SteamId];
 		m.Room.Remove( player );
 		TakeOut( player, m );
 		Reward( m, f, false );
-		Reply( player, "Back with your things." );
+		Reply( player, /*lang*/ "Back with your things." );
 		CheckStanding( m );
 	}
 
@@ -607,7 +609,7 @@ public class Horde : RustPlugin
 
 	void Start( RustPlayer player, HordeMatch m )
 	{
-		if ( !Open( m ) ) { Reply( player, "No empty field was found. An admin can place one: /horde here" ); return; }
+		if ( !Open( m ) ) { Reply( player, /*lang*/ "No empty field was found. An admin can place one: /horde here" ); return; }
 		Join( player, m );
 		if ( m.In.Count == 0 ) Close( m );
 	}
@@ -621,7 +623,7 @@ public class Horde : RustPlugin
 		if ( !_config.PlayersCreate && !IsAdmin( p ) ) { PlayGame( p ); return; }
 		var why = Refusal( p );
 		if ( why != "" ) { Reply( p, why ); return; }
-		if ( _matches.Count >= _config.MaxMatches ) { Reply( p, "Too many games are running: join one, or try again later." ); return; }
+		if ( _matches.Count >= _config.MaxMatches ) { Reply( p, /*lang*/ "Too many games are running: join one, or try again later." ); return; }
 		_last.Remove( p.SteamId );   // once: no opening one field after the other
 		Start( p, new HordeMatch { Private = last.Private, Fill = last.Fill, Sky = last.Sky, Place = last.Place, After = last.Id } );
 	}
@@ -674,11 +676,11 @@ public class Horde : RustPlugin
 		else if ( what == "settings" && IsAdmin( p ) ) Settings( p, false );
 		else if ( what == "here" && IsAdmin( p ) )
 		{
-			if ( RoomOf( p ) != null ) { Reply( p, "Leave the game first, then type it where the field should be." ); return; }
+			if ( RoomOf( p ) != null ) { Reply( p, /*lang*/ "Leave the game first, then type it where the field should be." ); return; }
 			_data.Field = p.WorldPosition;
-			SetPlace( p, true, "The horde of the next games comes here. /horde join" );
+			SetPlace( p, true, /*lang*/ "The horde of the next games comes here. /horde join" );
 		}
-		else if ( what == "random" && IsAdmin( p ) ) SetPlace( p, false, "Each of the next games picks a place at random." );
+		else if ( what == "random" && IsAdmin( p ) ) SetPlace( p, false, /*lang*/ "Each of the next games picks a place at random." );
 		else if ( what == "stop" && IsAdmin( p ) )
 		{
 			var stopped = 0;
@@ -688,7 +690,7 @@ public class Horde : RustPlugin
 				End( m, true );
 				stopped++;
 			}
-			Reply( p, stopped == 0 ? "No game now." : stopped == 1 ? "1 game stopped." : $"{stopped} games stopped." );
+			Reply( p, stopped == 0 ? /*lang*/ "No game now." : stopped == 1 ? /*lang*/ "1 game stopped." : Lang.Msg( "{0} games stopped.", stopped ) );
 		}
 		else ShowGames( p );
 	}
@@ -704,17 +706,17 @@ public class Horde : RustPlugin
 
 	void Settings( RustPlayer p, bool refresh )
 	{
-		var menu = new PluginMenu { Title = "Horde settings", Icon = "settings", Color = Accent, Refresh = refresh, KeepOpen = true, Text = "The field is for the next games: those running do not move." };
-		menu.Buttons.Add( new PluginMenuButton { Label = "Field here", Icon = "my_location", Selected = _data.Placed, Command = "/horde here" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Random place", Icon = "casino", Selected = !_data.Placed, Command = "/horde random" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Stop the games", Description = "Only the one you are in or watch, if any", Icon = "stop", Command = "/horde stop" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Horde settings", Icon = "settings", Color = Accent, Refresh = refresh, KeepOpen = true, Text = /*lang*/ "The field is for the next games: those running do not move." };
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Field here", Icon = "my_location", Selected = _data.Placed, Command = "/horde here" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Random place", Icon = "casino", Selected = !_data.Placed, Command = "/horde random" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Stop the games", Description = /*lang*/ "Only the one you are in or watch, if any", Icon = "stop", Command = "/horde stop" } );
 		ShowMenu( p, menu );
 	}
 
 	void Top( RustPlayer p )
 	{
-		var menu = new PluginMenu { Title = "Best survivors", Icon = "emoji_events", Color = Accent, Text = _data.Best.Count == 0 ? "No round cleared yet." : "Most rounds cleared in one game." };
-		menu.Stats.Add( new PluginMenuStat { Label = "My best", Value = Best( p.SteamId ).ToString(), Icon = "military_tech", Color = "#ffd200" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Best survivors", Icon = "emoji_events", Color = Accent, Text = _data.Best.Count == 0 ? /*lang*/ "No round cleared yet." : /*lang*/ "Most rounds cleared in one game." };
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "My best", Value = Best( p.SteamId ).ToString(), Icon = "military_tech", Color = "#ffd200" } );
 		// plain loops: the script engine does not infer LINQ lambdas over KeyValuePair
 		var left = new List<string>( _data.Best.Keys );
 		for ( var rank = 1; rank <= 10 && left.Count > 0; rank++ )
@@ -722,12 +724,12 @@ public class Horde : RustPlugin
 			var best = left[0];
 			foreach ( var id in left ) if ( _data.Best[id] > _data.Best[best] ) best = id;
 			left.Remove( best );
-			menu.Buttons.Add( new PluginMenuButton { Label = $"{rank}. {(_data.Names.ContainsKey( best ) ? _data.Names[best] : "Unknown")}", Description = Rounds( _data.Best[best] ),
+			menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "{0}. {1}", rank, _data.Names.ContainsKey( best ) ? _data.Names[best] : Lang.Msg( "Unknown" ) ), Description = Rounds( _data.Best[best] ),
 				Icon = rank == 1 ? "emoji_events" : "military_tech", Color = rank == 1 ? "#ffd200" : "", Selected = best == p.SteamId } );
 		}
 		var m = MatchOf( p );
 		foreach ( var reward in _config.Rewards )
-			menu.Buttons.Add( new PluginMenuButton { Group = $"Rewards, once every {_config.RewardMinutes} minutes", Label = Pack( reward ), Item = reward.Item, Note = Rounds( reward.Wave ), Selected = m != null && !m.Private && !m.Helped && m.In[p.SteamId].Cleared >= reward.Wave } );
+			menu.Buttons.Add( new PluginMenuButton { Group = Lang.Msg( "Rewards, once every {0} minutes", _config.RewardMinutes ), Label = Pack( reward ), Item = reward.Item, Note = Rounds( reward.Wave ), Selected = m != null && !m.Private && !m.Helped && m.In[p.SteamId].Cleared >= reward.Wave } );
 		ShowMenu( p, menu );
 	}
 
@@ -751,7 +753,7 @@ public class Horde : RustPlugin
 		m.Room.SetSky( m.Sky );
 		m.Room.SetGrass( false );
 		m.Room.NoWear = true;
-		m.Side = m.Room.AddTeam( "Horde", Accent );
+		m.Side = m.Room.AddTeam( /*lang*/ "Horde", Accent );
 		m.Place = PickPlace( m.Place, Places() );
 		var center = FindPlace( m.Place );
 		if ( m.Place == ServerField ) center = _data.Field;
@@ -894,13 +896,13 @@ public class Horde : RustPlugin
 		// the prop itself at the height of the gun: that is where its light comes from
 		var prop = m.Room.SpawnProp( "", spot.At + Toward( spot.Yaw, 0.3f ) + Up( 1.45f ), spot.Yaw, false );
 		SetPropItem( prop, new PluginFloat { Item = item, Style = "still", Size = gun ? 115f : 40f, Raise = -1.09f + (gun ? 0.05f : 0f) } );
-		SetPropSign( prop, new PluginSign { Text = NameOf( wall ), Note = wall.AmmoPrice > 0 ? $"{wall.Price:#,0}, ammo {wall.AmmoPrice:#,0}" : $"{wall.Price:#,0}", Color = "#ffe9c0", Place = "front", Style = "text", Size = 13f, Raise = -0.5f, Meters = 18f } );
-		SetPropUse( prop, $"Buy {NameOf( wall )}" );
+		SetPropSign( prop, new PluginSign { Text = NameOf( wall ), Note = wall.AmmoPrice > 0 ? Lang.Msg( "{0}, ammo {1}", wall.Price.ToString( "#,0" ), wall.AmmoPrice.ToString( "#,0" ) ) : $"{wall.Price:#,0}", Color = "#ffe9c0", Place = "front", Style = "text", Size = 13f, Raise = -0.5f, Meters = 18f } );
+		SetPropUse( prop, Lang.Msg( "Buy {0}", NameOf( wall ) ) );
 		SetLight( prop, "#ffd9a0", 5f );
 		m.Stations.Add( new HordeStation { Wall = wall, Prop = prop } );
 	}
 
-	string NameOf( HordeWall wall ) => wall.Items.Count > 1 ? "Armor" : wall.Amount > 1 ? $"{wall.Amount} x {wall.Items[0]}" : wall.Items[0];
+	string NameOf( HordeWall wall ) => wall.Items.Count > 1 ? Lang.Msg( "Armor" ) : wall.Amount > 1 ? Lang.Msg( "{0} x {1}", wall.Amount, Lang.Name( wall.Items[0] ) ) : Lang.Name( wall.Items[0] );
 
 	/// <summary>At the edge of what is open, dark: it opens the next part.</summary>
 	void PlaceLamp( HordeMatch m )
@@ -914,8 +916,8 @@ public class Horde : RustPlugin
 			if ( free == null || (i < 16 && !Fits( m, free.Value, m.Area, 4f )) ) continue;
 			m.Taken.Add( free.Value );
 			m.Lamp = m.Room.SpawnProp( LampOff, free.Value, YawOf( m.Center - free.Value ), true );
-			SetPropSign( m.Lamp, new PluginSign { Text = "Push the fog back", Note = $"{_config.Lamps[m.Area]:#,0}", Icon = "lightbulb", Color = "#ffd070", Size = 16f, Meters = 40f } );
-			SetPropUse( m.Lamp, $"Light it, {_config.Lamps[m.Area]:#,0} points" );
+			SetPropSign( m.Lamp, new PluginSign { Text = /*lang*/ "Push the fog back", Note = $"{_config.Lamps[m.Area]:#,0}", Icon = "lightbulb", Color = "#ffd070", Size = 16f, Meters = 40f } );
+			SetPropUse( m.Lamp, Lang.Msg( "Light it, {0} points", (_config.Lamps[m.Area]).ToString( "#,0" ) ) );
 		}
 	}
 
@@ -936,7 +938,7 @@ public class Horde : RustPlugin
 		m.Area++;
 		m.Field.Shrink( Reach( m.Area ), 5f );
 		PlaceLamp( m );
-		foreach ( var p in Audience( m ) ) Notify( p, new PluginNotice { Id = "area", Title = "The fog draws back", Icon = "lightbulb", Color = "#ffd070", Seconds = 4f, Sound = "plugin_power_up" } );
+		foreach ( var p in Audience( m ) ) Notify( p, new PluginNotice { Id = "area", Title = /*lang*/ "The fog draws back", Icon = "lightbulb", Color = "#ffd070", Seconds = 4f, Sound = "plugin_power_up" } );
 	}
 
 	// ------------------------------------------------------------------ points and what they buy
@@ -953,7 +955,7 @@ public class Horde : RustPlugin
 	{
 		if ( f.Points < price )
 		{
-			Notify( f.P, new PluginNotice { Id = "buy", Title = $"{price:#,0} points", Icon = "lock", Color = "#ff5040", Seconds = 2f, Sound = "plugin_error" } );
+			Notify( f.P, new PluginNotice { Id = "buy", Title = Lang.Msg( "{0} points", price.ToString( "#,0" ) ), Icon = "lock", Color = "#ff5040", Seconds = 2f, Sound = "plugin_error" } );
 			return false;
 		}
 		f.Points -= price;
@@ -973,7 +975,7 @@ public class Horde : RustPlugin
 		{
 			if ( other.Mark != prop || other.Helper != null ) continue;
 			Help( other, player.GameObject );
-			SetHud( player, "revive", new PluginHudBlock { X = 50, Y = 62, Look = "pill", Icon = "favorite", IconSize = 20, Row = true, Color = "#ff5040", Text = $"Reviving {Short( other.P.DisplayName )}", Bar = 1f, Countdown = ReviveTakes } );
+			SetHud( player, "revive", new PluginHudBlock { X = 50, Y = 62, Look = "pill", Icon = "favorite", IconSize = 20, Row = true, Color = "#ff5040", Text = Lang.Msg( "Reviving {0}", Short( other.P.DisplayName ) ), Bar = 1f, Countdown = ReviveTakes } );
 			return;
 		}
 	}
@@ -987,10 +989,10 @@ public class Horde : RustPlugin
 		var first = ItemOf( wall.Items[0] );
 		if ( first == null ) return;
 		var gun = first.IsFirearm && first.ClipSize > 0;
-		if ( has && (first.ArmorSlot != ArmorSlot.None || (gun && wall.AmmoPrice <= 0)) ) { Notify( p, new PluginNotice { Id = "buy", Title = "You have it", Icon = wall.Items[0], Seconds = 2f, Sound = "plugin_error" } ); return; }
+		if ( has && (first.ArmorSlot != ArmorSlot.None || (gun && wall.AmmoPrice <= 0)) ) { Notify( p, new PluginNotice { Id = "buy", Title = /*lang*/ "You have it", Icon = wall.Items[0], Seconds = 2f, Sound = "plugin_error" } ); return; }
 		if ( has && gun )
 		{
-			if ( CountItem( p, first.AmmoItem.Title ) >= Pockets( first.ClipSize ) ) { Notify( p, new PluginNotice { Id = "buy", Title = "Full of ammo", Icon = wall.Items[0], Seconds = 2f, Sound = "plugin_error" } ); return; }
+			if ( CountItem( p, first.AmmoItem.Title ) >= Pockets( first.ClipSize ) ) { Notify( p, new PluginNotice { Id = "buy", Title = /*lang*/ "Full of ammo", Icon = wall.Items[0], Seconds = 2f, Sound = "plugin_error" } ); return; }
 			if ( Spend( f, wall.AmmoPrice ) ) FillAmmo( p );
 			return;
 		}
@@ -1043,7 +1045,7 @@ public class Horde : RustPlugin
 		m.BoxUses = Game.Random.Int( 4, 7 );
 		m.Box = m.Room.SpawnProp( "models/legacy/weaponlootbox/weaponlootbox.vmdl", spot.At, spot.Yaw, true );
 		SetPropSign( m.Box, new PluginSign { Text = "?", Note = $"{_config.BoxPrice:#,0}", Color = "#ffc870", Style = "text", Size = 45f, Meters = 60f, Glow = 0.6f } );
-		SetPropUse( m.Box, $"Mystery box, {_config.BoxPrice:#,0} points" );
+		SetPropUse( m.Box, Lang.Msg( "Mystery box, {0} points", _config.BoxPrice.ToString( "#,0" ) ) );
 		SetLight( m.Box, "#ffb050", 10f, 3f );
 		m.Beam = m.Room.SpawnProp( Beam, spot.At, 0f, false );
 		SetPropLook( m.Beam, "#ffffff", 0.6f );
@@ -1093,7 +1095,7 @@ public class Horde : RustPlugin
 		if ( m.BoxUses < 0 )
 		{
 			if ( f != null ) f.Points += _config.BoxPrice;
-			foreach ( var p in Audience( m ) ) Notify( p, new PluginNotice { Id = "area", Title = "The box has moved", Icon = "help", Color = "#ffc870", Seconds = 4f, Sound = "plugin_warp" } );
+			foreach ( var p in Audience( m ) ) Notify( p, new PluginNotice { Id = "area", Title = /*lang*/ "The box has moved", Icon = "help", Color = "#ffc870", Seconds = 4f, Sound = "plugin_warp" } );
 			MoveBox( m );
 			return;
 		}
@@ -1103,7 +1105,7 @@ public class Horde : RustPlugin
 		m.BoxItem = choice[Game.Random.Int( 0, choice.Count - 1 )];
 		m.BoxUntil = RealTime.Now + 10f;
 		SetPropItem( m.Shown, new PluginFloat { Item = m.BoxItem, Style = "still", Size = 100f } );
-		SetPropUse( m.Shown, $"Take {m.BoxItem}" );
+		SetPropUse( m.Shown, Lang.Msg( "Take {0}", Lang.Name( m.BoxItem ) ) );
 		m.Room.PlaySound( "plugin_level", m.BoxAt, 30f );
 	}
 
@@ -1130,7 +1132,7 @@ public class Horde : RustPlugin
 		m.Drops.Add( new HordeDrop { Kind = kind, Prop = prop, At = foot, Until = RealTime.Now + 25f } );
 	}
 
-	string TitleOf( string kind ) => kind == "ammo" ? "Max ammo" : kind == "deadly" ? "Insta-kill" : kind == "double" ? "Double points" : kind == "nuke" ? "Nuke" : "Patch up";
+	string TitleOf( string kind ) => kind == "ammo" ? /*lang*/ "Max ammo" : kind == "deadly" ? /*lang*/ "Insta-kill" : kind == "double" ? /*lang*/ "Double points" : kind == "nuke" ? /*lang*/ "Nuke" : /*lang*/ "Patch up";
 	string IconOf( string kind ) => kind == "ammo" ? "inventory_2" : kind == "deadly" ? "skull" : kind == "double" ? "bolt" : kind == "nuke" ? "warning" : "favorite";
 
 	void PickUp( HordeMatch m )
@@ -1156,7 +1158,13 @@ public class Horde : RustPlugin
 		{
 			m.Room.PlayEffect( new PluginEffect { Name = "Explosion", Scale = 3f }, drop.At );
 			foreach ( var mob in m.Mobs ) if ( Alive( mob ) && !IsBoss( mob.SpeciesName ) ) Kill( mob, null );
-			if ( Alive( m.Boss ) ) m.Boss.TakeDamage( new RustLegacy.DamageInfo( m.BossHealth * 0.2f, RustLegacy.DamageType.Explosion, null, m.Boss.WorldPosition ) );
+			if ( Alive( m.Boss ) )
+			{
+				var at = m.Boss.WorldPosition;
+				var species = m.Boss.SpeciesName;
+				m.Boss.TakeDamage( new RustLegacy.DamageInfo( m.BossHealth * 0.2f, RustLegacy.DamageType.Explosion, null, at ) );
+				if ( !Alive( m.Boss ) ) BossDown( m, at, species );   // nobody's kill for OnAnimalKilled
+			}
 			foreach ( var f in m.In.Values ) Earn( m, f, 400 );
 		}
 		foreach ( var f in new List<HordePlayer>( m.In.Values ) )
@@ -1208,7 +1216,7 @@ public class Horde : RustPlugin
 		f.Mark = m.Room.SpawnProp( "", f.FellAt + Up( 0.5f ), 0f, false );
 		SetPropItem( f.Mark, new PluginFloat { Item = "Large Medkit", Size = 45f } );
 		SetPropSign( f.Mark, new PluginSign { Text = Short( f.P.DisplayName ), Icon = "favorite", Color = "#ff5040", Style = "text", Size = 16f, Meters = 80f, Glow = 0.8f } );
-		SetPropUse( f.Mark, $"Revive {Short( f.P.DisplayName )}" );
+		SetPropUse( f.Mark, Lang.Msg( "Revive {0}", Short( f.P.DisplayName ) ) );
 		SetLight( f.Mark, "#ff4030", 6f, 2f );
 	}
 
@@ -1228,7 +1236,7 @@ public class Horde : RustPlugin
 	void Raise( HordeMatch m, HordePlayer f )
 	{
 		Enter( m, f, f.FellAt );
-		foreach ( var p in Audience( m ) ) Notify( p, new PluginNotice { Id = "down", Title = $"{Short( f.P.DisplayName )} is up", Icon = "favorite", Color = Bonus, Seconds = 3f, Sound = "plugin_level" } );
+		foreach ( var p in Audience( m ) ) Notify( p, new PluginNotice { Id = "down", Title = Lang.Msg( "{0} is up", Short( f.P.DisplayName ) ), Icon = "favorite", Color = Bonus, Seconds = 3f, Sound = "plugin_level" } );
 	}
 
 	/// <summary>Four times a second: who gets somebody up stays beside them for three seconds. A bot has nothing to press: it is enough that it comes.</summary>
@@ -1273,7 +1281,7 @@ public class Horde : RustPlugin
 			m.BossHealth = BossHealth( m.Wave, FightersIn( m ) );
 			m.Coming.Insert( 0, boss );
 			m.Room.SetWeather( "storm" );
-			m.Room.NotifyAll( new PluginNotice { Id = "wave", Style = "banner", Place = "top", Title = boss == Bear ? "The giant bear" : "The titan", Icon = boss == Bear ? "pets" : "skull", Color = "#ff5040", Seconds = 5f, Sound = "plugin_siren" } );
+			m.Room.NotifyAll( new PluginNotice { Id = "wave", Style = "banner", Place = "top", Title = boss == Bear ? /*lang*/ "The giant bear" : /*lang*/ "The titan", Icon = boss == Bear ? "pets" : "skull", Color = "#ff5040", Seconds = 5f, Sound = "plugin_siren" } );
 		}
 		else Sound( m, "plugin_horn" );
 		if ( m.Wave == 1 ) foreach ( var f in m.In.Values ) StartCard( f.P, 0 );
@@ -1284,6 +1292,7 @@ public class Horde : RustPlugin
 	{
 		m.State = "break";
 		m.Until = RealTime.Now + _config.PauseSeconds;
+		ClearGlows( m );
 		if ( BossOf( m.Wave ) != "" ) m.Room.SetWeather( "clear" );
 		Sweep( m );
 		Sound( m, "plugin_gong" );
@@ -1392,7 +1401,7 @@ public class Horde : RustPlugin
 		if ( m == null ) return;
 		bot.Inventory.Clear();   // no bag
 		m.Bots[bot.PluginName].Body = null;
-		m.Room.NotifyAll( new PluginNotice { Id = "down", Title = $"{bot.DisplayName} is down", Icon = "favorite", Color = "#ff5040", Seconds = 3f } );
+		m.Room.NotifyAll( new PluginNotice { Id = "down", Title = Lang.Msg( "{0} is down", bot.DisplayName ), Icon = "favorite", Color = "#ff5040", Seconds = 3f } );
 		After( 0f, () => { if ( _matches.Contains( m ) ) CheckStanding( m ); } );
 	}
 
@@ -1448,7 +1457,15 @@ public class Horde : RustPlugin
 			{
 				if ( m.FewSince == 0f ) m.FewSince = RealTime.Now;
 				// long enough to buy something; not to wait for ever on one that fell in a hole
-				if ( left > 0 && RealTime.Now - m.FewSince > 150f ) foreach ( var mob in m.Mobs ) if ( Alive( mob ) ) Kill( mob, null );
+				if ( left > 0 && RealTime.Now - m.FewSince > 150f )
+				{
+					foreach ( var mob in m.Mobs )
+					{
+						if ( !Alive( mob ) ) continue;
+						if ( IsBoss( mob.SpeciesName ) ) BossDown( m, mob.WorldPosition, mob.SpeciesName );
+						Kill( mob, null );
+					}
+				}
 				if ( left == 0 ) EndWave( m );
 			}
 			Scream( m );
@@ -1460,7 +1477,7 @@ public class Horde : RustPlugin
 		m.Rows.Clear();
 		foreach ( var f in m.In.Values )
 		{
-			m.Rows[f.P.SteamId] = $"{Short( f.P.DisplayName )}|{(f.Down ? "<color=#ff5040>down</color>" : $"{f.Points:#,0}")}";
+			m.Rows[f.P.SteamId] = $"{Short( f.P.DisplayName )}|{(f.Down ? Lang.Msg( "<color=#ff5040>down</color>" ) : f.Points.ToString( "#,0" ))}";
 			if ( !f.Down && !f.P.IsDead && f.P.Health < 30f ) PlaySound( f.P, "plugin_heart" );
 			// another plugin moved them: back to the game (3 s: a teleport takes a moment to show here)
 			f.Outside = f.Down || f.P.IsDead || m.Field.Contains( f.P.WorldPosition ) ? 0 : f.Outside + 1;
@@ -1468,7 +1485,7 @@ public class Horde : RustPlugin
 			f.Outside = 0;
 			f.P.Teleport( Spot( m ) );
 		}
-		foreach ( var name in m.Bots.Keys ) m.Rows[name] = $"{name}|{(Alive( m.Bots[name] ) ? $"{m.Bots[name].Kills}" : "<color=#ff5040>down</color>")}";
+		foreach ( var name in m.Bots.Keys ) m.Rows[name] = $"{name}|{(Alive( m.Bots[name] ) ? m.Bots[name].Kills.ToString() : Lang.Msg( "<color=#ff5040>down</color>" ))}";
 	}
 
 	/// <summary>The next of the round, when it is time and there is room: an even share of MaxAliveAll for each match, or the first ones would leave
@@ -1553,12 +1570,25 @@ public class Horde : RustPlugin
 		foreach ( var mob in m.Mobs )
 		{
 			if ( mob == null || !mob.IsValid ) continue;
+			if ( few && Alive( mob ) ) m.Glows.Add( mob.Id.ToString() );
 			foreach ( var p in Audience( m ) )
 			{
 				if ( few && Alive( mob ) ) SetGlow( p, mob.Id.ToString(), mob.GameObject, new PluginGlow { Color = "#ff5040", Fill = 0.15f, ThroughWalls = true } );
 				else RemoveGlow( p, mob.Id.ToString() );
 			}
 		}
+	}
+
+	void ClearGlows( HordeMatch m )
+	{
+		foreach ( var p in Audience( m ) ) ClearGlows( m, p );
+		m.Glows.Clear();
+		m.Marked = false;
+	}
+
+	void ClearGlows( HordeMatch m, RustPlayer p )
+	{
+		foreach ( var id in m.Glows ) RemoveGlow( p, id );
 	}
 
 	/// <summary>A zombie's body stays 5 minutes: a long game would pile up hundreds.</summary>
@@ -1638,8 +1668,14 @@ public class Horde : RustPlugin
 			m.NextAt = 0f;
 		}
 		if ( !IsBoss( species ) ) { Leave( m, position, "" ); return; }
-		foreach ( var f in m.In.Values ) Earn( m, f, worth );
-		Leave( m, position, "ammo" );
+		BossDown( m, position, species );
+	}
+
+	/// <summary>A boss pays everyone, whatever ended it: a player, a bot, the nuke, or the time.</summary>
+	void BossDown( HordeMatch m, Vector3 at, string species )
+	{
+		foreach ( var f in m.In.Values ) Earn( m, f, Worth( species, false, false ) );
+		Leave( m, at, "ammo" );
 		Sound( m, "plugin_win" );
 	}
 
@@ -1667,7 +1703,7 @@ public class Horde : RustPlugin
 		// it beats between two rounds and as one begins
 		var beats = m.Wave > 0 && (m.State == "break" || RealTime.Now - m.Since < 4f);
 		// its color in the text itself: the HUD turns a line that changes lime for a moment
-		Put( p, "round", $"{m.Wave} {beats}", new PluginHudBlock { X = 2, Y = 100, Text = m.Wave == 0 ? "" : $"<color={Blood}>{m.Wave}</color>", Animation = beats ? "pulse" : "none", TextCss = "font-size: 96px; font-weight: 900; line-height: 84px; text-shadow: 0 0 14px #000000" } );
+		Put( p, "round", $"{m.Wave} {beats}", new PluginHudBlock { X = 2, Y = 100, Text = m.Wave == 0 ? "" : Lang.Msg( "<color={0}>{1}</color>", Blood, m.Wave ), Animation = beats ? "pulse" : "none", TextCss = "font-size: 96px; font-weight: 900; line-height: 84px; text-shadow: 0 0 14px #000000" } );
 		if ( me != null )
 		{
 			Put( p, "points", $"{me.Points}", new PluginHudBlock { X = 9, Y = 98, Text = $"{me.Points:#,0}", Animation = "none", TextCss = "font-size: 34px; font-weight: 800; color: #f2ead8; text-shadow: 0 0 6px #000000" } );
@@ -1681,11 +1717,11 @@ public class Horde : RustPlugin
 		Bonuses( p, "deadly", m.DeadlyUntil, 44 );
 		Bonuses( p, "double", m.DoubleUntil, 56 );
 		if ( m.Wave > 0 || m.State == "over" ) Drop( p, "start" );
-		else Put( p, "start", $"{m.Until} {Held( m )}", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "waves", IconSize = 20, Row = true, Color = Accent, Text = Held( m ) ? "Waiting for your friends" : "{time}", Countdown = Math.Max( 1f, m.Until - RealTime.Now ) } );
+		else Put( p, "start", $"{m.Until} {Held( m )}", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "waves", IconSize = 20, Row = true, Color = Accent, Text = Held( m ) ? /*lang*/ "Waiting for your friends" : "{time}", Countdown = Math.Max( 1f, m.Until - RealTime.Now ) } );
 		if ( !Alive( m.Boss ) ) { Drop( p, "boss" ); return; }
 		var percent = Math.Max( 1, (int)MathF.Ceiling( m.Boss.Health / m.BossHealth * 100f) );
 		var bear = m.Boss.SpeciesName == Bear;
-		Put( p, "boss", $"{percent}", new PluginHudBlock { X = 50, Y = 9, Look = "card", Icon = bear ? "pets" : "skull", IconSize = 24, Row = true, Color = "#ff5040", Text = bear ? "<b>Giant bear</b>" : "<b>Titan</b>", Bar = percent / 100f, BarCss = "width: 320px" } );
+		Put( p, "boss", $"{percent}", new PluginHudBlock { X = 50, Y = 9, Look = "card", Icon = bear ? "pets" : "skull", IconSize = 24, Row = true, Color = "#ff5040", Text = bear ? /*lang*/ "<b>Giant bear</b>" : /*lang*/ "<b>Titan</b>", Bar = percent / 100f, BarCss = "width: 320px" } );
 	}
 
 	void Bonuses( RustPlayer p, string kind, float until, float x )
@@ -1715,6 +1751,7 @@ public class Horde : RustPlugin
 	void End( HordeMatch m, bool stopped )
 	{
 		m.State = "over";
+		ClearGlows( m );
 		foreach ( var f in m.In.Values ) Unmark( f );
 		foreach ( var p in Audience( m ) )
 		{
@@ -1722,12 +1759,12 @@ public class Horde : RustPlugin
 			if ( m.In.ContainsKey( p.SteamId ) )
 			{
 				var f = m.In[p.SteamId];
-				text = $"{Rounds( f.Cleared )} cleared, {f.Kills} {(f.Kills == 1 ? "kill" : "kills")}. ";
+				text = f.Kills == 1 ? Lang.Msg( "{0} cleared, 1 kill. ", Lang.Phrase( Rounds( f.Cleared ) ) ) : Lang.Msg( "{0} cleared, {1} kills. ", Lang.Phrase( Rounds( f.Cleared ) ), f.Kills );
 				if ( !stopped && MatchIn( "party", p ) == null ) _last[p.SteamId] = m;   // an evening goes on with its own window
 			}
-			Notify( p, new PluginNotice { Id = "wave", Style = "banner", Place = "top", Title = stopped ? "An admin stopped the game" : $"The horde won at round {m.Wave}", Text = text + "Back home in {time}", Icon = "emoji_events", Color = "#ff5040", Seconds = 7f, Sound = "plugin_lose" } );
+			Notify( p, new PluginNotice { Id = "wave", Style = "banner", Place = "top", Title = stopped ? /*lang*/ "An admin stopped the game" : Lang.Msg( "The horde won at round {0}", m.Wave ), Text = Lang.Msg( "{0}Back home in {time}", Lang.Phrase( text ) ), Icon = "emoji_events", Color = "#ff5040", Seconds = 7f, Sound = "plugin_lose" } );
 		}
-		if ( m.Wave >= 5 && !stopped && !m.Private && !m.Helped ) Broadcast( $"The <color={Accent}>horde</color> won at round {m.Wave}." );
+		if ( m.Wave >= 5 && !stopped && !m.Private && !m.Helped ) Broadcast( Lang.Msg( "The <color={0}>horde</color> won at round {1}.", Accent, m.Wave ) );
 		var scores = new Dictionary<string, int>();
 		foreach ( var f in m.In.Values ) scores[f.P.SteamId] = f.Cleared * 10000 + Math.Min( f.Kills, 9999 );   // the rounds first, then the kills
 		if ( !stopped ) MatchOver( m.Id, scores );
@@ -1750,12 +1787,12 @@ public class Horde : RustPlugin
 	void Result( HordeMatch m, HordePlayer f )
 	{
 		var counts = !m.Private && !m.Helped;
-		var menu = new PluginMenu { Title = $"The horde won at round {m.Wave}", Icon = "waves", Color = Accent, Text = counts ? "" : m.Helped ? "With bots, nothing counts for the best survivors." : "A private game does not count for the best survivors." };
-		menu.Stats.Add( new PluginMenuStat { Label = "Rounds cleared", Value = f.Cleared.ToString(), Icon = "waves", Color = Accent } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Kills", Value = f.Kills.ToString(), Icon = "my_location", Color = "#ff5040" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "My best", Value = Best( f.P.SteamId ).ToString(), Icon = "military_tech", Color = "#ffd200" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Play again", Icon = "restart_alt", Color = Accent, Bottom = true, Command = "/horde again" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Best survivors", Icon = "emoji_events", Bottom = true, Command = "/horde top" } );
+		var menu = new PluginMenu { Title = Lang.Msg( "The horde won at round {0}", m.Wave ), Icon = "waves", Color = Accent, Text = counts ? "" : m.Helped ? /*lang*/ "With bots, nothing counts for the best survivors." : /*lang*/ "A private game does not count for the best survivors." };
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Rounds cleared", Value = f.Cleared.ToString(), Icon = "waves", Color = Accent } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Kills", Value = f.Kills.ToString(), Icon = "my_location", Color = "#ff5040" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "My best", Value = Best( f.P.SteamId ).ToString(), Icon = "military_tech", Color = "#ffd200" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Play again", Icon = "restart_alt", Color = Accent, Bottom = true, Command = "/horde again" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Best survivors", Icon = "emoji_events", Bottom = true, Command = "/horde top" } );
 		ShowMenu( f.P, menu );
 	}
 
@@ -1768,7 +1805,7 @@ public class Horde : RustPlugin
 		if ( m.Private || m.Helped || !earned ) return;
 		var id = f.P.SteamId;
 		var wait = _data.Rewarded.ContainsKey( id ) ? _data.Rewarded[id] + _config.RewardMinutes * 60L - Now() : 0L;
-		if ( wait > 0 ) { Reply( f.P, $"Your next horde rewards are {wait / 60 + 1} min away." ); return; }
+		if ( wait > 0 ) { Reply( f.P, Lang.Msg( "Your next horde rewards are {0} min away.", wait / 60 + 1 ) ); return; }
 		_data.Rewarded[id] = Now();
 		_data.Owed[id] = new HordeOwed { Cleared = f.Cleared, Wipe = LastWipe() };
 		SaveData( _data );
@@ -1787,9 +1824,9 @@ public class Horde : RustPlugin
 		{
 			if ( owed.Cleared < reward.Wave ) continue;
 			Pay( p, reward.Item, reward.Amount );
-			given += (given == "" ? "" : ", ") + Pack( reward );
+			given = given == "" ? Pack( reward ) : Lang.Msg( "{0}, {1}", given, Pack( reward ) );
 		}
-		Notify( p, new PluginNotice { Title = $"{Rounds( owed.Cleared )} cleared", Text = given, Icon = "emoji_events", Color = "#ffd200", Seconds = 8f, Sound = "plugin_win" } );
+		Notify( p, new PluginNotice { Title = Lang.Msg( "{0} cleared", Lang.Phrase( Rounds( owed.Cleared ) ) ), Text = given, Icon = "emoji_events", Color = "#ffd200", Seconds = 8f, Sound = "plugin_win" } );
 	}
 
 	/// <summary>In their own inventory; what does not fit falls in a bag at their feet (SavedPosition: where they were just sent back
@@ -1797,7 +1834,7 @@ public class Horde : RustPlugin
 	void Pay( RustPlayer p, string item, int amount )
 	{
 		var left = Give( p, item, amount );
-		if ( left > 0 ) Give( SpawnLootBag( WorldSave.SavedPosition( p ), "Your prize", "", 600f ), item, left );
+		if ( left > 0 ) Give( SpawnLootBag( WorldSave.SavedPosition( p ), /*lang*/ "Your prize", "", 600f ), item, left );
 	}
 
 	// ------------------------------------------------------------------ in and out
@@ -1808,17 +1845,16 @@ public class Horde : RustPlugin
 		var why = CannotPlay( p );
 		if ( why != "" ) return why;
 		var blocked = CallPlugin( "RaidBlock", "blocked", p.SteamId );
-		return blocked == null || blocked == "" || blocked == "0" ? "" : "Not during a raid.";
+		return blocked == null || blocked == "" || blocked == "0" ? "" : /*lang*/ "Not during a raid.";
 	}
 
 	void Join( RustPlayer p, HordeMatch m )
 	{
 		var why = Refusal( p );
 		if ( why != "" ) { Reply( p, why ); return; }
-		if ( !m.Room.Add( p, aside: true ) ) { Reply( p, "You cannot play now." ); return; }   // the game keeps their things and gives them back
+		if ( !m.Room.Add( p, aside: true ) ) { Reply( p, /*lang*/ "You cannot play now." ); return; }   // the game keeps their things and gives them back
 		CloseMenu( p );
-		_data.Names[p.SteamId] = p.DisplayName;
-		SaveData( _data );
+		_data.Names[p.SteamId] = p.DisplayName;   // written at the end of the wave
 		m.In[p.SteamId] = new HordePlayer { P = p, Points = Purse( m.Wave ) };
 		m.Side.Add( p );
 		if ( m.State == "wave" )
@@ -1826,7 +1862,7 @@ public class Horde : RustPlugin
 			m.In[p.SteamId].Down = true;
 			p.Teleport( Spot( m ) );
 			m.Room.Watch( p );
-			Notify( p, new PluginNotice { Title = $"Round {m.Wave} is on", Text = "You fight from the next one", Icon = "waves", Color = Accent, Seconds = 6f } );
+			Notify( p, new PluginNotice { Title = Lang.Msg( "Round {0} is on", m.Wave ), Text = /*lang*/ "You fight from the next one", Icon = "waves", Color = Accent, Seconds = 6f } );
 			return;
 		}
 		Enter( m, m.In[p.SteamId], null );
@@ -1840,10 +1876,10 @@ public class Horde : RustPlugin
 		// once a minute at most: joining and leaving in a loop must not fill the chat
 		if ( m.Private || m.In.Count > 1 || RealTime.Now - _saidAt < 60f ) return;
 		_saidAt = RealTime.Now;
-		var text = $"<b>{p.DisplayName}</b> faces the <color={Accent}>horde</color> in {MapCell( m.Center )}.";
-		Broadcast( $"{text} <b>/horde join</b> to play." );
+		var text = Lang.Msg( "<b>{0}</b> faces the <color={1}>horde</color> in {2}.", p.DisplayName, Accent, MapCell( m.Center ) );
+		Broadcast( Lang.Msg( "{0} <b>/horde join</b> to play.", Lang.Phrase( text ) ) );
 		foreach ( var other in Players )
-			if ( !other.IsDead && Playing( other ) == "" && RoomOf( other ) == null ) Notify( other, new PluginNotice { Id = "invite", Title = "Horde", Text = text, Icon = "waves", Color = Accent, Seconds = 12f, Accept = $"/games join horde {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+			if ( !other.IsDead && Playing( other ) == "" && RoomOf( other ) == null ) Notify( other, new PluginNotice { Id = "invite", Title = /*lang*/ "Horde", Text = text, Icon = "waves", Color = Accent, Seconds = 12f, Accept = $"/games join horde {m.Id}", AcceptText = /*lang*/ "Join", RefuseText = /*lang*/ "Not now" } );
 	}
 
 	/// <summary>No more part of the game: their HUD goes.</summary>
@@ -1851,6 +1887,7 @@ public class Horde : RustPlugin
 	{
 		if ( m.In.ContainsKey( p.SteamId ) ) Unmark( m.In[p.SteamId] );
 		m.In.Remove( p.SteamId );
+		ClearGlows( m, p );
 		HideHud( p );
 		CloseMenu( p );
 		StartCard( p, 0 );
@@ -1873,7 +1910,7 @@ public class Horde : RustPlugin
 		if ( old.Wipe != 0 && old.Wipe != LastWipe() ) return;
 		if ( p.IsDead ) Respawn( p );
 		RestoreInventory( p, old.Inventory );
-		Reply( p, "Your things from before the game are back." );
+		Reply( p, /*lang*/ "Your things from before the game are back." );
 	}
 
 	// ------------------------------------------------------------------ hooks
@@ -1886,7 +1923,7 @@ public class Horde : RustPlugin
 
 	/// <summary>No /home or /tpa out of the game.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		MatchOf( player ) != null && command != "horde" && !IsAdmin( player ) ? "Leave the game first: /horde leave" : null;
+		MatchOf( player ) != null && command != "horde" && !IsAdmin( player ) ? /*lang*/ "Leave the game first: /horde leave" : null;
 
 	public override void OnPlayerDisconnected( RustPlayer player )
 	{
@@ -1930,7 +1967,7 @@ public class Horde : RustPlugin
 		m.Room.Watch( player );
 		if ( Bodies( m ).Count > 0 ) Mark( m, f );
 		foreach ( var p in Audience( m ) )
-			Notify( p, new PluginNotice { Id = "down", Title = p == player ? "You are down" : $"{Short( player.DisplayName )} is down", Text = p == player ? "A teammate can get you up" : "", Icon = "favorite", Color = "#ff5040", Seconds = 4f, Sound = p == player ? "plugin_heart" : "" } );
+			Notify( p, new PluginNotice { Id = "down", Title = p == player ? /*lang*/ "You are down" : Lang.Msg( "{0} is down", Short( player.DisplayName ) ), Text = p == player ? /*lang*/ "A teammate can get you up" : "", Icon = "favorite", Color = "#ff5040", Seconds = 4f, Sound = p == player ? "plugin_heart" : "" } );
 		CheckStanding( m );
 	}
 

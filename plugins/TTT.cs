@@ -159,7 +159,7 @@ public class TTT : RustPlugin
 	const string Crowd = "crowd";
 	const string Hunter = "hunter";
 
-	public override string Description => "Trouble in Terrorist Town: a hidden traitor among you, weapons to find, bodies that talk. Bots fill the match. /ttt";
+	public override string Description => /*lang*/ "Trouble in Terrorist Town: a hidden traitor among you, weapons to find, bodies that talk. Bots fill the match. /ttt";
 
 	TraitorConfig _config;
 	readonly List<TraitorMatch> _matches = new List<TraitorMatch>();
@@ -175,7 +175,7 @@ public class TTT : RustPlugin
 		var waiting = 0;
 		var playing = 0;
 		foreach ( var m in _matches ) { waiting += m.Waiting.Count; playing += m.In.Count; }
-		return waiting > 0 ? $"{waiting} waiting" : playing > 0 ? $"{playing} playing" : "";
+		return waiting > 0 ? Lang.Msg( "{0} waiting", waiting ) : playing > 0 ? Lang.Msg( "{0} playing", playing ) : "";
 	}
 
 	public override void OnLoaded()
@@ -186,20 +186,20 @@ public class TTT : RustPlugin
 		_config.Bots = Math.Clamp( _config.Bots, 0, Math.Min( _names.Count, _config.MaxPlayers ) );
 		_config.PlayersPerTraitor = Math.Max( 3, _config.PlayersPerTraitor );
 		_config.Radius = Math.Clamp( _config.Radius, 20f, 150f );
-		AddCommand( "ttt", OnCommand, "Trouble in Terrorist Town: find the traitor", false, "join | leave | role" );
-		AddTile( new PluginTile { Label = "TTT", Command = "/ttt", Icon = "theater_comedy", Category = "Play", Description = "One of you is not what they say" } );
+		AddCommand( "ttt", OnCommand, /*lang*/ "Trouble in Terrorist Town: find the traitor", false, "join | leave | role" );
+		AddTile( new PluginTile { Label = /*lang*/ "TTT", Command = "/ttt", Icon = "theater_comedy", Category = "Play", Description = /*lang*/ "One of you is not what they say" } );
 		ListGame( new PluginGameInfo
 		{
-			Title = "TTT", Command = "ttt", Icon = "theater_comedy", Color = Accent,
-			Description = $"One player in {_config.PlayersPerTraitor} is secretly a traitor and kills the others; find them first. {(_config.Bots >= 4 ? "Bots fill the match." : $"It starts by itself with {_config.MinPlayers} players.")} You lose nothing.",
+			Title = /*lang*/ "TTT", Command = "ttt", Icon = "theater_comedy", Color = Accent,
+			Description = _config.Bots >= 4 ? Lang.Msg( "One player in {0} is secretly a traitor and kills the others; find them first. Bots fill the match. You lose nothing.", _config.PlayersPerTraitor ) : Lang.Msg( "One player in {0} is secretly a traitor and kills the others; find them first. It starts by itself with {1} players. You lose nothing.", _config.PlayersPerTraitor, _config.MinPlayers ),
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, MinPlayers = _config.Bots >= 4 ? 1 : _config.MinPlayers, MaxPlayers = _config.MaxPlayers,
-			Fields = new List<PluginMenuField> { PlaceField( PlaceNames, "", true ), new PluginMenuField { Id = "minutes", Label = "Minutes", Type = "slider", Min = 2f, Max = 10f, Value = _config.Minutes.ToString() },
-				new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many players, 4 at least", Type = "slider", Min = 0f, Max = Math.Min( _names.Count, _config.MaxPlayers ), Value = _config.Bots.ToString() } },
+			Fields = new List<PluginMenuField> { PlaceField( PlaceNames, "", true ), new PluginMenuField { Id = "minutes", Label = /*lang*/ "Minutes", Type = "slider", Min = 2f, Max = 10f, Value = _config.Minutes.ToString() },
+				new PluginMenuField { Id = "bots", Label = /*lang*/ "Bots", Hint = /*lang*/ "They join until there are this many players, 4 at least", Type = "slider", Min = 0f, Max = Math.Min( _names.Count, _config.MaxPlayers ), Value = _config.Bots.ToString() } },
 			Pages = new List<PluginTile>
 			{
-				new PluginTile { Label = "Rules", Icon = "help", Command = "/ttt role", Description = "And your role, during a match" },
-				new PluginTile { Label = "Start now", Icon = "play_arrow", Command = "/ttt start", Description = "With fewer players too, or a practice alone", AdminOnly = true },
-				new PluginTile { Label = "Stop", Icon = "stop", Command = "/ttt stop", Description = "The match you are in, else all of them", AdminOnly = true },
+				new PluginTile { Label = /*lang*/ "Rules", Icon = "help", Command = "/ttt role", Description = /*lang*/ "And your role, during a match" },
+				new PluginTile { Label = /*lang*/ "Start now", Icon = "play_arrow", Command = "/ttt start", Description = /*lang*/ "With fewer players too, or a practice alone", AdminOnly = true },
+				new PluginTile { Label = /*lang*/ "Stop", Icon = "stop", Command = "/ttt stop", Description = /*lang*/ "The match you are in, else all of them", AdminOnly = true },
 			},
 		} );
 		Every( 1f, Tick );
@@ -268,7 +268,7 @@ public class TTT : RustPlugin
 		foreach ( var m in _matches )
 		{
 			var waits = m.State == "";
-			list.Add( new PluginMatch { Id = m.Id, Place = m.Vote != null ? "Vote" : m.Place, State = !waits ? "playing" : Needed( m ) == 1 ? "waiting" : $"{m.Waiting.Count} of the {_config.MinPlayers} players it needs",
+			list.Add( new PluginMatch { Id = m.Id, Place = m.Vote != null ? "Vote" : m.Place, State = !waits ? /*lang*/ "playing" : Needed( m ) == 1 ? /*lang*/ "waiting" : Lang.Msg( "{0} of the {1} players it needs", m.Waiting.Count, _config.MinPlayers ),
 				Players = waits ? m.Waiting.Count : m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Waiting[0] == player.SteamId, Inside = m.Waiting.Contains( player.SteamId ) || MatchOf( player ) == m } );
 		}
 		return list;
@@ -308,14 +308,14 @@ public class TTT : RustPlugin
 			Unregister( player, waits );
 			if ( waits.Waiting.Count == 0 ) _matches.Remove( waits );
 			else Lobby( waits );
-			Reply( player, "You left the match." );
+			Reply( player, /*lang*/ "You left the match." );
 		}
 		else if ( m != null )
 		{
 			Gone( m, m.In[player.SteamId] );
-			Reply( player, "Back with your things." );
+			Reply( player, /*lang*/ "Back with your things." );
 		}
-		else Reply( player, "You are not playing." );
+		else Reply( player, /*lang*/ "You are not playing." );
 	}
 
 	// ------------------------------------------------------------------ commands
@@ -336,11 +336,11 @@ public class TTT : RustPlugin
 			foreach ( var m in _matches.ToList() )
 			{
 				if ( m.State == "" || (own != null && own != m) ) continue;
-				m.Result = "An admin stopped the match";
+				m.Result = /*lang*/ "An admin stopped the match";
 				Finish( m );
 				stopped++;
 			}
-			Reply( p, stopped == 0 ? "No match is running." : stopped == 1 ? "Match stopped." : $"{stopped} matches stopped." );
+			Reply( p, stopped == 0 ? /*lang*/ "No match is running." : stopped == 1 ? /*lang*/ "Match stopped." : Lang.Msg( "{0} matches stopped.", stopped ) );
 		}
 		else ShowGames( p );
 	}
@@ -348,7 +348,7 @@ public class TTT : RustPlugin
 	/// <summary>The match this admin waits for, or a public one; nobody waits: a practice alone.</summary>
 	void ForceStart( RustPlayer p )
 	{
-		if ( MatchOf( p ) != null ) { Reply( p, "Your match has started." ); return; }
+		if ( MatchOf( p ) != null ) { Reply( p, /*lang*/ "Your match has started." ); return; }
 		var m = WaitingFor( p );
 		foreach ( var other in _matches ) if ( m == null && other.State == "" && !other.Private ) m = other;
 		if ( m == null )
@@ -365,19 +365,19 @@ public class TTT : RustPlugin
 	void Role( RustPlayer p )
 	{
 		var m = MatchOf( p );
-		var menu = new PluginMenu { Title = "TTT", Icon = "theater_comedy", Color = Accent };
+		var menu = new PluginMenu { Title = /*lang*/ "TTT", Icon = "theater_comedy", Color = Accent };
 		if ( m != null )
 		{
 			var f = m.In[p.SteamId];
 			menu.Color = f.Bad ? Red : Green;
-			menu.Text = f.Out ? "You are dead: watch, and talk with the others who fell." : f.Bad ? $"<b><color={Red}>You are a traitor.</color></b> Kill the innocents before the time runs out, and do not get caught." + Mates( m, f ) : $"<b><color={Green}>You are innocent.</color></b> Stay alive, and find out who is not.";
+			menu.Text = f.Out ? /*lang*/ "You are dead: watch, and talk with the others who fell." : f.Bad ? Lang.Msg( "<b><color={0}>You are a traitor.</color></b> Kill the innocents before the time runs out, and do not get caught.{1}", Red, Lang.Phrase( Mates( m, f ) ) ) : Lang.Msg( "<b><color={0}>You are innocent.</color></b> Stay alive, and find out who is not.", Green );
 		}
-		menu.Buttons.Add( new PluginMenuButton { Group = "Rules", Label = "Find a weapon", Description = $"Outlined bags lie in the arena. Nobody can be hurt for the first {_config.SearchSeconds:0} seconds", Icon = "search" } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Rules", Label = $"One player in {_config.PlayersPerTraitor} is a traitor", Description = "They know it, nobody else does, and they start armed, with a silencer", Icon = "theater_comedy", Color = Red } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Rules", Label = "Examine the bodies", Description = "No death is announced. E on the bag of a body tells everyone who it was, their role and the weapon", Icon = "person_search" } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Rules", Label = "The innocents win", Description = "When no traitor is left, or when the time runs out", Icon = "shield", Color = Green } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Rules", Label = "The traitors win", Description = "When no innocent is left", Icon = "skull", Color = Red } );
-		menu.Footer = "Who falls watches, and only those who watch hear them.";
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "Find a weapon", Description = Lang.Msg( "Outlined bags lie in the arena. Nobody can be hurt for the first {0} seconds", _config.SearchSeconds.ToString( "0" ) ), Icon = "search" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = Lang.Msg( "One player in {0} is a traitor", _config.PlayersPerTraitor ), Description = /*lang*/ "They know it, nobody else does, and they start armed, with a silencer", Icon = "theater_comedy", Color = Red } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "Examine the bodies", Description = /*lang*/ "No death is announced. E on the bag of a body tells everyone who it was, their role and the weapon", Icon = "person_search" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "The innocents win", Description = /*lang*/ "When no traitor is left, or when the time runs out", Icon = "shield", Color = Green } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "The traitors win", Description = /*lang*/ "When no innocent is left", Icon = "skull", Color = Red } );
+		menu.Footer = /*lang*/ "Who falls watches, and only those who watch hear them.";
 		ShowMenu( p, menu );
 	}
 
@@ -386,7 +386,7 @@ public class TTT : RustPlugin
 	{
 		var names = new List<string>();
 		foreach ( var f in m.All ) if ( f.Bad && f != me ) names.Add( f.Nick );
-		return names.Count == 0 ? "" : $" With you: {string.Join( ", ", names )}.";
+		return names.Count == 0 ? "" : Lang.Msg( " With you: {0}.", string.Join( ", ", names ) );
 	}
 
 	// ------------------------------------------------------------------ before the start
@@ -405,17 +405,17 @@ public class TTT : RustPlugin
 		m.Waiting.Add( p.SteamId );
 		Lobby( m );
 		if ( m.Vote != null ) ShowVote( p, m.Vote, "/ttt vote", Accent );
-		else if ( m.Waiting.Count < Needed( m ) ) Reply( p, $"It starts with {_config.MinPlayers} real players, {_config.MinPlayers - m.Waiting.Count} more needed. Go on with what you were doing: it takes you when it starts." );
+		else if ( m.Waiting.Count < Needed( m ) ) Reply( p, Lang.Msg( "It starts with {0} real players, {1} more needed. Go on with what you were doing: it takes you when it starts.", _config.MinPlayers, _config.MinPlayers - m.Waiting.Count ) );
 	}
 
 	/// <summary>With a number: their choice. Without: the choices again.</summary>
 	void Vote( RustPlayer p, string number )
 	{
 		var m = WaitingFor( p );
-		if ( m == null || m.Vote == null ) { Reply( p, "No vote now." ); return; }
+		if ( m == null || m.Vote == null ) { Reply( p, /*lang*/ "No vote now." ); return; }
 		var place = m.Vote.Cast( p.SteamId, number );
 		if ( place == "" ) ShowVote( p, m.Vote, "/ttt vote", Accent );
-		else Reply( p, $"Your vote: <b>{place}</b>. <b>/ttt vote</b> to change it." );
+		else Reply( p, Lang.Msg( "Your vote: <b>{0}</b>. <b>/ttt vote</b> to change it.", Lang.Phrase( place ) ) );
 		if ( place == "" || !OnlyBots( m ) ) return;
 		m.StartsAt = 0f;   // nobody else to wait for
 		Lobby( m );
@@ -460,7 +460,7 @@ public class TTT : RustPlugin
 			if ( !m.Waiting.Contains( p.SteamId ) ) continue;
 			StartCard( p, Held( m ) && m.Waiting[0] == p.SteamId ? m.Waiting.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "theater_comedy", IconSize = 20, Row = true, Color = Accent,
-				Text = Held( m ) ? $"TTT, private game: {m.Waiting.Count} here" : enough ? "TTT in <b>{time}</b>, " + (m.Waiting.Count == 1 ? "1 player" : $"{m.Waiting.Count} players") : $"TTT: {m.Waiting.Count} / {_config.MinPlayers} players, <b>{_config.MinPlayers - m.Waiting.Count} more needed</b>",
+				Text = Held( m ) ? Lang.Msg( "TTT, private game: {0} here", m.Waiting.Count ) : enough ? m.Waiting.Count == 1 ? /*lang*/ "TTT in <b>{time}</b>, 1 player" : Lang.Msg( "TTT in <b>{time}</b>, {0} players", m.Waiting.Count ) : Lang.Msg( "TTT: {0} / {1} players, <b>{2} more needed</b>", m.Waiting.Count, _config.MinPlayers, _config.MinPlayers - m.Waiting.Count ),
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -470,10 +470,10 @@ public class TTT : RustPlugin
 	{
 		if ( RealTime.Now - _saidAt < 60f ) return;
 		_saidAt = RealTime.Now;
-		var text = $"<b>{by.DisplayName}</b> wants to play <color={Accent}>TTT</color>{(Needed( m ) == 1 ? "." : $", from {_config.MinPlayers} players.")}";
-		Broadcast( $"{text} <b>/ttt join</b> to play." );
+		var text = Needed( m ) == 1 ? Lang.Msg( "<b>{0}</b> wants to play <color={1}>TTT</color>.", by.DisplayName, Accent ) : Lang.Msg( "<b>{0}</b> wants to play <color={1}>TTT</color>, from {2} players.", by.DisplayName, Accent, _config.MinPlayers );
+		Broadcast( Lang.Msg( "{0} <b>/ttt join</b> to play.", Lang.Phrase( text ) ) );
 		foreach ( var p in Players )
-			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = "TTT", Text = text, Icon = "theater_comedy", Color = Accent, Seconds = 12f, Accept = $"/games join ttt {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = /*lang*/ "TTT", Text = text, Icon = "theater_comedy", Color = Accent, Seconds = 12f, Accept = $"/games join ttt {m.Id}", AcceptText = /*lang*/ "Join", RefuseText = /*lang*/ "Not now" } );
 	}
 
 	/// <summary>Why this player cannot come in now; "" when they can.</summary>
@@ -482,7 +482,7 @@ public class TTT : RustPlugin
 		var why = CannotPlay( p );
 		if ( why != "" ) return why;
 		var blocked = CallPlugin( "RaidBlock", "blocked", p.SteamId );
-		return blocked == null || blocked == "" || blocked == "0" ? "" : "Not during a raid.";
+		return blocked == null || blocked == "" || blocked == "0" ? "" : /*lang*/ "Not during a raid.";
 	}
 
 	// ------------------------------------------------------------------ the match
@@ -497,7 +497,7 @@ public class TTT : RustPlugin
 			var why = Refusal( p );
 			if ( why == "" ) { ready.Add( p ); continue; }
 			Unregister( p, m );
-			Reply( p, $"You are out of the TTT match. {why}" );
+			Reply( p, Lang.Msg( "You are out of the TTT match. {0}", Lang.Phrase( why ) ) );
 		}
 		var free = _config.MaxBots;
 		foreach ( var other in _matches ) free -= other.Bots.Count;
@@ -505,7 +505,7 @@ public class TTT : RustPlugin
 		if ( ready.Count < (forced ? 1 : Needed( m )) || (!forced && ready.Count + bots < 4) )
 		{
 			var waits = ready.Count > 0 && Needed( m ) > 1;
-			foreach ( var p in ready ) Reply( p, waits ? "Not enough players any more." : "Not enough players. Add bots, or try again later." );
+			foreach ( var p in ready ) Reply( p, waits ? /*lang*/ "Not enough players any more." : /*lang*/ "Not enough players. Add bots, or try again later." );
 			if ( waits ) { Lobby( m ); return; }   // they still wait
 			foreach ( var p in ready ) Unregister( p, m );   // the other matches have the bots
 			_matches.Remove( m );
@@ -519,7 +519,7 @@ public class TTT : RustPlugin
 		if ( center != null ) m.Room = CreateRoom( $"TTT {m.Id}" );
 		if ( m.Room == null )
 		{
-			foreach ( var p in ready ) Reply( p, "The match could not start. Try again." );
+			foreach ( var p in ready ) Reply( p, /*lang*/ "The match could not start. Try again." );
 			_matches.Remove( m );
 			return;
 		}
@@ -538,7 +538,7 @@ public class TTT : RustPlugin
 		m.Until = RealTime.Now + _config.SearchSeconds;
 		foreach ( var p in ready )
 		{
-			if ( !m.Room.Add( p, aside: true ) ) { Reply( p, "You cannot play now." ); continue; }   // the game keeps their things and gives them back
+			if ( !m.Room.Add( p, aside: true ) ) { Reply( p, /*lang*/ "You cannot play now." ); continue; }   // the game keeps their things and gives them back
 			CloseMenu( p );
 			var f = new TraitorPlayer { P = p, Nick = p.DisplayName };
 			m.In[p.SteamId] = f;
@@ -555,9 +555,9 @@ public class TTT : RustPlugin
 		foreach ( var f in m.In.Values )
 		{
 			if ( f.Bad ) Arm( f.P );
-			SetButton( f.P, "role", "My role", "/ttt role", 4 );
+			SetButton( f.P, "role", /*lang*/ "My role", "/ttt role", 4 );
 			foreach ( var bag in bags ) SetGlow( f.P, bag.Id.ToString(), bag.GameObject, new PluginGlow { Color = "#ffd200", Fill = 0.1f, Meters = 40f } );
-			Notify( f.P, new PluginNotice { Id = "role", Style = "banner", Place = "top", Title = f.Bad ? "You are a traitor" : "You are innocent", Text = f.Bad ? "Kill them all, unseen." + Mates( m, f ) : "Find a weapon, then find the traitor", Icon = f.Bad ? "skull" : "shield", Color = f.Bad ? Red : Green, Seconds = 10f, Sound = "plugin_start" } );
+			Notify( f.P, new PluginNotice { Id = "role", Style = "banner", Place = "top", Title = f.Bad ? /*lang*/ "You are a traitor" : /*lang*/ "You are innocent", Text = f.Bad ? Lang.Msg( "Kill them all, unseen.{0}", Lang.Phrase( Mates( m, f ) ) ) : /*lang*/ "Find a weapon, then find the traitor", Icon = f.Bad ? "skull" : "shield", Color = f.Bad ? Red : Green, Seconds = 10f, Sound = "plugin_start" } );
 		}
 		Check( m );
 	}
@@ -592,7 +592,7 @@ public class TTT : RustPlugin
 			if ( spot == null ) continue;
 			var medical = i % 4 == 3;
 			var model = medical ? "medicallootbox" : "weaponlootbox";
-			var bag = m.Room.SpawnLootBag( spot.Value + Vector3.Up * 10f, medical ? "Medkits" : "Weapon", "", 3600f, 6, $"models/legacy/{model}/{model}.vmdl" );
+			var bag = m.Room.SpawnLootBag( spot.Value + Vector3.Up * 10f, medical ? /*lang*/ "Medkits" : /*lang*/ "Weapon", "", 3600f, 6, $"models/legacy/{model}/{model}.vmdl" );
 			if ( bag == null ) continue;
 			bags.Add( bag );
 			m.Glows.Add( bag.Id.ToString() );
@@ -625,13 +625,13 @@ public class TTT : RustPlugin
 			if ( RealTime.Now >= m.Until && _matches.Contains( m ) )
 			{
 				if ( m.State == "over" ) { Finish( m ); continue; }
-				if ( m.State == "round" ) End( m, false, "Time is up" );
+				if ( m.State == "round" ) End( m, false, /*lang*/ "Time is up" );
 				else
 				{
 					m.State = "round";
 					foreach ( var f in m.Bots ) f.StrikeAt = RealTime.Now + Game.Random.Float( 10f, 30f );
 					m.Until = RealTime.Now + Math.Max( 1f, m.Minutes ) * 60f;
-					m.Room.NotifyAll( new PluginNotice { Id = "role", Style = "banner", Place = "top", Title = "The hunt is on", Text = "From now on, weapons kill", Icon = "theater_comedy", Color = Accent, Seconds = 4f, Sound = "plugin_whistle" } );
+					m.Room.NotifyAll( new PluginNotice { Id = "role", Style = "banner", Place = "top", Title = /*lang*/ "The hunt is on", Text = /*lang*/ "From now on, weapons kill", Icon = "theater_comedy", Color = Accent, Seconds = 4f, Sound = "plugin_whistle" } );
 				}
 			}
 			if ( !_matches.Contains( m ) ) continue;   // the last one just left
@@ -649,10 +649,10 @@ public class TTT : RustPlugin
 	/// <summary>The same for everyone, living or dead: nothing here that a traitor or a victim alone knows (see TraitorPlayer.Bad).</summary>
 	void ShowCard( TraitorMatch m, RustPlayer p )
 	{
-		var rows = new List<string> { $"Players|{m.All.Count}" };
-		foreach ( var body in m.Bodies ) if ( body.Found ) rows.Add( $"{Short( body.Nick )}|<color={(body.Bad ? Red : Green)}>{(body.Bad ? "traitor" : "innocent")}</color>" );
-		var title = (m.State == "search" ? "<b>Find a weapon</b>" : m.State == "round" ? "<b>Find the traitor</b>" : "<b>Back home</b>") + "  {time}";
-		var card = $"{m.Id} {title} {string.Join( ";", rows )}";
+		var rows = new List<string> { $"{Lang.Msg( "Players" )}|{m.All.Count}" };
+		foreach ( var body in m.Bodies ) if ( body.Found ) rows.Add( $"{Short( body.Nick )}|{(body.Bad ? Lang.Msg( "<color={0}>traitor</color>", Red ) : Lang.Msg( "<color={0}>innocent</color>", Green ))}" );
+		var title = Lang.Msg( "{0}  {time}", m.State == "search" ? Lang.Msg( "<b>Find a weapon</b>" ) : m.State == "round" ? Lang.Msg( "<b>Find the traitor</b>" ) : Lang.Msg( "<b>Back home</b>" ) );
+		var card = Lang.Msg( "{0} {1} {2}", m.Id, Lang.Phrase( title ), string.Join( ";", rows ) );
 		if ( _shown.ContainsKey( p.SteamId ) && _shown[p.SteamId] == card ) return;
 		_shown[p.SteamId] = card;
 		SetHud( p, "card", new PluginHudBlock { X = 100, Y = 50, Look = "card", Color = Accent, Text = title, Rows = rows, Countdown = Math.Max( 1f, m.Until - RealTime.Now ) } );
@@ -665,11 +665,11 @@ public class TTT : RustPlugin
 	{
 		if ( m.In.Count == 0 ) { Close( m ); return; }
 		if ( m.State == "over" ) return;
-		if ( m.Practice ) { if ( Left( m, true ) == 0 ) End( m, false, "The practice is over" ); }
-		else if ( Left( m, true ) == 0 ) End( m, false, "No traitor is left" );
-		else if ( Left( m, false ) == 0 ) End( m, true, "No innocent is left" );
+		if ( m.Practice ) { if ( Left( m, true ) == 0 ) End( m, false, /*lang*/ "The practice is over" ); }
+		else if ( Left( m, true ) == 0 ) End( m, false, /*lang*/ "No traitor is left" );
+		else if ( Left( m, false ) == 0 ) End( m, true, /*lang*/ "No innocent is left" );
 		// the others are bots: nobody watches them for minutes, and their side does not win for the players
-		else if ( m.In.Values.All( x => x.Out ) ) { var stoppers = m.In.Values.Any( x => !x.Bad ); End( m, stoppers, stoppers ? "No player is left to stop the traitors" : "No player is left" ); }
+		else if ( m.In.Values.All( x => x.Out ) ) { var stoppers = m.In.Values.Any( x => !x.Bad ); End( m, stoppers, stoppers ? /*lang*/ "No player is left to stop the traitors" : /*lang*/ "No player is left" ); }
 	}
 
 	void End( TraitorMatch m, bool traitorsWin, string why )
@@ -678,11 +678,11 @@ public class TTT : RustPlugin
 		m.Until = RealTime.Now + 8f;
 		var names = new List<string>();
 		foreach ( var f in m.All ) if ( f.Bad ) names.Add( f.Nick );
-		m.Result = traitorsWin ? "The traitors win" : "The innocents win";
-		if ( names.Count == 1 && traitorsWin ) m.Result = "The traitor wins";
+		m.Result = traitorsWin ? /*lang*/ "The traitors win" : /*lang*/ "The innocents win";
+		if ( names.Count == 1 && traitorsWin ) m.Result = /*lang*/ "The traitor wins";
 		foreach ( var f in m.Bots ) if ( ThingOf( f ) != null ) Calm( m, f );
 		foreach ( var f in m.In.Values )
-			Notify( f.P, new PluginNotice { Id = "role", Style = "banner", Place = "top", Title = m.Result, Text = $"{why}. Traitor: <b>{string.Join( ", ", names )}</b>", Icon = traitorsWin ? "skull" : "shield", Color = traitorsWin ? Red : Green, Seconds = 7f, Sound = f.Bad == traitorsWin ? "plugin_win" : "plugin_lose" } );
+			Notify( f.P, new PluginNotice { Id = "role", Style = "banner", Place = "top", Title = m.Result, Text = Lang.Msg( "{0}. Traitor: <b>{1}</b>", Lang.Phrase( why ), string.Join( ", ", names ) ), Icon = traitorsWin ? "skull" : "shield", Color = traitorsWin ? Red : Green, Seconds = 7f, Sound = f.Bad == traitorsWin ? "plugin_win" : "plugin_lose" } );
 		var scores = new Dictionary<string, int>();
 		foreach ( var f in m.In.Values ) scores[f.P.SteamId] = f.Bad == traitorsWin ? 1 : 0;
 		MatchOver( m.Id, scores );
@@ -694,7 +694,7 @@ public class TTT : RustPlugin
 		var menu = new PluginMenu { Title = m.Result, Icon = "theater_comedy", Color = Accent };
 		AddRoles( menu, m, true );
 		AddRoles( menu, m, false );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/ttt join" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/ttt join" } );
 		foreach ( var f in new List<TraitorPlayer>( m.In.Values ) )
 		{
 			TakeOut( m, f.P );
@@ -706,7 +706,7 @@ public class TTT : RustPlugin
 	void AddRoles( PluginMenu menu, TraitorMatch m, bool bad )
 	{
 		foreach ( var f in m.All )
-			if ( f.Bad == bad ) menu.Buttons.Add( new PluginMenuButton { Group = bad ? "Traitors" : "Innocents", Label = f.Nick, Description = (f.Out ? "Did not make it" : "Alive") + (f.Kills == 0 ? "" : f.Kills == 1 ? ", 1 kill" : $", {f.Kills} kills"), Icon = bad ? "skull" : "shield", Color = bad ? Red : Green } );
+			if ( f.Bad == bad ) menu.Buttons.Add( new PluginMenuButton { Group = bad ? /*lang*/ "Traitors" : /*lang*/ "Innocents", Label = f.Nick, Description = Lang.Msg( "{0}{1}", f.Out ? Lang.Msg( "Did not make it" ) : Lang.Msg( "Alive" ), f.Kills == 0 ? "" : f.Kills == 1 ? Lang.Msg( ", 1 kill" ) : Lang.Msg( ", {0} kills", f.Kills ) ), Icon = bad ? "skull" : "shield", Color = bad ? Red : Green } );
 	}
 
 	void Close( TraitorMatch m )
@@ -721,7 +721,7 @@ public class TTT : RustPlugin
 		var played = !f.Out && m.State != "over";
 		f.Out = true;
 		TakeOut( m, f.P );
-		if ( played ) m.Room.NotifyAll( new PluginNotice { Title = $"{f.Nick} left the match", Icon = "logout", Color = Accent, Seconds = 5f } );
+		if ( played ) m.Room.NotifyAll( new PluginNotice { Title = Lang.Msg( "{0} left the match", f.Nick ), Icon = "logout", Color = Accent, Seconds = 5f } );
 		Check( m );
 	}
 
@@ -746,7 +746,7 @@ public class TTT : RustPlugin
 		var at = f.P != null ? f.P.WorldPosition : f.Body.WorldPosition;
 		var ground = RoomTrace.RunIn( Scene.Trace.Ray( at + Vector3.Up * 30f, at + Vector3.Down * 2000f ).WithoutTags( "player", "hostilebot", "trigger", "animal", "ragdoll" ), m.Room.Id );
 		var bag = m.Room.SpawnProp( "models/legacy/lootsack/lootsack.vmdl", ground.Hit ? ground.EndPosition : at, Game.Random.Float( 0f, 360f ) );
-		SetPropUse( bag, "Examine the body" );
+		SetPropUse( bag, /*lang*/ "Examine the body" );
 		m.Bodies.Add( new TraitorBody { Bag = bag, Nick = f.Nick, Bad = f.Bad, Weapon = weapon, By = by, At = RealTime.Now } );
 	}
 
@@ -765,10 +765,10 @@ public class TTT : RustPlugin
 	void Examine( TraitorMatch m, TraitorBody body, string finder )
 	{
 		body.Found = true;
-		var role = body.Bad ? "Traitor" : "Innocent";
+		var role = body.Bad ? /*lang*/ "Traitor" : /*lang*/ "Innocent";
 		SetPropUse( body.Bag, "" );
-		SetPropText( body.Bag, $"{body.Nick}\n{role}", body.Bad ? Red : Green, 14f, 0.8f, 25f );
-		m.Room.NotifyAll( new PluginNotice { Style = "banner", Place = "top", Title = $"{body.Nick} is dead", Text = $"<b>{role}</b>, {(int)(RealTime.Now - body.At)} seconds ago{(body.Weapon == "" ? "" : $", {body.Weapon}")}. Found by {finder}", Icon = "person_search", Color = body.Bad ? Red : Green, Seconds = 7f, Sound = "plugin_horn" } );
+		SetPropText( body.Bag, Lang.Msg( "{0}\n{1}", body.Nick, Lang.Phrase( role ) ), body.Bad ? Red : Green, 14f, 0.8f, 25f );
+		m.Room.NotifyAll( new PluginNotice { Style = "banner", Place = "top", Title = Lang.Msg( "{0} is dead", body.Nick ), Text = Lang.Msg( "<b>{0}</b>, {1} seconds ago{2}. Found by {3}", Lang.Phrase( role ), (int)(RealTime.Now - body.At), body.Weapon == "" ? "" : Lang.Msg( ", {0}", Lang.Name( body.Weapon ) ), finder ), Icon = "person_search", Color = body.Bad ? Red : Green, Seconds = 7f, Sound = "plugin_horn" } );
 		if ( body.Bad && body.By != null ) foreach ( var f in m.Bots ) f.Knows.Remove( body.By );   // who killed a traitor did well
 	}
 
@@ -1007,7 +1007,7 @@ public class TTT : RustPlugin
 
 	/// <summary>No /home or /tpa out of the game.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		MatchOf( player ) != null && command != "ttt" && !IsAdmin( player ) ? "Leave the game first: /ttt leave" : null;
+		MatchOf( player ) != null && command != "ttt" && !IsAdmin( player ) ? /*lang*/ "Leave the game first: /ttt leave" : null;
 
 	/// <summary>Anyone may hurt anyone, once the search is over.</summary>
 	public override bool? CanTakeDamage( RustPlayer victim, RustLegacy.DamageInfo info )
@@ -1020,7 +1020,7 @@ public class TTT : RustPlugin
 		if ( by == null ) return null;
 		if ( by.P == null && !Foes( by, f ) ) return false;   // a bot hurts who it is after, never who stands in the way
 		Struck( by, f );
-		return null;
+		return by == f ? null : true;   // null: the server's rule, and nobody could be hurt with rl_pvp 0
 	}
 
 	/// <summary>Nothing is said: the game makes them a watcher 2 seconds later.</summary>
@@ -1039,7 +1039,7 @@ public class TTT : RustPlugin
 		if ( by == f ) by = null;
 		if ( by != null ) by.Kills++;
 		var weapon = by != null && info.Weapon != null ? info.Weapon : "";
-		if ( info.Type == RustLegacy.DamageType.Explosion ) weapon = "an explosion";
+		if ( info.Type == RustLegacy.DamageType.Explosion ) weapon = /*lang*/ "an explosion";
 		LeaveBody( m, f, by, weapon );
 		if ( by != null ) Witness( m, f, by );
 		After( 0f, () => { if ( _matches.Contains( m ) ) Check( m ); } );
@@ -1051,7 +1051,7 @@ public class TTT : RustPlugin
 	{
 		var m = MatchOf( player );
 		if ( m == null || m.State == "over" || !m.In[player.SteamId].Out || player.HeardByWatchersOnly ) return null;
-		Reply( player, "The dead do not talk." );
+		Reply( player, /*lang*/ "The dead do not talk." );
 		return "";
 	}
 

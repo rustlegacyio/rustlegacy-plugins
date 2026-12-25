@@ -87,7 +87,7 @@ public class Spray : RustPlugin
 	/// <summary>Every tag, oldest first: those of the file, and those it does not keep (on a car, in a room, or with Minutes at 0).</summary>
 	readonly List<SprayLive> _tags = new List<SprayLive>();
 
-	public override string Description => "Put a tag on a wall, among the pictures of the server. /spray";
+	public override string Description => /*lang*/ "Put a tag on a wall, among the pictures of the server. /spray";
 
 	public override void OnLoaded()
 	{
@@ -96,8 +96,8 @@ public class Spray : RustPlugin
 		_config.Width = Math.Clamp( _config.Width, 0.2f, 10f );
 		_config.Reach = Math.Clamp( _config.Reach, 1f, 30f );
 		_data = LoadData<SprayData>();
-		AddCommand( "spray", OnSpray, "Put a tag on the wall you look at", false, "here | clean" );
-		AddTile( new PluginTile { Label = "Spray", Command = "/spray", Icon = "format_paint", Category = "Bases and friends", Description = "Put a tag on the wall you look at" } );
+		AddCommand( "spray", OnSpray, /*lang*/ "Put a tag on the wall you look at", false, "here | clean" );
+		AddTile( new PluginTile { Label = /*lang*/ "Spray", Command = "/spray", Icon = "format_paint", Category = "Bases and friends", Description = /*lang*/ "Put a tag on the wall you look at" } );
 		foreach ( var p in Players ) OnPlayerConnected( p );
 		foreach ( var tag in _data.Tags ) _tags.Add( new SprayLive { Tag = tag } );
 		After( 5f, PutBack );   // when the server starts, the buildings are not there yet
@@ -107,7 +107,7 @@ public class Spray : RustPlugin
 	// no Sweep here: when a game ends its walls are already gone, and the tags would be forgotten
 	public override void OnUnloaded() => Save();
 
-	public override void OnPlayerConnected( RustPlayer player ) => SetButton( player, "spray", "Spray", "/spray here", _config.Key );
+	public override void OnPlayerConnected( RustPlayer player ) => SetButton( player, "spray", /*lang*/ "Spray", "/spray here", _config.Key );
 
 	/// <summary>Unix seconds. TimeSpan is not available in the script engine: 10,000,000 ticks per second since year 1.</summary>
 	long Now() => DateTime.UtcNow.Ticks / 10_000_000 - 62135596800;
@@ -207,7 +207,7 @@ public class Spray : RustPlugin
 		var word = cmd.Arg( 0 );
 		var number = 0;
 		if ( word == "here" ) { Put( p, PickedBy( p ) ); return; }
-		if ( word == "clean" ) { Notify( p, $"Tags removed: {TakeAll( p.SteamId )}" ); return; }
+		if ( word == "clean" ) { Notify( p, Lang.Msg( "Tags removed: {0}", TakeAll( p.SteamId ) ) ); return; }
 		if ( word == "remove" || word == "clear" ) { Moderate( p, word, cmd.Arg( 1 ) ); return; }
 		if ( int.TryParse( word, out number ) && number >= 1 && number <= _config.Images.Count )
 		{
@@ -232,11 +232,11 @@ public class Spray : RustPlugin
 	{
 		if ( p.IsDead || p.Watching || image == null ) return;
 		var wait = _last.ContainsKey( p.SteamId ) ? _config.CooldownSeconds - (RealTime.Now - _last[p.SteamId]) : 0f;
-		if ( wait > 0f ) { Notify( p, $"The can is empty: {(int)wait + 1} s" ); return; }
+		if ( wait > 0f ) { Notify( p, Lang.Msg( "The can is empty: {0} s", (int)wait + 1 ) ); return; }
 		var aim = Aim( p, _config.Reach );
-		if ( aim == null || aim.Kind == "player" || aim.Kind == "bot" || aim.Kind == "animal" ) { Notify( p, "Look at a wall or the ground, closer" ); return; }
+		if ( aim == null || aim.Kind == "player" || aim.Kind == "bot" || aim.Kind == "animal" ) { Notify( p, /*lang*/ "Look at a wall or the ground, closer" ); return; }
 		var tag = SpawnPoster( new PluginPoster { Image = image.Image, Color = image.Color, Width = _config.Width, Seconds = _config.Minutes * 60f }, aim.Point, aim.Normal, aim.Target, p );
-		if ( tag == null ) { Reply( p, $"The picture \"{image.Name}\" does not work: tell an admin." ); return; }
+		if ( tag == null ) { Reply( p, Lang.Msg( "The picture \"{0}\" does not work: tell an admin.", image.Name ) ); return; }
 		_last[p.SteamId] = RealTime.Now;
 		var room = RoomOf( p );
 		var mine = new SprayTag { By = p.SteamId, Image = image.Image, Color = image.Color, Width = _config.Width, Spot = aim.Point, Normal = aim.Normal, Until = Now() + (long)(_config.Minutes * 60f), Wipe = LastWipe() };
@@ -258,25 +258,25 @@ public class Spray : RustPlugin
 		if ( !IsAdmin( p ) ) return;
 		if ( word == "clear" )
 		{
-			if ( steamId == "" ) { Reply( p, "Whose tags? /spray clear <player>" ); return; }
+			if ( steamId == "" ) { Reply( p, /*lang*/ "Whose tags? /spray clear <player>" ); return; }
 			var target = FindPlayer( steamId );
 			if ( target != null ) steamId = target.SteamId;
-			Reply( p, $"Tags removed: {TakeAll( steamId )}" );
+			Reply( p, Lang.Msg( "Tags removed: {0}", TakeAll( steamId ) ) );
 			return;
 		}
 		var tag = AimedPoster( p, 30f );
-		if ( tag == null ) { Reply( p, "Look at a tag." ); return; }
+		if ( tag == null ) { Reply( p, /*lang*/ "Look at a tag." ); return; }
 		var live = LiveOf( tag );
 		if ( live != null ) Take( live );
 		else RemoveProp( tag );
-		Reply( p, "Tag removed." );
+		Reply( p, /*lang*/ "Tag removed." );
 	}
 
 	// ------------------------------------------------------------------ window
 
 	void Window( RustPlayer p )
 	{
-		var menu = new PluginMenu { Title = "Spray", Icon = "format_paint", Color = Accent, Grid = true, Text = "Look at a wall, then pick a picture." };
+		var menu = new PluginMenu { Title = /*lang*/ "Spray", Icon = "format_paint", Color = Accent, Grid = true, Text = /*lang*/ "Look at a wall, then pick a picture." };
 		var picked = PickedBy( p );
 		for ( var i = 0; i < _config.Images.Count; i++ )
 		{
@@ -289,12 +289,12 @@ public class Spray : RustPlugin
 			var live = LiveOf( tag );
 			var author = live != null ? live.Tag.By : "";
 			var online = author != "" ? FindPlayer( author ) : null;
-			menu.Text = $"The tag you look at is from <b>{(online != null ? online.DisplayName : author)}</b>.";
-			menu.Buttons.Add( new PluginMenuButton { Label = "Remove this tag", Icon = "delete", Color = "#ff5a4d", Command = "/spray remove", Bottom = true } );
-			if ( author != "" ) menu.Buttons.Add( new PluginMenuButton { Label = "Remove all their tags", Icon = "delete_sweep", Color = "#ff5a4d", Command = $"/spray clear {author}", Bottom = true } );
+			menu.Text = Lang.Msg( "The tag you look at is from <b>{0}</b>.", online != null ? online.DisplayName : author );
+			menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Remove this tag", Icon = "delete", Color = "#ff5a4d", Command = "/spray remove", Bottom = true } );
+			if ( author != "" ) menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Remove all their tags", Icon = "delete_sweep", Color = "#ff5a4d", Command = $"/spray clear {author}", Bottom = true } );
 		}
-		menu.Buttons.Add( new PluginMenuButton { Label = "Remove my tags", Icon = "cleaning_services", Command = "/spray clean", Bottom = true } );
-		menu.Footer = $"{_config.PerPlayer} tags each{(_config.Minutes > 0f ? $", for {_config.Minutes:0} minutes" : "")}. One more takes your oldest away.";
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Remove my tags", Icon = "cleaning_services", Command = "/spray clean", Bottom = true } );
+		menu.Footer = _config.Minutes > 0f ? Lang.Msg( "{0} tags each, for {1} minutes. One more takes your oldest away.", _config.PerPlayer, _config.Minutes.ToString( "0" ) ) : Lang.Msg( "{0} tags each. One more takes your oldest away.", _config.PerPlayer );
 		ShowMenu( p, menu );
 	}
 }

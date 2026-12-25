@@ -112,9 +112,9 @@ public class Infection : RustPlugin
 {
 	const string Accent = "#9be04a";
 	const string Blood = "#ff5040";
-	const string OpenField = "Open field";
+	const string OpenField = /*lang*/ "Open field";
 
-	public override string Description => "One player is a zombie, and whoever it hits becomes one too. Hold out until the end. /infection";
+	public override string Description => /*lang*/ "One player is a zombie, and whoever it hits becomes one too. Hold out until the end. /infection";
 
 	InfectionConfig _config;
 	readonly List<InfectionMatch> _matches = new List<InfectionMatch>();
@@ -132,7 +132,7 @@ public class Infection : RustPlugin
 		var waiting = 0;
 		var playing = 0;
 		foreach ( var m in _matches ) { waiting += m.Waiting.Count; playing += m.In.Count; }
-		return waiting > 0 ? $"{waiting} waiting" : playing > 0 ? $"{playing} playing" : "";
+		return waiting > 0 ? Lang.Msg( "{0} waiting", waiting ) : playing > 0 ? Lang.Msg( "{0} playing", playing ) : "";
 	}
 
 	public override void OnLoaded()
@@ -145,8 +145,8 @@ public class Infection : RustPlugin
 		AddZombie( "Infected", 0f, 0f );
 		AddZombie( "Strong Infected", grows ? 100f : 0f, 0f );
 		AddZombie( "Raging Infected", grows ? 160f : 0f, 0f );   // health only: one blow is enough whatever the damage
-		AddCommand( "infection", OnCommand, "Infection", false, "join | leave" );
-		AddTile( new PluginTile { Label = "Infection", Command = "/infection", Icon = "coronavirus", Category = "Play", Description = "Survive, or turn everyone into a zombie" } );
+		AddCommand( "infection", OnCommand, /*lang*/ "Infection", false, "join | leave" );
+		AddTile( new PluginTile { Label = /*lang*/ "Infection", Command = "/infection", Icon = "coronavirus", Category = "Play", Description = /*lang*/ "Survive, or turn everyone into a zombie" } );
 		List();
 		Every( 1f, Tick );
 	}
@@ -233,11 +233,11 @@ public class Infection : RustPlugin
 	{
 		var fields = new List<PluginMenuField>();
 		fields.Add( PlaceField( Places() ) );
-		fields.Add( new PluginMenuField { Id = "minutes", Label = "Minutes to survive", Type = "slider", Min = 1f, Max = Math.Max( 15f, _config.Minutes ), Step = 0.5f, Value = _config.Minutes.ToString() } );
-		fields.Add( new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many players", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } );
+		fields.Add( new PluginMenuField { Id = "minutes", Label = /*lang*/ "Minutes to survive", Type = "slider", Min = 1f, Max = Math.Max( 15f, _config.Minutes ), Step = 0.5f, Value = _config.Minutes.ToString() } );
+		fields.Add( new PluginMenuField { Id = "bots", Label = /*lang*/ "Bots", Hint = /*lang*/ "They join until there are this many players", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Infection", Command = "infection", Icon = "coronavirus", Color = Accent, Description = $"One of you is a zombie, and whoever it hits becomes one. {(_config.Bots > 1 ? "Bots fill the match." : $"It starts by itself with {_config.MinPlayers} players.")} You lose nothing.",
+			Title = /*lang*/ "Infection", Command = "infection", Icon = "coronavirus", Color = Accent, Description = _config.Bots > 1 ? /*lang*/ "One of you is a zombie, and whoever it hits becomes one. Bots fill the match. You lose nothing." : Lang.Msg( "One of you is a zombie, and whoever it hits becomes one. It starts by itself with {0} players. You lose nothing.", _config.MinPlayers ),
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = _config.Bots > 1 ? 1 : _config.MinPlayers, MaxPlayers = _config.MaxPlayers,
 		} );
 	}
@@ -248,7 +248,7 @@ public class Infection : RustPlugin
 		foreach ( var m in _matches )
 		{
 			var waits = m.State == "";
-			list.Add( new PluginMatch { Id = m.Id, Place = m.Place, State = waits ? $"waiting {m.Waiting.Count} / {Needed( m )}" : $"{Side( m, false ).Count} alive, {Side( m, true ).Count} infected",
+			list.Add( new PluginMatch { Id = m.Id, Place = m.Place, State = waits ? Lang.Msg( "waiting {0} / {1}", m.Waiting.Count, Needed( m ) ) : Lang.Msg( "{0} alive, {1} infected", Side( m, false ).Count, Side( m, true ).Count ),
 				Players = waits ? m.Waiting.Count : m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Waiting[0] == player.SteamId,
 				Inside = m.Waiting.Contains( player.SteamId ) || m.In.ContainsKey( player.SteamId ), Room = m.Room } );
 		}
@@ -295,15 +295,15 @@ public class Infection : RustPlugin
 			Unregister( player, waits );
 			if ( waits.Waiting.Count == 0 ) Close( waits );
 			else Lobby( waits );
-			Reply( player, "You left the match." );
+			Reply( player, /*lang*/ "You left the match." );
 		}
 		else if ( m != null )
 		{
 			TakeOut( player, m );
-			Reply( player, "Back with your things." );
+			Reply( player, /*lang*/ "Back with your things." );
 			Check( m );
 		}
-		else Reply( player, "You are not playing." );
+		else Reply( player, /*lang*/ "You are not playing." );
 	}
 
 	void OnCommand( ChatCommand cmd )
@@ -327,7 +327,7 @@ public class Infection : RustPlugin
 			Finish( m );
 			stopped++;
 		}
-		Reply( p, stopped == 0 ? "No match is running." : stopped == 1 ? "Match stopped." : $"{stopped} matches stopped." );
+		Reply( p, stopped == 0 ? /*lang*/ "No match is running." : stopped == 1 ? /*lang*/ "Match stopped." : Lang.Msg( "{0} matches stopped.", stopped ) );
 	}
 
 	// ------------------------------------------------------------------ before the start
@@ -369,7 +369,7 @@ public class Infection : RustPlugin
 			if ( !m.Waiting.Contains( p.SteamId ) ) continue;
 			StartCard( p, Held( m ) && m.Waiting[0] == p.SteamId ? m.Waiting.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "coronavirus", IconSize = 20, Row = true, Color = Accent,
-				Text = Held( m ) ? $"Infection, private game: {m.Waiting.Count} here" : enough ? "Infection in <b>{time}</b>, " + (m.Waiting.Count == 1 ? "1 player" : $"{m.Waiting.Count} players") : $"Infection: {m.Waiting.Count} / {Needed( m )} players, {Needed( m ) - m.Waiting.Count} more needed",
+				Text = Held( m ) ? Lang.Msg( "Infection, private game: {0} here", m.Waiting.Count ) : enough ? m.Waiting.Count == 1 ? /*lang*/ "Infection in <b>{time}</b>, 1 player" : Lang.Msg( "Infection in <b>{time}</b>, {0} players", m.Waiting.Count ) : Lang.Msg( "Infection: {0} / {1} players, {2} more needed", m.Waiting.Count, Needed( m ), Needed( m ) - m.Waiting.Count ),
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -379,10 +379,10 @@ public class Infection : RustPlugin
 	{
 		if ( RealTime.Now - _saidAt < 60f ) return;
 		_saidAt = RealTime.Now;
-		var text = $"<b>{by.DisplayName}</b> wants to play <color={Accent}>Infection</color>.";
-		Broadcast( $"{text} <b>/infection join</b> to play." );
+		var text = Lang.Msg( "<b>{0}</b> wants to play <color={1}>Infection</color>.", by.DisplayName, Accent );
+		Broadcast( Lang.Msg( "{0} <b>/infection join</b> to play.", Lang.Phrase( text ) ) );
 		foreach ( var p in Players )
-			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = "Infection", Text = text, Icon = "coronavirus", Color = Accent, Seconds = 12f, Accept = $"/games join infection {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = /*lang*/ "Infection", Text = text, Icon = "coronavirus", Color = Accent, Seconds = 12f, Accept = $"/games join infection {m.Id}", AcceptText = /*lang*/ "Join", RefuseText = /*lang*/ "Not now" } );
 	}
 
 	/// <summary>Why this player cannot come in now; "" when they can.</summary>
@@ -391,7 +391,7 @@ public class Infection : RustPlugin
 		var why = CannotPlay( p );
 		if ( why != "" ) return why;
 		var blocked = CallPlugin( "RaidBlock", "blocked", p.SteamId );
-		return blocked == null || blocked == "" || blocked == "0" ? "" : "Not during a raid.";
+		return blocked == null || blocked == "" || blocked == "0" ? "" : /*lang*/ "Not during a raid.";
 	}
 
 	// ------------------------------------------------------------------ the match
@@ -406,11 +406,11 @@ public class Infection : RustPlugin
 			var why = Refusal( p );
 			if ( why == "" ) { ready.Add( p ); continue; }
 			Unregister( p, m );
-			Reply( p, $"You are out of the Infection match. {why}" );
+			Reply( p, Lang.Msg( "You are out of the Infection match. {0}", Lang.Phrase( why ) ) );
 		}
 		if ( ready.Count < Needed( m ) )
 		{
-			foreach ( var p in ready ) Reply( p, "Not enough players any more." );
+			foreach ( var p in ready ) Reply( p, /*lang*/ "Not enough players any more." );
 			if ( ready.Count == 0 ) Close( m );
 			else Lobby( m );   // they still wait
 			return;
@@ -419,15 +419,15 @@ public class Infection : RustPlugin
 		m.Room = CreateRoom( $"Infection {m.Id}" );
 		if ( m.Room == null || !PickField( m ) )
 		{
-			foreach ( var p in ready ) Reply( p, "No open field was found, try again." );
+			foreach ( var p in ready ) Reply( p, /*lang*/ "No open field was found, try again." );
 			Close( m );
 			return;
 		}
 		m.Room.SetSky( null );
 		m.Room.NoWear = true;
 		m.Room.EndlessAmmo = true;
-		m.Survivors = m.Room.AddTeam( "Survivors", "#4da6ff" );
-		m.Zombies = m.Room.AddTeam( "Zombies", Blood );
+		m.Survivors = m.Room.AddTeam( /*lang*/ "Survivors", "#4da6ff" );
+		m.Zombies = m.Room.AddTeam( /*lang*/ "Zombies", Blood );
 		m.Field = m.Room.AddZone( "field", m.Center, _config.Radius, 150f );
 		m.Field.Wall = Accent;
 		m.Field.WallStyle = "grid";
@@ -439,12 +439,12 @@ public class Infection : RustPlugin
 		m.Until = RealTime.Now + _config.HeadStartSeconds;
 		foreach ( var p in ready )
 		{
-			if ( !m.Room.Add( p, aside: true ) ) { Reply( p, "You cannot play now." ); continue; }   // the game keeps their things and gives them back
+			if ( !m.Room.Add( p, aside: true ) ) { Reply( p, /*lang*/ "You cannot play now." ); continue; }   // the game keeps their things and gives them back
 			CloseMenu( p );
 			m.In[p.SteamId] = new InfectionPlayer { P = p };
 			p.Teleport( Spot( m ) );
 			Equip( m, m.In[p.SteamId] );
-			Notify( p, new PluginNotice { Id = "infection", Style = "banner", Place = "top", Title = "Run and hide", Text = "One of you is about to turn. Shoot the zombies, hold out until the end", Icon = "directions_run", Color = Accent, Seconds = 7f, Sound = "plugin_start" } );
+			Notify( p, new PluginNotice { Id = "infection", Style = "banner", Place = "top", Title = /*lang*/ "Run and hide", Text = /*lang*/ "One of you is about to turn. Shoot the zombies, hold out until the end", Icon = "directions_run", Color = Accent, Seconds = 7f, Sound = "plugin_start" } );
 		}
 		var free = _config.MaxBots;
 		foreach ( var other in _matches ) free -= other.Bots.Count;
@@ -588,8 +588,8 @@ public class Infection : RustPlugin
 		Puts( $"match {m.Id}: {m.Fallen} turned{(by != null ? $", hit by {NameOf( by )}" : "")}, {Side( m, false ).Count} left" );
 		foreach ( var p in Audience( m ) )
 		{
-			if ( f.P == p ) Notify( p, new PluginNotice { Id = "infection", Style = "banner", Place = "top", Title = "You are a zombie", Text = "One hit, and they join you", Icon = "coronavirus", Color = Blood, Seconds = 6f, Sound = "plugin_horn" } );
-			else Notify( p, new PluginNotice { Title = by != null ? $"{NameOf( by )} turned {NameOf( f )}" : $"{NameOf( f )} is a zombie", Icon = "coronavirus", Color = Blood } );
+			if ( f.P == p ) Notify( p, new PluginNotice { Id = "infection", Style = "banner", Place = "top", Title = /*lang*/ "You are a zombie", Text = /*lang*/ "One hit, and they join you", Icon = "coronavirus", Color = Blood, Seconds = 6f, Sound = "plugin_horn" } );
+			else Notify( p, new PluginNotice { Title = by != null ? Lang.Msg( "{0} turned {1}", NameOf( by ), NameOf( f ) ) : Lang.Msg( "{0} is a zombie", NameOf( f ) ), Icon = "coronavirus", Color = Blood } );
 		}
 	}
 
@@ -759,7 +759,7 @@ public class Infection : RustPlugin
 		foreach ( var p in Audience( m ) )
 		{
 			var me = left[0].P == p;
-			Notify( p, new PluginNotice { Id = "infection", Style = "banner", Place = "top", Title = me ? "You are the last one" : $"{NameOf( left[0] )} is the last one", Text = me ? "They all see you: hold out" : "", Icon = "person_alert", Color = "#ffd200", Seconds = 5f, Sound = "plugin_horn" } );
+			Notify( p, new PluginNotice { Id = "infection", Style = "banner", Place = "top", Title = me ? /*lang*/ "You are the last one" : Lang.Msg( "{0} is the last one", NameOf( left[0] ) ), Text = me ? /*lang*/ "They all see you: hold out" : "", Icon = "person_alert", Color = "#ffd200", Seconds = 5f, Sound = "plugin_horn" } );
 		}
 	}
 
@@ -773,9 +773,9 @@ public class Infection : RustPlugin
 
 	void ShowCard( InfectionMatch m, RustPlayer p )
 	{
-		var rows = new List<string> { $"Survivors|{Side( m, false ).Count}", $"Zombies|<color={Blood}>{Side( m, true ).Count}</color>" };
-		if ( m.In.ContainsKey( p.SteamId ) && m.In[p.SteamId].Zombie ) rows.Add( $"You turned|{m.In[p.SteamId].Turned}" );
-		var title = (m.State == "run" ? "<b>First zombie</b>" : m.State == "play" ? "<b>Infection</b>" : "<b>It is over</b>") + "  {time}";
+		var rows = new List<string> { $"{Lang.Msg( "Survivors" )}|{Side( m, false ).Count}", $"{Lang.Msg( "Zombies" )}|<color={Blood}>{Side( m, true ).Count}</color>" };
+		if ( m.In.ContainsKey( p.SteamId ) && m.In[p.SteamId].Zombie ) rows.Add( $"{Lang.Msg( "You turned" )}|{m.In[p.SteamId].Turned}" );
+		var title = Lang.Msg( "{0}  {time}", m.State == "run" ? Lang.Msg( "<b>First zombie</b>" ) : m.State == "play" ? Lang.Msg( "<b>Infection</b>" ) : Lang.Msg( "<b>It is over</b>" ) );
 		var key = $"{m.Id} {title} {string.Join( ";", rows )}";
 		if ( _shown.ContainsKey( p.SteamId ) && _shown[p.SteamId] == key ) return;
 		_shown[p.SteamId] = key;
@@ -810,7 +810,7 @@ public class Infection : RustPlugin
 		foreach ( var p in Audience( m ) )
 		{
 			var won = !m.In.ContainsKey( p.SteamId ) || m.In[p.SteamId].Zombie != survived;
-			Notify( p, new PluginNotice { Id = "infection", Style = "banner", Place = "top", Title = survived ? "The survivors win" : "The zombies win", Text = !survived ? (m.Fallen != "" ? $"{m.Fallen} was the last one" : "Nobody is left") : left.Count == 1 ? $"{NameOf( left[0] )} held out alone" : $"{left.Count} held out",
+			Notify( p, new PluginNotice { Id = "infection", Style = "banner", Place = "top", Title = survived ? /*lang*/ "The survivors win" : /*lang*/ "The zombies win", Text = !survived ? m.Fallen != "" ? Lang.Msg( "{0} was the last one", m.Fallen ) : /*lang*/ "Nobody is left" : left.Count == 1 ? Lang.Msg( "{0} held out alone", NameOf( left[0] ) ) : Lang.Msg( "{0} held out", left.Count ),
 				Icon = survived ? "emoji_events" : "coronavirus", Color = survived ? Accent : Blood, Seconds = 6f, Sound = won ? "plugin_win" : "plugin_lose" } );
 		}
 		var scores = new Dictionary<string, int>();
@@ -824,17 +824,17 @@ public class Infection : RustPlugin
 	{
 		var alone = m.In.Count + m.Bots.Count == 1;
 		if ( m.State != "over" ) Puts( $"match {m.Id}: {(alone ? "the others left" : "stopped")}" );
-		var menu = new PluginMenu { Title = "Infection", Icon = "emoji_events", Color = Accent, Text = m.State != "over" ? (alone ? "Everyone else left." : "The match was stopped.") : m.Won ? "The survivors win." : "The zombies win." };
-		foreach ( var f in Side( m, false ) ) menu.Buttons.Add( new PluginMenuButton { Group = "Survivors", Label = NameOf( f ), Icon = "person" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Infection", Icon = "emoji_events", Color = Accent, Text = m.State != "over" ? alone ? /*lang*/ "Everyone else left." : /*lang*/ "The match was stopped." : m.Won ? /*lang*/ "The survivors win." : /*lang*/ "The zombies win." };
+		foreach ( var f in Side( m, false ) ) menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Survivors", Label = NameOf( f ), Icon = "person" } );
 		var left = Side( m, true );
 		while ( left.Count > 0 )
 		{
 			var best = left[0];
 			foreach ( var f in left ) if ( f.Turned > best.Turned ) best = f;
 			left.Remove( best );
-			menu.Buttons.Add( new PluginMenuButton { Group = "Zombies", Label = NameOf( best ), Description = $"{best.Turned} turned", Icon = "coronavirus" } );
+			menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Zombies", Label = NameOf( best ), Description = Lang.Msg( "{0} turned", best.Turned ), Icon = "coronavirus" } );
 		}
-		menu.Buttons.Add( new PluginMenuButton { Label = "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/infection join" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/infection join" } );
 		foreach ( var f in new List<InfectionPlayer>( m.In.Values ) ) { TakeOut( f.P, m ); ShowMenu( f.P, menu ); }
 		Close( m );
 	}
@@ -861,7 +861,7 @@ public class Infection : RustPlugin
 
 	/// <summary>No /home or /tpa out of the game.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		MatchOf( player ) != null && command != "infection" && !IsAdmin( player ) ? "Leave the game first: /infection leave" : null;
+		MatchOf( player ) != null && command != "infection" && !IsAdmin( player ) ? /*lang*/ "Leave the game first: /infection leave" : null;
 
 	public override void OnPlayerDisconnected( RustPlayer player )
 	{

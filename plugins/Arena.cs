@@ -238,6 +238,8 @@ public class Arena : RustPlugin
 	const float CamSeconds = 3f;
 	ArenaConfig _config;
 	ArenaData _data;
+	/// <summary>Kills and names not written yet: the file holds everyone who ever came, once a minute is enough.</summary>
+	bool _dirty;
 	readonly List<ArenaMatch> _matches = new List<ArenaMatch>();
 	/// <summary>SteamID → fighter.</summary>
 	readonly Dictionary<string, ArenaFighter> _fighters = new Dictionary<string, ArenaFighter>();
@@ -254,7 +256,7 @@ public class Arena : RustPlugin
 	{
 		var fighting = 0;
 		foreach ( var m in _matches ) fighting += m.Room.Players.Count;
-		return fighting > 0 ? $"{fighting} fighting" : "";
+		return fighting > 0 ? Lang.Msg( "{0} fighting", fighting ) : "";
 	}
 
 	public override void OnLoaded()
@@ -266,15 +268,26 @@ public class Arena : RustPlugin
 		foreach ( var item in _config.Armor )
 			foreach ( var team in new string[] { "Red", "Blue" } )
 				if ( Worn( item.Item, team ) != item.Item ) DefineItem( new PluginItem { Id = Worn( item.Item, team ), Base = item.Item, Title = $"{team} {item.Item}", Dye = team == "Red" ? "#6e1812" : "#163a70" } );
-		AddCommand( "arena", OnArena, "The PvP training arena", false, "join | leave | top" );
-		AddTile( new PluginTile { Label = "Arena", Command = "/arena", Icon = "my_location", Category = "Play", Description = "PvP training, you lose nothing" } );
+		AddCommand( "arena", OnArena, /*lang*/ "The PvP training arena", false, "join | leave | top" );
+		AddTile( new PluginTile { Label = /*lang*/ "Arena", Command = "/arena", Icon = "my_location", Category = "Play", Description = /*lang*/ "PvP training, you lose nothing" } );
 		List();
 		foreach ( var p in Players )
 		{
-			SetButton( p, "menu", "Arena", "/arena", 3 );
+			SetButton( p, "menu", /*lang*/ "Arena", "/arena", 3 );
 			GiveOld( p );
 		}
 		Every( 1f, Tick );
+		Every( 60f, SaveLater );
+	}
+
+	public override void OnUnloaded() => SaveLater();
+	public override void OnWorldSave() => SaveLater();   // asked before a server stops
+
+	void SaveLater()
+	{
+		if ( !_dirty ) return;
+		_dirty = false;
+		SaveData( _data );
 	}
 
 	/// <summary>The match this player fights in, null: none.</summary>
@@ -299,7 +312,7 @@ public class Arena : RustPlugin
 		return all;
 	}
 
-	string ModeTitle( string mode ) => mode == "gungame" ? "Gun game" : mode == "randomkit" ? "Random kit" : mode == "teams" ? "Team Deathmatch" : mode == "rounds" ? "Gunfight" : mode == "points" ? "Plunder" : "Free for all";
+	string ModeTitle( string mode ) => mode == "gungame" ? /*lang*/ "Gun game" : mode == "randomkit" ? /*lang*/ "Random kit" : mode == "teams" ? /*lang*/ "Team Deathmatch" : mode == "rounds" ? /*lang*/ "Gunfight" : mode == "points" ? /*lang*/ "Plunder" : /*lang*/ "Free for all";
 	int Count( Dictionary<string, int> table, string id ) => table.ContainsKey( id ) ? table[id] : 0;
 	string TeamColor( string team ) => team == "Red" ? "#ff5040" : "#40a0ff";
 
@@ -345,20 +358,20 @@ public class Arena : RustPlugin
 	/// <summary>The arena in the Games window, with the server's settings as first choices.</summary>
 	void List()
 	{
-		var mode = new PluginMenuField { Id = "mode", Label = "Mode", Type = "choice", Value = ModeTitle( _config.Mode ) };
+		var mode = new PluginMenuField { Id = "mode", Label = /*lang*/ "Mode", Type = "choice", Value = ModeTitle( _config.Mode ) };
 		foreach ( var m in Modes ) mode.Options.Add( ModeTitle( m ) );
-		var place = new PluginMenuField { Id = "place", Label = "Place", Type = "choice", Value = PlaceTitle( DefaultPlace() ) };
+		var place = new PluginMenuField { Id = "place", Label = /*lang*/ "Place", Type = "choice", Value = PlaceTitle( DefaultPlace() ) };
 		foreach ( var x in Places ) if ( CenterOf( x ) != null ) place.Options.Add( PlaceTitle( x ) );
 		foreach ( var x in Built() ) if ( !place.Options.Contains( x ) ) place.Options.Add( x );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Arena", Command = "arena", Icon = "my_location", Color = "#ff5040", Description = "PvP training. You lose nothing, and come back where you were.",
+			Title = /*lang*/ "Arena", Command = "arena", Icon = "my_location", Color = "#ff5040", Description = /*lang*/ "PvP training. You lose nothing, and come back where you were.",
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, MinPlayers = _config.Bots > 1 ? 1 : 2, MaxPlayers = _config.Mode == "rounds" ? Math.Min( _config.MaxPlayers, _config.TeamSize * 2 ) : _config.MaxPlayers,
-			Fields = new List<PluginMenuField> { mode, place, new PluginMenuField { Id = "size", Label = "Team size", Hint = "Gunfight: players in each team", Type = "slider", Min = 1, Max = Math.Max( 1, _config.MaxPlayers / 2 ), Value = _config.TeamSize.ToString() }, new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many fighters", Type = "slider", Min = 0, Max = 12, Value = _config.Bots.ToString() } }.Concat( SkyFields() ).ToList(),
+			Fields = new List<PluginMenuField> { mode, place, new PluginMenuField { Id = "size", Label = /*lang*/ "Team size", Hint = /*lang*/ "Gunfight: players in each team", Type = "slider", Min = 1, Max = Math.Max( 1, _config.MaxPlayers / 2 ), Value = _config.TeamSize.ToString() }, new PluginMenuField { Id = "bots", Label = /*lang*/ "Bots", Hint = /*lang*/ "They join until there are this many fighters", Type = "slider", Min = 0, Max = 12, Value = _config.Bots.ToString() } }.Concat( SkyFields() ).ToList(),
 			Pages = new List<PluginTile>
 			{
-				new PluginTile { Label = "Best players", Icon = "emoji_events", Command = "/arena top" },
-				new PluginTile { Label = "Settings", Icon = "settings", Command = "/arena settings", AdminOnly = true },
+				new PluginTile { Label = /*lang*/ "Best players", Icon = "emoji_events", Command = "/arena top" },
+				new PluginTile { Label = /*lang*/ "Settings", Icon = "settings", Command = "/arena settings", AdminOnly = true },
 			},
 		} );
 	}
@@ -367,7 +380,7 @@ public class Arena : RustPlugin
 	{
 		var list = new List<PluginMatch>();
 		foreach ( var m in _matches )
-			list.Add( new PluginMatch { Id = m.Id, Mode = ModeTitle( m.Mode ), Place = PlaceTitle( m.Place ), State = m.Bots.Count > 0 ? (m.Bots.Count == 1 ? "1 bot" : $"{m.Bots.Count} bots") : "",
+			list.Add( new PluginMatch { Id = m.Id, Mode = ModeTitle( m.Mode ), Place = PlaceTitle( m.Place ), State = m.Bots.Count > 0 ? m.Bots.Count == 1 ? /*lang*/ "1 bot" : Lang.Msg( "{0} bots", m.Bots.Count ) : "",
 				Players = m.Room.Players.Count, MaxPlayers = m.Mode == "rounds" ? Math.Min( _config.MaxPlayers, m.TeamSize * 2 ) : _config.MaxPlayers, Private = m.Private, Inside = MatchOf( player ) == m, Room = m.Room } );
 		return list;
 	}
@@ -381,7 +394,7 @@ public class Arena : RustPlugin
 	{
 		var m = MatchOf( player );
 		if ( m != null ) Leave( player, m, true );
-		else Reply( player, "You are not in the arena." );
+		else Reply( player, /*lang*/ "You are not in the arena." );
 	}
 
 	public override void OnMatchCreate( RustPlayer player, Dictionary<string, string> options, bool isPrivate )
@@ -399,7 +412,7 @@ public class Arena : RustPlugin
 		int size;
 		if ( int.TryParse( picked, out size ) ) match.TeamSize = size;
 		if ( match.Mode == "rounds" ) match.Fill = Math.Min( match.Fill + match.Fill % 2, match.TeamSize * 2 );   // as many on both sides
-		if ( !Open( match ) ) { Reply( player, "The arena has no place: an admin must pick one with /arena place." ); return; }
+		if ( !Open( match ) ) { Reply( player, /*lang*/ "The arena has no place: an admin must pick one with /arena place." ); return; }
 		Join( player, match );
 		if ( match.Room.Players.Count == 0 ) Close( match );
 	}
@@ -425,31 +438,31 @@ public class Arena : RustPlugin
 			{
 				var other = _config.Place != "" && _config.Place != "off";
 				_data.Spawns.Add( p.WorldPosition );
-				Reply( p, $"Spawn point {_data.Spawns.Count} added here.{(_data.Spawns.Count < 2 ? " Add at least one more." : other ? " Type /arena place off to use your spawn points." : "")}" );
+				Reply( p, Lang.Msg( "Spawn point {0} added here.{1}", _data.Spawns.Count, _data.Spawns.Count < 2 ? Lang.Msg( " Add at least one more." ) : other ? Lang.Msg( " Type /arena place off to use your spawn points." ) : "" ) );
 			}
 			else
 			{
 				_data.Spawns.Clear();
-				Reply( p, "Spawn points removed." );
+				Reply( p, /*lang*/ "Spawn points removed." );
 			}
 			SaveData( _data );
 			List();
 			Settings( p, true );
 		}
-		else Reply( p, "Admins: /arena mode ffa|randomkit|gungame|teams|rounds|points, /arena place random|factory|big|small|tanks|hangar|here|off, /arena bots 0-12, /arena addspawn, /arena clearspawns. They count for the next games." );
+		else Reply( p, /*lang*/ "Admins: /arena mode ffa|randomkit|gungame|teams|rounds|points, /arena place random|factory|big|small|tanks|hangar|here|off, /arena bots 0-12, /arena addspawn, /arena clearspawns. They count for the next games." );
 	}
 
 	/// <summary>What the next games start with.</summary>
 	void Settings( RustPlayer p, bool refresh )
 	{
-		var menu = new PluginMenu { Title = "Arena settings", Icon = "settings", Color = "#ff5040", Wide = true, Refresh = refresh, KeepOpen = true, Text = "For the next games: those running do not change." };
-		foreach ( var mode in Modes ) AddChoice( menu, "Mode", ModeTitle( mode ), $"/arena mode {mode}", _config.Mode == mode );
+		var menu = new PluginMenu { Title = /*lang*/ "Arena settings", Icon = "settings", Color = "#ff5040", Wide = true, Refresh = refresh, KeepOpen = true, Text = /*lang*/ "For the next games: those running do not change." };
+		foreach ( var mode in Modes ) AddChoice( menu, /*lang*/ "Mode", ModeTitle( mode ), $"/arena mode {mode}", _config.Mode == mode );
 		foreach ( var n in new int[] { 0, 4, 6, 8, 12 } )
-			AddChoice( menu, "Bots", n == 0 ? "No bots" : $"Up to {n} fighters", $"/arena bots {n}", _config.Bots == n );
+			AddChoice( menu, /*lang*/ "Bots", n == 0 ? /*lang*/ "No bots" : Lang.Msg( "Up to {0} fighters", n ), $"/arena bots {n}", _config.Bots == n );
 		foreach ( var place in Places )
-			AddChoice( menu, "Place", place == "here" ? "Where I stand now" : PlaceTitle( place ), $"/arena place {place}", DefaultPlace() == place );
-		AddChoice( menu, "Spawn points", $"Add one here ({_data.Spawns.Count})", "/arena addspawn", false );
-		AddChoice( menu, "Spawn points", "Remove all", "/arena clearspawns", false );
+			AddChoice( menu, /*lang*/ "Place", place == "here" ? /*lang*/ "Where I stand now" : PlaceTitle( place ), $"/arena place {place}", DefaultPlace() == place );
+		AddChoice( menu, /*lang*/ "Spawn points", Lang.Msg( "Add one here ({0})", _data.Spawns.Count ), "/arena addspawn", false );
+		AddChoice( menu, /*lang*/ "Spawn points", /*lang*/ "Remove all", "/arena clearspawns", false );
 		ShowMenu( p, menu );
 	}
 
@@ -463,46 +476,56 @@ public class Arena : RustPlugin
 		if ( !Modes.Contains( mode ) ) { Reply( p, "/arena mode ffa | randomkit | gungame | teams | rounds | points" ); return; }
 		_config.Mode = mode;
 		SaveConfig( _config );
-		Reply( p, $"The next games: {ModeTitle( mode )}." );
+		Reply( p, Lang.Msg( "The next games: {0}.", Lang.Phrase( ModeTitle( mode ) ) ) );
 	}
 
 	void SetBots( RustPlayer p, string number )
 	{
 		int count;
-		if ( !int.TryParse( number, out count ) || count < 0 || count > 12 ) { Reply( p, "/arena bots 0 to 12: bots join until there are that many fighters. 0: none." ); return; }
+		if ( !int.TryParse( number, out count ) || count < 0 || count > 12 ) { Reply( p, /*lang*/ "/arena bots 0 to 12: bots join until there are that many fighters. 0: none." ); return; }
 		_config.Bots = count;
 		SaveConfig( _config );
-		Reply( p, count == 0 ? "No bots in the next games." : $"Bots fill the next games up to {count} fighters." );
+		Reply( p, count == 0 ? /*lang*/ "No bots in the next games." : Lang.Msg( "Bots fill the next games up to {0} fighters.", count ) );
 	}
 
 	// ------------------------------------------------------------------ the place
 
-	string DefaultPlace() => _config.Place != "" ? _config.Place : _data.Spawns.Count > 1 ? "off" : "factory";
+	string DefaultPlace() => _config.Place != "" ? _config.Place : _data.Spawns.Count > 1 ? "off" : FindPlace( "factory" ) != null ? "factory" : "random";
+
+	/// <summary>The towns this island has: a generated one draws its own, and a small one may have none of the five.</summary>
+	List<string> Towns()
+	{
+		var towns = new List<string>();
+		foreach ( var place in new string[] { "factory", "big", "small", "tanks", "hangar" } ) if ( FindPlace( place ) != null ) towns.Add( place );
+		if ( towns.Count == 0 ) towns.AddRange( PlaceNames );
+		return towns;
+	}
 
 	string PlaceTitle( string place )
 	{
 		if ( place.StartsWith( "map:" ) ) return place.Substring( 4 );
-		if ( place == "random" ) return "Random";
-		if ( place == "factory" ) return "Factory Radtown";
-		if ( place == "big" ) return "Big Rad Town";
-		if ( place == "small" ) return "Small Rad Town";
-		if ( place == "tanks" ) return "Tanks";
-		if ( place == "hangar" ) return "Hangar";
-		return place == "here" ? "Server arena" : "Spawn points";
+		if ( place == "random" ) return /*lang*/ "Random";
+		if ( place == "factory" ) return /*lang*/ "Factory Radtown";
+		if ( place == "big" ) return /*lang*/ "Big Rad Town";
+		if ( place == "small" ) return /*lang*/ "Small Rad Town";
+		if ( place == "tanks" ) return /*lang*/ "Tanks";
+		if ( place == "hangar" ) return /*lang*/ "Hangar";
+		if ( place == "here" ) return /*lang*/ "Server arena";
+		return place == "off" ? /*lang*/ "Spawn points" : place;
 	}
 
 	void SetPlace( RustPlayer p, string place )
 	{
 		if ( place == "here" )
 		{
-			if ( RoomOf( p ) != null ) { Reply( p, "Leave the game first, then type it where the arena should be." ); return; }
+			if ( RoomOf( p ) != null ) { Reply( p, /*lang*/ "Leave the game first, then type it where the arena should be." ); return; }
 			_data.Here = p.WorldPosition;
 		}
-		else if ( place == "off" ) { if ( _data.Spawns.Count < 2 ) { Reply( p, "Place at least 2 spawn points first, where you stand: /arena addspawn" ); return; } }
-		else if ( !Places.Contains( place ) || CenterOf( place ) == null ) { Reply( p, "/arena place random | factory | big | small | tanks | hangar | here (where you stand) | off (your own spawn points)" ); return; }
+		else if ( place == "off" ) { if ( _data.Spawns.Count < 2 ) { Reply( p, /*lang*/ "Place at least 2 spawn points first, where you stand: /arena addspawn" ); return; } }
+		else if ( !Places.Contains( place ) || CenterOf( place ) == null ) { Reply( p, /*lang*/ "/arena place random | factory | big | small | tanks | hangar | here (where you stand) | off (your own spawn points)" ); return; }
 		_config.Place = place;
 		SaveConfig( _config );
-		Reply( p, $"The next games: {(place == "here" ? "here" : PlaceTitle( place ))}." );
+		Reply( p, Lang.Msg( "The next games: {0}.", place == "here" ? Lang.Msg( "here" ) : Lang.Phrase( PlaceTitle( place ) ) ) );
 	}
 
 	/// <summary>The middle of a place, null when there is none.</summary>
@@ -516,13 +539,20 @@ public class Arena : RustPlugin
 			return middle;
 		}
 		if ( place == "here" ) return _data.Here == Vector3.Zero ? null : _data.Here;
-		return FindPlace( place == "random" ? "factory" : place );   // Open draws the real one
+		if ( place != "random" ) return FindPlace( place );
+		var towns = Towns();
+		return towns.Count == 0 ? null : FindPlace( towns[0] );   // Open draws the real one
 	}
 
 	/// <summary>The room, its wall and no radiation behind it, until the last fighter leaves.</summary>
 	bool Open( ArenaMatch m )
 	{
-		if ( m.Place == "random" ) m.Place = Places[Game.Random.Int( 1, 5 )];
+		if ( m.Place == "random" )
+		{
+			var towns = Towns();
+			if ( towns.Count == 0 ) return false;
+			m.Place = towns[Game.Random.Int( 0, towns.Count - 1 )];
+		}
 		m.Radius = _config.Radius;
 		if ( m.Place.StartsWith( "map:" ) ) m.Map = PluginMap.Read( CallPlugin( "MapMaker", "places", PlaceTitle( m.Place ) ) );
 		var center = m.Map.Count > 0 ? MiddleOf( m ) : CenterOf( m.Place );
@@ -539,8 +569,8 @@ public class Arena : RustPlugin
 		m.Room.EndlessAmmo = true;
 		if ( m.Teams )
 		{
-			m.Red = m.Room.AddTeam( "Red", TeamColor( "Red" ) );
-			m.Blue = m.Room.AddTeam( "Blue", TeamColor( "Blue" ) );
+			m.Red = m.Room.AddTeam( /*lang*/ "Red", TeamColor( "Red" ) );
+			m.Blue = m.Room.AddTeam( /*lang*/ "Blue", TeamColor( "Blue" ) );
 		}
 		if ( m.Place != "off" )
 		{
@@ -646,11 +676,11 @@ public class Arena : RustPlugin
 	{
 		var why = CannotPlay( p );
 		if ( why != "" ) { Reply( p, why ); return; }
-		if ( !m.Room.Add( p, aside: true ) ) { Reply( p, "You cannot play now." ); return; }   // the game keeps their things and gives them back
+		if ( !m.Room.Add( p, aside: true ) ) { Reply( p, /*lang*/ "You cannot play now." ); return; }   // the game keeps their things and gives them back
 		CloseMenu( p );
 		_fighters[p.SteamId] = new ArenaFighter { Team = SmallerTeam( m, p ) };
 		_data.Names[p.SteamId] = p.DisplayName;
-		SaveData( _data );
+		_dirty = true;
 		if ( m.Room.Players.Count == 1 || m.Waiting ) NewRound( m );
 		else if ( m.Mode == "rounds" && !m.Ready )
 		{
@@ -658,7 +688,7 @@ public class Arena : RustPlugin
 			TakeSide( m, p );
 			SendToSpawn( m, p );
 			m.Room.Watch( p );
-			Notify( p, new PluginNotice { Id = "out", Title = "You play the next round", Text = "Watch your team until then", Icon = "visibility", Color = TeamColor( _fighters[p.SteamId].Team ), Seconds = 6f } );
+			Notify( p, new PluginNotice { Id = "out", Title = /*lang*/ "You play the next round", Text = /*lang*/ "Watch your team until then", Icon = "visibility", Color = TeamColor( _fighters[p.SteamId].Team ), Seconds = 6f } );
 		}
 		else
 		{
@@ -672,10 +702,10 @@ public class Arena : RustPlugin
 		// once a minute at most: joining and leaving in a loop must not fill the chat
 		if ( m.Private || RealTime.Now - _saidAt < 60f ) return;
 		_saidAt = RealTime.Now;
-		var text = $"<b>{p.DisplayName}</b> entered the arena ({ModeTitle( m.Mode )}, {m.Room.Players.Count} fighting).";
-		Broadcast( $"{text} <b>/arena join</b> to fight." );
+		var text = Lang.Msg( "<b>{0}</b> entered the arena ({1}, {2} fighting).", p.DisplayName, Lang.Phrase( ModeTitle( m.Mode ) ), m.Room.Players.Count );
+		Broadcast( Lang.Msg( "{0} <b>/arena join</b> to fight.", Lang.Phrase( text ) ) );
 		foreach ( var other in Players )
-			if ( !other.IsDead && Playing( other ) == "" && RoomOf( other ) == null ) Notify( other, new PluginNotice { Id = "invite", Title = "Arena", Text = text, Icon = "my_location", Color = "#ff5040", Seconds = 12f, Accept = $"/games join arena {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+			if ( !other.IsDead && Playing( other ) == "" && RoomOf( other ) == null ) Notify( other, new PluginNotice { Id = "invite", Title = /*lang*/ "Arena", Text = text, Icon = "my_location", Color = "#ff5040", Seconds = 12f, Accept = $"/games join arena {m.Id}", AcceptText = /*lang*/ "Join", RefuseText = /*lang*/ "Not now" } );
 	}
 
 	long LastWipe()
@@ -692,7 +722,7 @@ public class Arena : RustPlugin
 		p.Radiation = 0f;
 	}
 
-	static string Score( ArenaMatch m, ArenaFighter f ) => m.Mode == "points" ? (f.Kills == 1 ? "1 point" : $"{f.Kills} points") : $"{(f.Kills == 1 ? "1 kill" : $"{f.Kills} kills")}, {(f.Deaths == 1 ? "1 death" : $"{f.Deaths} deaths")}";
+	static string Score( ArenaMatch m, ArenaFighter f ) => m.Mode == "points" ? f.Kills == 1 ? /*lang*/ "1 point" : Lang.Msg( "{0} points", f.Kills ) : Lang.Msg( "{0}, {1}", f.Kills == 1 ? Lang.Msg( "1 kill" ) : Lang.Msg( "{0} kills", f.Kills ), f.Deaths == 1 ? Lang.Msg( "1 death" ) : Lang.Msg( "{0} deaths", f.Deaths ) );
 
 	/// <summary>Out of the room, which puts them back where they were, with their things.</summary>
 	void Leave( RustPlayer p, ArenaMatch m, bool tell )
@@ -702,7 +732,7 @@ public class Arena : RustPlugin
 		Forget( p );
 		if ( tell )
 		{
-			Reply( p, $"Back with your things. This {(m.Mode == "rounds" ? "match" : "round")}: {Score( m, fighter )}." );
+			Reply( p, m.Mode == "rounds" ? Lang.Msg( "Back with your things. This match: {0}.", Lang.Phrase( Score( m, fighter ) ) ) : Lang.Msg( "Back with your things. This round: {0}.", Lang.Phrase( Score( m, fighter ) ) ) );
 			Left( m );
 		}
 	}
@@ -736,7 +766,7 @@ public class Arena : RustPlugin
 		if ( old.Wipe != 0 && old.Wipe != LastWipe() ) return;
 		if ( p.IsDead ) Respawn( p );
 		RestoreInventory( p, old.Inventory );
-		Reply( p, "The arena gave your things back." );
+		Reply( p, /*lang*/ "The arena gave your things back." );
 	}
 
 	/// <summary>The fighter's kit for the mode (the ffa kit, their random kit or their gun game level), then the armor:
@@ -978,16 +1008,16 @@ public class Arena : RustPlugin
 	{
 		m.Warned = true;
 		var leader = Leader( m );
-		var text = m.Mode == "rounds" ? "Then the team with more fighters standing wins" : leader == "" ? "Nobody leads" : m.Teams ? $"{leader} team leads" : $"{NameOf( leader )} leads, {Score( m, FighterOf( m, leader ) )}";
+		var text = m.Mode == "rounds" ? /*lang*/ "Then the team with more fighters standing wins" : leader == "" ? /*lang*/ "Nobody leads" : m.Teams ? Lang.Msg( "{0} team leads", Lang.Phrase( leader ) ) : Lang.Msg( "{0} leads, {1}", NameOf( leader ), Lang.Phrase( Score( m, FighterOf( m, leader ) ) ) );
 		foreach ( var p in Audience( m ) )
-			Notify( p, new PluginNotice { Id = "late", Style = "banner", Place = "top", Title = "30 seconds left", Text = text, Icon = "timer", Color = "#ff9030", Seconds = 4f, Sound = "plugin_alarm" } );
+			Notify( p, new PluginNotice { Id = "late", Style = "banner", Place = "top", Title = /*lang*/ "30 seconds left", Text = text, Icon = "timer", Color = "#ff9030", Seconds = 4f, Sound = "plugin_alarm" } );
 	}
 
 	/// <summary>One more kill and the round is theirs: everyone knows who to stop.</summary>
 	void OneKillLeft( ArenaMatch m, string who, string color )
 	{
 		foreach ( var p in Audience( m ) )
-			Notify( p, new PluginNotice { Id = "late", Style = "banner", Place = "top", Title = $"{who} needs 1 more kill", Text = "To win the round", Icon = "warning", Color = color, Seconds = 4f, Sound = "plugin_alarm" } );
+			Notify( p, new PluginNotice { Id = "late", Style = "banner", Place = "top", Title = Lang.Msg( "{0} needs 1 more kill", who ), Text = /*lang*/ "To win the round", Icon = "warning", Color = color, Seconds = 4f, Sound = "plugin_alarm" } );
 	}
 
 	/// <summary>The scoreboard on the right, sent only when it changed: the player's own game counts the time down.</summary>
@@ -995,18 +1025,17 @@ public class Arena : RustPlugin
 	{
 		ArenaFighter f = null;   // null: they watch
 		if ( MatchOf( p ) == m ) f = _fighters[p.SteamId];
-		var text = $"<b>{ModeTitle( m.Mode )}</b>";
+		var goal = "";   // the line under the mode
 		if ( m.Teams )
 		{
 			var limit = m.Mode == "rounds" ? _config.RoundsToWin : _config.TeamKillsToWin;
-			var goal = limit > 0 ? $"  / {limit}" : "";
-			text += $"\n<color={TeamColor( "Red" )}>Red {m.Red.Score}</color>   <color={TeamColor( "Blue" )}>Blue {m.Blue.Score}</color>{goal}";
+			var scores = Lang.Msg( "<color={0}>Red {1}</color>   <color={2}>Blue {3}</color>", TeamColor( "Red" ), m.Red.Score, TeamColor( "Blue" ), m.Blue.Score );
+			goal = limit > 0 ? Lang.Msg( "{0}  / {1}", scores, limit ) : scores;
 		}
-		else if ( m.Mode == "gungame" ) text += f == null || _config.GunGameLevels.Count == 0 ? "" : $"\n{CurrentKit( m, f ).Name}  {Math.Min( f.Step + 1, _config.GunGameLevels.Count )} / {_config.GunGameLevels.Count}";
-		else if ( m.Mode == "points" ) text += "\nBest score at the end";
-		else if ( _config.KillsToWin > 0 ) text += $"\nFirst to {_config.KillsToWin}";
-		if ( m.Waiting ) text += "\nWaiting for an opponent";
-		var rows = new List<string> { m.Mode == "gungame" ? "Fighter|Gun|D" : m.Mode == "points" ? "Fighter|Points|D" : "Fighter|K|D" };
+		else if ( m.Mode == "gungame" ) goal = f == null || _config.GunGameLevels.Count == 0 ? "" : Lang.Msg( "{0}  {1} / {2}", Lang.Name( CurrentKit( m, f ).Name ), Math.Min( f.Step + 1, _config.GunGameLevels.Count ), _config.GunGameLevels.Count );
+		else if ( m.Mode == "points" ) goal = /*lang*/ "Best score at the end";
+		else if ( _config.KillsToWin > 0 ) goal = Lang.Msg( "First to {0}", _config.KillsToWin );
+		var rows = new List<string> { m.Mode == "gungame" ? /*lang*/ "Fighter|Gun|D" : m.Mode == "points" ? /*lang*/ "Fighter|Points|D" : /*lang*/ "Fighter|K|D" };
 		var left = AllIds( m );
 		for ( var rank = 0; rank < 8 && left.Count > 0; rank++ )
 		{
@@ -1021,14 +1050,17 @@ public class Arena : RustPlugin
 			var fallen = m.Mode == "rounds" && (b.Out || m.BackAt.ContainsKey( best ));
 			rows.Add( $"<color={(fallen ? "#808080" : m.Teams ? TeamColor( b.Team ) : best == p.SteamId ? "#ccff00" : "#ffffff")}>{name}</color>|{(m.Mode == "gungame" ? Math.Min( b.Step + 1, _config.GunGameLevels.Count ) : b.Kills)}|{b.Deaths}" );
 		}
+		var timed = RoundTime( m ) > 0f && !m.Break && !m.Waiting;
+		var text = timed ? Lang.Msg( "<b>{0}</b>  {time}", Lang.Phrase( ModeTitle( m.Mode ) ) ) : Lang.Msg( "<b>{0}</b>", Lang.Phrase( ModeTitle( m.Mode ) ) );
+		if ( goal != "" ) text = Lang.Msg( "{0}\n{1}", text, Lang.Phrase( goal ) );
+		if ( m.Waiting ) text = Lang.Msg( "{0}\nWaiting for an opponent", text );
 		var key = $"{m.Id} {m.Round} {m.Break} {text} {string.Join( ";", rows )}";
 		if ( _shown.ContainsKey( p.SteamId ) && _shown[p.SteamId] == key ) return;
 		_shown[p.SteamId] = key;
-		var timed = RoundTime( m ) > 0f && !m.Break && !m.Waiting;
 		SetHud( p, "score", new PluginHudBlock
 		{
 			X = 100, Y = 50, Look = "card", Color = m.Teams && f != null ? TeamColor( f.Team ) : "#ccff00", Header = true, Rows = rows,
-			Text = timed ? text.Replace( "</b>", "</b>  {time}" ) : text, Countdown = timed ? Math.Max( 1f, m.RoundEnds - RealTime.Now ) : 0f,
+			Text = text, Countdown = timed ? Math.Max( 1f, m.RoundEnds - RealTime.Now ) : 0f,
 		} );
 	}
 
@@ -1084,7 +1116,6 @@ public class Arena : RustPlugin
 			FighterOf( m, id ).LastKill = "";
 			FighterOf( m, id ).KilledAt = 0f;
 		}
-		SaveData( _data );
 		foreach ( var p in m.Room.Players )
 		{
 			if ( rounds )
@@ -1093,7 +1124,7 @@ public class Arena : RustPlugin
 				if ( p.IsDead ) Respawn( p );   // fell a moment ago, not watching yet
 				else m.Room.Unwatch( p );
 			}
-			Notify( p, new PluginNotice { Id = "round", Style = "big", Place = "top", Title = m.Teams ? $"{_fighters[p.SteamId].Team} team" : ModeTitle( m.Mode ), Text = Goal( m ) + "{time}", Color = m.Teams ? TeamColor( _fighters[p.SteamId].Team ) : "#ffd200",
+			Notify( p, new PluginNotice { Id = "round", Style = "big", Place = "top", Title = m.Teams ? Lang.Msg( "{0} team", Lang.Phrase( _fighters[p.SteamId].Team ) ) : ModeTitle( m.Mode ), Text = Lang.Msg( "{0}{time}", Lang.Phrase( Goal( m ) ) ), Color = m.Teams ? TeamColor( _fighters[p.SteamId].Team ) : "#ffd200",
 				Seconds = Math.Max( 0.5f, _config.ReadySeconds ), Animation = "pop", TextCss = "font-size: 22px" } );
 			if ( p.IsDead ) continue;   // on their way back
 			Equip( m, p );
@@ -1109,7 +1140,7 @@ public class Arena : RustPlugin
 			foreach ( var p in m.Room.Players )
 			{
 				SetFrozen( p, false );
-				Notify( p, new PluginNotice { Id = "round", Style = "big", Place = "top", Title = "Waiting for an opponent", Text = "The match starts when someone joins", Color = "#ffd200", Seconds = 5f, TextCss = "font-size: 22px" } );
+				Notify( p, new PluginNotice { Id = "round", Style = "big", Place = "top", Title = /*lang*/ "Waiting for an opponent", Text = /*lang*/ "The match starts when someone joins", Color = "#ffd200", Seconds = 5f, TextCss = "font-size: 22px" } );
 			}
 			return;
 		}
@@ -1118,16 +1149,16 @@ public class Arena : RustPlugin
 	}
 
 	/// <summary>rounds: rounds won by each team.</summary>
-	static string Tally( ArenaMatch m ) => $"Red {m.Red.Score} - {m.Blue.Score} Blue";
+	static string Tally( ArenaMatch m ) => Lang.Msg( "Red {0} - {1} Blue", m.Red.Score, m.Blue.Score );
 	bool MatchWon( ArenaMatch m ) => Math.Max( m.Red.Score, m.Blue.Score ) >= _config.RoundsToWin;
 
 	string Goal( ArenaMatch m )
 	{
-		if ( m.Mode == "gungame" ) return $"A kill, a new weapon: {_config.GunGameLevels.Count} to go through.  ";
-		if ( m.Mode == "rounds" ) return $"{Tally( m )}. First team to {_config.RoundsToWin} rounds.  ";
-		if ( m.Mode == "points" ) return "Each hit steals a point.  ";
+		if ( m.Mode == "gungame" ) return Lang.Msg( "A kill, a new weapon: {0} to go through.  ", _config.GunGameLevels.Count );
+		if ( m.Mode == "rounds" ) return Lang.Msg( "{0}. First team to {1} rounds.  ", Lang.Phrase( Tally( m ) ), _config.RoundsToWin );
+		if ( m.Mode == "points" ) return /*lang*/ "Each hit steals a point.  ";
 		var kills = m.Teams ? _config.TeamKillsToWin : _config.KillsToWin;
-		return kills > 0 ? $"First {(m.Teams ? "team " : "")}to {kills} kills.  " : "";
+		return kills > 0 ? m.Teams ? Lang.Msg( "First team to {0} kills.  ", kills ) : Lang.Msg( "First to {0} kills.  ", kills ) : "";
 	}
 
 	void Go( ArenaMatch m )
@@ -1136,7 +1167,7 @@ public class Arena : RustPlugin
 		foreach ( var p in m.Room.Players )
 		{
 			SetFrozen( p, false );
-			Notify( p, new PluginNotice { Id = "round", Style = "big", Place = "top", Title = "Fight", Color = "#ff5040", Seconds = 1.5f, Animation = "pop", Sound = "plugin_bell" } );
+			Notify( p, new PluginNotice { Id = "round", Style = "big", Place = "top", Title = /*lang*/ "Fight", Color = "#ff5040", Seconds = 1.5f, Animation = "pop", Sound = "plugin_bell" } );
 		}
 		// a bot aims at once: people get the first second and a half
 		After( 1.5f, () => { foreach ( var name in m.Bodies.Keys ) if ( HasBody( m, name ) ) m.Bodies[name].HoldFire = m.Ready; } );
@@ -1154,7 +1185,7 @@ public class Arena : RustPlugin
 			side.Score++;
 		}
 		var over = !rounds || MatchWon( m );   // what the best players count: a match, not each of its rounds
-		m.Verdict = winner == "" ? "Draw" : m.Teams ? $"{winner} team wins{(over ? "" : " the round")}" : $"{NameOf( winner )} wins";
+		m.Verdict = winner == "" ? /*lang*/ "Draw" : m.Teams ? over ? Lang.Msg( "{0} team wins", Lang.Phrase( winner ) ) : Lang.Msg( "{0} team wins the round", Lang.Phrase( winner ) ) : Lang.Msg( "{0} wins", NameOf( winner ) );
 		var fighting = m.Room.Players;
 		// a round won alone against bots is practice, a private one is between friends
 		if ( over && fighting.Count > 1 && !m.Private )
@@ -1166,7 +1197,7 @@ public class Arena : RustPlugin
 				if ( p.SteamId == winner || (m.Teams && f.Team == winner) ) _data.Wins[p.SteamId] = Count( _data.Wins, p.SteamId ) + 1;
 			}
 			SaveData( _data );
-			Broadcast( $"Arena ({ModeTitle( m.Mode )}): <color=#ffd200><b>{m.Verdict}</b></color>." );
+			Broadcast( Lang.Msg( "Arena ({0}): <color=#ffd200><b>{1}</b></color>.", Lang.Phrase( ModeTitle( m.Mode ) ), Lang.Phrase( m.Verdict ) ) );
 		}
 		if ( over )
 		{
@@ -1174,7 +1205,7 @@ public class Arena : RustPlugin
 			foreach ( var p in fighting )
 			{
 				var f = _fighters[p.SteamId];
-				scores[p.SteamId] = m.Teams ? (f.Team == winner ? 1 : 0) : p.SteamId == winner ? int.MaxValue : m.Mode == "gungame" ? f.Step : f.Kills;
+				scores[p.SteamId] = m.Teams ? (f.Team == winner ? int.MaxValue : 0) : p.SteamId == winner ? int.MaxValue : m.Mode == "gungame" ? f.Step : f.Kills;
 			}
 			MatchOver( m.Id, scores );
 		}
@@ -1218,8 +1249,8 @@ public class Arena : RustPlugin
 			HoldSlot( p, 0 );
 		}
 		var kill = _fighters[m.Star].LastKill;
-		if ( kill != "" ) kill = $"Last kill: {kill}";
-		if ( m.Teams ) kill = kill == "" ? NameOf( m.Star ) : $"{NameOf( m.Star )}. {kill}";
+		if ( kill != "" ) kill = Lang.Msg( "Last kill: {0}", Lang.Phrase( kill ) );
+		if ( m.Teams ) kill = kill == "" ? NameOf( m.Star ) : Lang.Msg( "{0}. {1}", NameOf( m.Star ), Lang.Phrase( kill ) );
 		foreach ( var p in Audience( m ) )
 			Notify( p, new PluginNotice { Id = "round", Style = "big", Place = "top", Title = m.Verdict, Text = kill, Color = m.Teams ? TeamColor( m.Winner ) : "#ffd200", Seconds = CamSeconds, Animation = "pop", Sound = Jingle( m, p ), TextCss = "font-size: 22px" } );
 	}
@@ -1253,8 +1284,8 @@ public class Arena : RustPlugin
 		var pause = over ? _config.BreakSeconds : Math.Min( 4f, _config.BreakSeconds );
 		foreach ( var p in Audience( m ) )
 		{
-			var score = rounds ? $"{Tally( m )}. " : MatchOf( p ) == m ? $"{Score( m, _fighters[p.SteamId] )}. " : "";
-			Notify( p, new PluginNotice { Id = "round", Style = "big", Place = "center", Title = m.Verdict, Text = score + (rounds && over ? "Next match in {time}" : "Next round in {time}"),
+			var score = rounds ? Lang.Msg( "{0}. ", Lang.Phrase( Tally( m ) ) ) : MatchOf( p ) == m ? Lang.Msg( "{0}. ", Lang.Phrase( Score( m, _fighters[p.SteamId] ) ) ) : "";
+			Notify( p, new PluginNotice { Id = "round", Style = "big", Place = "center", Title = m.Verdict, Text = rounds && over ? Lang.Msg( "{0}Next match in {time}", Lang.Phrase( score ) ) : Lang.Msg( "{0}Next round in {time}", Lang.Phrase( score ) ),
 				Color = m.Teams && m.Winner != "" ? TeamColor( m.Winner ) : "#ffd200", Seconds = pause, Animation = "pop", Sound = sound ? Jingle( m, p ) : "" } );
 		}
 		var round = m.Round;
@@ -1270,7 +1301,7 @@ public class Arena : RustPlugin
 		if ( m.Mode == "randomkit" ) v.Step++;
 		if ( killer == "" || killer == victim || m.Break ) return;
 		var f = FighterOf( m, killer );
-		f.LastKill = string.IsNullOrEmpty( info.Weapon ) ? "" : $"{info.Weapon}, {Meters( info.Attacker.WorldPosition, at )} m";
+		f.LastKill = string.IsNullOrEmpty( info.Weapon ) ? "" : Lang.Msg( "{0}, {1} m", Lang.Name( info.Weapon ), Meters( info.Attacker.WorldPosition, at ) );
 		f.KilledAt = RealTime.Now;
 		if ( m.Mode != "points" ) f.Kills++;   // there only the hits count (Hit)
 		f.Streak++;
@@ -1281,7 +1312,7 @@ public class Arena : RustPlugin
 			var side = f.Team == "Red" ? m.Red : m.Blue;
 			side.Score++;
 			won = _config.TeamKillsToWin > 0 && side.Score >= _config.TeamKillsToWin;
-			if ( _config.TeamKillsToWin > 1 && side.Score == _config.TeamKillsToWin - 1 ) OneKillLeft( m, $"{f.Team} team", TeamColor( f.Team ) );
+			if ( _config.TeamKillsToWin > 1 && side.Score == _config.TeamKillsToWin - 1 ) OneKillLeft( m, Lang.Phrase( $"{f.Team} team" ), TeamColor( f.Team ) );
 		}
 		else if ( m.Mode != "gungame" && _config.KillsToWin > 1 && f.Kills == _config.KillsToWin - 1 ) OneKillLeft( m, NameOf( killer ), "#ff9030" );
 		if ( m.Mode == "gungame" )
@@ -1302,7 +1333,7 @@ public class Arena : RustPlugin
 			Notify( p, new PluginNotice { Style = "kill", Title = NameOf( killer ), Text = NameOf( victim ), Icon = image == "" ? "close" : image, Seconds = 4f,
 				Color = m.Teams ? TeamColor( f.Team ) : p.SteamId == killer ? "#ccff00" : "#c0c0c0", TextCss = m.Teams ? $"color: {TeamColor( v.Team )};" : p.SteamId == victim ? "color: #ff5040;" : "" } );
 			if ( f.Streak == 3 || f.Streak == 5 || f.Streak == 10 )
-				Notify( p, new PluginNotice { Id = "streak", Style = "big", Place = "top", Title = $"{f.Streak} in a row", Text = NameOf( killer ), Color = "#ff9030", Seconds = 3f, Animation = "pop", Sound = f.Streak == 3 ? "plugin_streak_1" : f.Streak == 5 ? "plugin_streak_2" : "plugin_streak_3",
+				Notify( p, new PluginNotice { Id = "streak", Style = "big", Place = "top", Title = Lang.Msg( "{0} in a row", f.Streak ), Text = NameOf( killer ), Color = "#ff9030", Seconds = 3f, Animation = "pop", Sound = f.Streak == 3 ? "plugin_streak_1" : f.Streak == 5 ? "plugin_streak_2" : "plugin_streak_3",
 					TitleCss = "font-size: 40px", TextCss = "font-size: 24px" } );
 		}
 		if ( won ) EndRound( m, m.Teams ? f.Team : killer );
@@ -1313,7 +1344,7 @@ public class Arena : RustPlugin
 	{
 		var last = m.Mode == "gungame" && f.Step == _config.GunGameLevels.Count - 1;
 		if ( last ) foreach ( var other in Audience( m ) )
-			Notify( other, new PluginNotice { Id = "last", Style = "banner", Place = "top", Title = $"{NameOf( id )} is on the last weapon", Text = CurrentKit( m, f ).Name, Icon = "warning", Color = "#ff9030", Seconds = 4f, Sound = "plugin_alarm" } );
+			Notify( other, new PluginNotice { Id = "last", Style = "banner", Place = "top", Title = Lang.Msg( "{0} is on the last weapon", NameOf( id ) ), Text = CurrentKit( m, f ).Name, Icon = "warning", Color = "#ff9030", Seconds = 4f, Sound = "plugin_alarm" } );
 		foreach ( var p in m.Room.Players )
 		{
 			if ( p.SteamId != id || p.IsDead || p.Ghost ) continue;
@@ -1323,23 +1354,23 @@ public class Arena : RustPlugin
 				Equip( m, p );
 				Sparkle( p.GameObject );
 				var image = ItemImage( CurrentKit( m, f ).Name, true );
-				if ( !last ) Notify( p, new PluginNotice { Id = "level", Title = CurrentKit( m, f ).Name, Text = $"Weapon {f.Step + 1} / {_config.GunGameLevels.Count}", Icon = image == "" ? "my_location" : image, Color = "#ccff00", Seconds = 3f, Sound = "plugin_level" } );
+				if ( !last ) Notify( p, new PluginNotice { Id = "level", Title = CurrentKit( m, f ).Name, Text = Lang.Msg( "Weapon {0} / {1}", f.Step + 1, _config.GunGameLevels.Count ), Icon = image == "" ? "my_location" : image, Color = "#ccff00", Seconds = 3f, Sound = "plugin_level" } );
 				return;
 			}
 			if ( _config.KillItem != "" ) Give( p, _config.KillItem );
 			foreach ( var streak in _config.Streaks )
 				if ( streak.Kills == f.Streak && FitMod( p, streak.Mod ) )
-					Notify( p, new PluginNotice { Id = "mod", Title = $"{f.Streak} kills in a row", Text = $"{streak.Mod}, until you die", Icon = "center_focus_strong", Color = m.Teams ? TeamColor( f.Team ) : "#ccff00", Seconds = 5f } );
+					Notify( p, new PluginNotice { Id = "mod", Title = Lang.Msg( "{0} kills in a row", f.Streak ), Text = Lang.Msg( "{0}, until you die", Lang.Name( streak.Mod ) ), Icon = "center_focus_strong", Color = m.Teams ? TeamColor( f.Team ) : "#ccff00", Seconds = 5f } );
 		}
 	}
 
 	/// <summary>The ten best players of all time, with their rounds won.</summary>
 	void Top( RustPlayer p )
 	{
-		var menu = new PluginMenu { Title = "Arena: best players", Icon = "emoji_events", Color = "#ff5040", Wide = true };
-		menu.Stats.Add( new PluginMenuStat { Label = "Your kills", Value = Count( _data.Kills, p.SteamId ).ToString(), Icon = "my_location" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Your rounds won", Value = Count( _data.Wins, p.SteamId ).ToString(), Icon = "emoji_events" } );
-		if ( _data.Kills.Count == 0 ) menu.Text = "No arena kill yet.";
+		var menu = new PluginMenu { Title = /*lang*/ "Arena: best players", Icon = "emoji_events", Color = "#ff5040", Wide = true };
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Your kills", Value = Count( _data.Kills, p.SteamId ).ToString(), Icon = "my_location" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Your rounds won", Value = Count( _data.Wins, p.SteamId ).ToString(), Icon = "emoji_events" } );
+		if ( _data.Kills.Count == 0 ) menu.Text = /*lang*/ "No arena kill yet.";
 		// plain loops: the script engine does not infer LINQ lambdas over KeyValuePair
 		var left = new List<string>( _data.Kills.Keys );
 		var first = 1;
@@ -1351,7 +1382,7 @@ public class Arena : RustPlugin
 			if ( rank == 1 ) first = Math.Max( 1, _data.Kills[best] );
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Label = $"{rank}.  {(_data.Names.ContainsKey( best ) ? _data.Names[best] : best)}", Description = Count( _data.Wins, best ) == 1 ? "1 round won" : $"{Count( _data.Wins, best )} rounds won", Note = _data.Kills[best] == 1 ? "1 kill" : $"{_data.Kills[best]} kills",
+				Label = $"{rank}.  {(_data.Names.ContainsKey( best ) ? _data.Names[best] : best)}", Description = Count( _data.Wins, best ) == 1 ? /*lang*/ "1 round won" : Lang.Msg( "{0} rounds won", Count( _data.Wins, best ) ), Note = _data.Kills[best] == 1 ? /*lang*/ "1 kill" : Lang.Msg( "{0} kills", _data.Kills[best] ),
 				Icon = rank == 1 ? "emoji_events" : "person", Color = rank == 1 ? "#ffd700" : rank == 2 ? "#c0c0c0" : rank == 3 ? "#cd7f32" : "",
 				Bar = (float)_data.Kills[best] / first, Selected = best == p.SteamId,
 			} );
@@ -1363,12 +1394,12 @@ public class Arena : RustPlugin
 
 	public override void OnPlayerConnected( RustPlayer player )
 	{
-		SetButton( player, "menu", "Arena", "/arena", 3 );
+		SetButton( player, "menu", /*lang*/ "Arena", "/arena", 3 );
 		GiveOld( player );
 	}
 
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		MatchOf( player ) != null && command != "arena" && !IsAdmin( player ) ? "Leave the arena first: /arena leave" : null;
+		MatchOf( player ) != null && command != "arena" && !IsAdmin( player ) ? /*lang*/ "Leave the arena first: /arena leave" : null;
 
 	public override void OnPlayerDisconnected( RustPlayer player )
 	{
@@ -1393,7 +1424,7 @@ public class Arena : RustPlugin
 			ClearArrows( victim );
 			Equip( m, victim );
 			SendToSpawn( m, victim );
-			Notify( victim, new PluginNotice { Id = "back", Title = "No resistance left", Text = "You start again somewhere else", Icon = "shield", Color = "#ff9030", Seconds = 4f } );
+			Notify( victim, new PluginNotice { Id = "back", Title = /*lang*/ "No resistance left", Text = /*lang*/ "You start again somewhere else", Icon = "shield", Color = "#ff9030", Seconds = 4f } );
 			return false;
 		}
 		if ( attacker == "" || attacker == victim.SteamId ) return null;
@@ -1492,9 +1523,12 @@ public class Arena : RustPlugin
 	{
 		var killer = IdOf( m, info.Attacker );
 		// all time: players only
-		if ( !m.Private && killer != player.SteamId && _fighters.ContainsKey( killer ) ) _data.Kills[killer] = Count( _data.Kills, killer ) + 1;
+		if ( !m.Private && killer != player.SteamId && _fighters.ContainsKey( killer ) )
+		{
+			_data.Kills[killer] = Count( _data.Kills, killer ) + 1;
+			_dirty = true;
+		}
 		Fell( m, player.SteamId, killer, info, player.WorldPosition );
-		SaveData( _data );
 	}
 
 	public override void OnPlayerDeath( RustPlayer player, RustLegacy.DamageInfo info )
@@ -1507,7 +1541,7 @@ public class Arena : RustPlugin
 			_fighters[player.SteamId].Out = true;
 			m.Room.Watch( player );
 			CheckRound( m );
-			if ( !m.Break ) Notify( player, new PluginNotice { Id = "out", Title = "You are out", Text = "Watch your team until the next round", Icon = "visibility", Color = TeamColor( _fighters[player.SteamId].Team ), Seconds = 6f } );
+			if ( !m.Break ) Notify( player, new PluginNotice { Id = "out", Title = /*lang*/ "You are out", Text = /*lang*/ "Watch your team until the next round", Icon = "visibility", Color = TeamColor( _fighters[player.SteamId].Team ), Seconds = 6f } );
 			return;
 		}
 		_fighters[player.SteamId].ArmedAt = RealTime.Now + _config.RespawnDelay;
@@ -1549,7 +1583,7 @@ public class Arena : RustPlugin
 		SetGhost( player, true );
 		if ( wait < 0.2f ) { Arm( m, player ); return; }
 		player.Inventory.Clear();
-		SetHud( player, "ghost", new PluginHudBlock { X = 50, Y = 30, Look = "pill", Row = true, Icon = "hourglass_top", IconSize = 20, Color = m.Teams ? TeamColor( f.Team ) : "#ccff00", Text = "Back in the fight in <b>{time}</b>", Countdown = wait } );
+		SetHud( player, "ghost", new PluginHudBlock { X = 50, Y = 30, Look = "pill", Row = true, Icon = "hourglass_top", IconSize = 20, Color = m.Teams ? TeamColor( f.Team ) : "#ccff00", Text = /*lang*/ "Back in the fight in <b>{time}</b>", Countdown = wait } );
 		After( wait, () => Arm( m, player ) );
 	}
 

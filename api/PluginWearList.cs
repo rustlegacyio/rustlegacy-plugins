@@ -53,6 +53,24 @@ public static class PluginWearList
 		return list.RemoveAll( p => which( p ) ) == 0 ? json : Write( list );
 	}
 
+	/// <summary>What the person of a <see cref="PluginPreview"/> wears, in the same JSON: models that <see cref="Problem"/> refuses are left out, as
+	/// are those past <see cref="Max"/>.</summary>
+	public static string Of( List<PluginPreviewModel> models )
+	{
+		string json = null;
+		foreach ( var m in models ?? new() )
+			if ( Problem( m?.Model, m?.Material, m?.Tint, m?.Bone ) is null )
+				json = Add( json, new PluginWearPiece { Model = m.Model.Trim(), Material = m.Material?.Trim() ?? "", Tint = m.Tint?.Trim() ?? "", Bone = m.Bone?.Trim() ?? "" }, out _ );
+		return json;
+	}
+
+	/// <summary>Why a plugin cannot hang this model on a body, for the server's console; null: it can.</summary>
+	public static string Problem( string model, string material, string tint, string bone ) =>
+		!IsAsset( model, ".vmdl" ) ? $"'{model}' is no .vmdl path nor package"
+		: !string.IsNullOrWhiteSpace( material ) && !IsAsset( material, ".vmat" ) ? $"'{material}' is no .vmat path nor package"
+		: !IsBone( bone?.Trim() ) || !IsTint( tint?.Trim() ) ? $"bad bone '{bone}' or tint '{tint}'"
+		: null;
+
 	/// <summary>A path of the game or an addon ("models/x.vmdl"), a package of sbox.game ("org.ident", "org.ident#12") or "mount://game/x.vmdl";
 	/// never a file outside the mounted content.</summary>
 	public static bool IsAsset( string path, string extension )

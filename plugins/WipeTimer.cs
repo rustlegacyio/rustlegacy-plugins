@@ -28,15 +28,15 @@ public class WipeTimer : RustPlugin
 	long _lastNext = -1;
 	long _lastLeft;
 
-	public override string Description => "Counts down to the next wipe and warns everyone before it. /wipe";
+	public override string Description => /*lang*/ "Counts down to the next wipe and warns everyone before it. /wipe";
 
-	public override string TileNote( RustPlayer player ) => Next() > 0 ? "In " + Span( Next() - Now() ) : "";
+	public override string TileNote( RustPlayer player ) => Next() > 0 ? Lang.Msg( "{0} left", Span( Next() - Now() ) ) : "";
 
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<WipeTimerConfig>();
-		AddCommand( "wipe", OnCommand, "Last wipe and next wipe", false, "" );
-		AddTile( new PluginTile { Label = "Wipe", Command = "/wipe", Icon = "event", Category = "Server", Description = "Last wipe and next wipe" } );
+		AddCommand( "wipe", OnCommand, /*lang*/ "Last wipe and next wipe", false, "" );
+		AddTile( new PluginTile { Label = /*lang*/ "Wipe", Command = "/wipe", Icon = "event", Category = "Server", Description = /*lang*/ "Last wipe and next wipe" } );
 		Tick();
 		Every( 5f, Tick );
 	}
@@ -69,19 +69,19 @@ public class WipeTimer : RustPlugin
 
 	string Span( long seconds )
 	{
-		if ( seconds >= 86400 ) return $"{seconds / 86400} d {seconds % 86400 / 3600} h";
-		if ( seconds >= 3600 ) return $"{seconds / 3600} h {seconds % 3600 / 60:00} min";
-		return seconds >= 60 ? $"{seconds / 60} min" : $"{seconds} s";
+		if ( seconds >= 86400 ) return Lang.Msg( "{0} d {1} h", seconds / 86400, seconds % 86400 / 3600 );
+		if ( seconds >= 3600 ) return Lang.Msg( "{0} h {1} min", seconds / 3600, $"{seconds % 3600 / 60:00}" );
+		return seconds >= 60 ? Lang.Msg( "{0} min", seconds / 60 ) : Lang.Msg( "{0} s", seconds );
 	}
 
-	/// <summary>"Tue 15 Dec, 18:00 UTC", in English whatever the server's language.</summary>
+	/// <summary>"Tue 15 Dec, 18:00 UTC", in each reader's language whatever the server's.</summary>
 	string Date( long unix )
 	{
-		var days = new string[] { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
-		var months = new string[] { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+		var days = new string[] { /*lang*/ "Sun", /*lang*/ "Mon", /*lang*/ "Tue", /*lang*/ "Wed", /*lang*/ "Thu", /*lang*/ "Fri", /*lang*/ "Sat" };
+		var months = new string[] { /*lang*/ "Jan", /*lang*/ "Feb", /*lang*/ "Mar", /*lang*/ "Apr", /*lang*/ "May", /*lang*/ "Jun", /*lang*/ "Jul", /*lang*/ "Aug", /*lang*/ "Sep", /*lang*/ "Oct", /*lang*/ "Nov", /*lang*/ "Dec" };
 		var date = new DateTime( (unix + 62135596800) * 10_000_000 );
 		var weekday = (int)((unix / 86400 + 4) % 7);   // 1 January 1970 was a Thursday
-		return $"{days[weekday]} {date.Day} {months[date.Month - 1]}, {date.Hour:00}:{date.Minute:00} UTC";
+		return Lang.Msg( "{0} {1} {2}, {3} UTC", Lang.Phrase( days[weekday] ), date.Day, Lang.Phrase( months[date.Month - 1] ), $"{date.Hour:00}:{date.Minute:00}" );
 	}
 
 	/// <summary>What goes with the wipe, when the server knows it.</summary>
@@ -91,7 +91,7 @@ public class WipeTimer : RustPlugin
 		var save = Scene.GetAllComponents<WorldSave>().FirstOrDefault();
 		var full = WipeSchedule.NextKind( next, ServerConfig.NextWipe, ServerConfig.WipeCycle, save != null ? save.LastWipe : 0 );
 		if ( full == null ) return "";
-		return full == true ? "Full wipe, blueprints too" : "Map wipe, blueprints stay";
+		return full == true ? /*lang*/ "Full wipe, blueprints too" : /*lang*/ "Map wipe, blueprints stay";
 	}
 
 	// ------------------------------------------------------------------ countdown and warnings
@@ -122,7 +122,7 @@ public class WipeTimer : RustPlugin
 	string PillText( long next, long left )
 	{
 		if ( next == 0 || _config.ShowPill == "never" || (_config.ShowPill != "always" && left > 86400) ) return "";
-		return left <= 3600 ? $"count {next}" : $"Wipe in <b>{Span( left )}</b>";
+		return left <= 3600 ? $"count {next}" : Lang.Msg( "Wipe in <b>{0}</b>", Span( left ) );
 	}
 
 	void ShowPill( RustPlayer p )
@@ -133,7 +133,7 @@ public class WipeTimer : RustPlugin
 		{
 			var left = Next() - Now();
 			if ( left <= 0 ) return;
-			block.Text = "Wipe in <b>{time}</b>";
+			block.Text = /*lang*/ "Wipe in <b>{time}</b>";
 			block.Color = Urgent;
 			block.Countdown = left;
 		}
@@ -143,8 +143,8 @@ public class WipeTimer : RustPlugin
 	void Warn( long next, int minutes )
 	{
 		var kind = Kind( next );
-		var time = minutes % 60 == 0 ? (minutes == 60 ? "1 hour" : $"{minutes / 60} hours") : minutes == 1 ? "1 minute" : $"{minutes} minutes";
-		NotifyAll( new PluginNotice { Id = "warn", Style = "banner", Place = "top", Title = $"Wipe in {time}", Text = kind != "" ? kind : Date( next ),
+		var title = minutes % 60 == 0 ? (minutes == 60 ? /*lang*/ "Wipe in 1 hour" : Lang.Msg( "Wipe in {0} hours", minutes / 60 )) : minutes == 1 ? /*lang*/ "Wipe in 1 minute" : Lang.Msg( "Wipe in {0} minutes", minutes );
+		NotifyAll( new PluginNotice { Id = "warn", Style = "banner", Place = "top", Title = title, Text = kind != "" ? kind : Date( next ),
 			Icon = "timer", Color = minutes <= 60 ? Urgent : Accent, Seconds = 8, Sound = minutes <= 10 ? "plugin_siren" : "plugin_start" } );
 	}
 
@@ -154,9 +154,9 @@ public class WipeTimer : RustPlugin
 	{
 		var p = cmd.Player;
 		if ( cmd.Arg( 0 ) != "set" ) { Menu( p ); return; }
-		if ( !IsAdmin( p ) ) { Reply( p, "Admins only." ); return; }
+		if ( !IsAdmin( p ) ) { Reply( p, /*lang*/ "Admins only." ); return; }
 		var text = cmd.Arg( 1 ) + (cmd.Arg( 2 ) != "" ? " " + cmd.Arg( 2 ) : "");
-		if ( text != "off" && WipeSchedule.ParseUnix( text ) <= Now() ) { Reply( p, "/wipe set 2026-12-15 18:00 (UTC, to come), or /wipe set off for the server's own date." ); return; }
+		if ( text != "off" && WipeSchedule.ParseUnix( text ) <= Now() ) { Reply( p, /*lang*/ "/wipe set 2026-12-15 18:00 (UTC, to come), or /wipe set off for the server's own date." ); return; }
 		_config.NextWipe = text == "off" ? "" : text;
 		SaveConfig( _config );
 		Tick();
@@ -168,15 +168,15 @@ public class WipeTimer : RustPlugin
 		var now = Now();
 		var next = Next();
 		var last = Last();
-		var menu = new PluginMenu { Title = "Wipe", Icon = "event", Color = Accent };
-		menu.Stats.Add( new PluginMenuStat { Label = "Last wipe", Value = last > 0 ? $"{Span( Math.Max( 0, now - last ) )} ago" : "Unknown", Icon = "history" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Next wipe", Value = next > 0 ? Span( next - now ) : "Not planned", Icon = "timer", Color = next > 0 && next - now <= 3600 ? Urgent : "" } );
-		if ( next > 0 && last > 0 ) menu.Stats.Add( new PluginMenuStat { Label = "Between wipes", Value = (next - last + 43200) / 86400 <= 1 ? "1 day" : $"{(next - last + 43200) / 86400} days", Icon = "date_range" } );
-		if ( last > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = Date( last ), Description = "Date of the last wipe", Icon = "history" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Wipe", Icon = "event", Color = Accent };
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Last wipe", Value = last > 0 ? Lang.Msg( "{0} ago", Span( Math.Max( 0, now - last ) ) ) : /*lang*/ "Unknown", Icon = "history" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Next wipe", Value = next > 0 ? Span( next - now ) : /*lang*/ "Not planned", Icon = "timer", Color = next > 0 && next - now <= 3600 ? Urgent : "" } );
+		if ( next > 0 && last > 0 ) menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Between wipes", Value = (next - last + 43200) / 86400 <= 1 ? /*lang*/ "1 day" : Lang.Msg( "{0} days", (next - last + 43200) / 86400 ), Icon = "date_range" } );
+		if ( last > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = Date( last ), Description = /*lang*/ "Date of the last wipe", Icon = "history" } );
 		if ( next > 0 )
 		{
 			var kind = Kind( next );
-			var row = new PluginMenuButton { Label = Date( next ), Description = "Next wipe" + (kind != "" ? $" · {kind}" : ""), Icon = "event" };
+			var row = new PluginMenuButton { Label = Date( next ), Description = kind != "" ? Lang.Msg( "Next wipe · {0}", Lang.Phrase( kind ) ) : /*lang*/ "Next wipe", Icon = "event" };
 			if ( last > 0 && next > last )
 			{
 				row.Bar = (float)(now - last) / (next - last);
@@ -184,7 +184,7 @@ public class WipeTimer : RustPlugin
 			}
 			menu.Buttons.Add( row );
 		}
-		if ( IsAdmin( p ) ) menu.Footer = "Admins: /wipe set 2026-12-15 18:00 (UTC), /wipe set off";
+		if ( IsAdmin( p ) ) menu.Footer = /*lang*/ "Admins: /wipe set 2026-12-15 18:00 (UTC), /wipe set off";
 		ShowMenu( p, menu );
 	}
 }

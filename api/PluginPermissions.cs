@@ -72,9 +72,14 @@ public static class Permissions
 	public static bool InGroup( string steamId, string group )
 	{
 		if ( string.Equals( group, DefaultGroup, StringComparison.OrdinalIgnoreCase ) ) return true;
-		foreach ( var g in GroupsOf( steamId ) )
-			for ( var (cur, depth) = (g, 0); !string.IsNullOrEmpty( cur ) && depth < 16; cur = Group( cur )?.Parent, depth++ )   // a "vip" whose parent is "supporter" is in both
-				if ( string.Equals( cur, group, StringComparison.OrdinalIgnoreCase ) ) return true;
+		return GroupsOf( steamId ).Any( g => Inherits( g, group ) );   // a "vip" whose parent is "supporter" is in both
+	}
+
+	/// <summary>Is this group <paramref name="group"/>, or below it?</summary>
+	public static bool Inherits( string name, string group )
+	{
+		for ( var depth = 0; !string.IsNullOrEmpty( name ) && depth < 16; name = Group( name )?.Parent, depth++ )
+			if ( string.Equals( name, group, StringComparison.OrdinalIgnoreCase ) ) return true;
 		return false;
 	}
 
@@ -105,8 +110,9 @@ public static class Permissions
 	/// <summary>Creates a group if it does not exist; returns false if it existed.</summary>
 	public static bool CreateGroup( string name, string parent = "" )
 	{
-		if ( string.IsNullOrWhiteSpace( name ) || Book.Groups.ContainsKey( name ) ) return false;
-		Book.Groups[name.Trim().ToLowerInvariant()] = new PermissionGroup { Parent = parent ?? "" };
+		name = name?.Trim().ToLowerInvariant();   // before the test: "vip " would replace "vip" by an empty group
+		if ( string.IsNullOrEmpty( name ) || Book.Groups.ContainsKey( name ) ) return false;
+		Book.Groups[name] = new PermissionGroup { Parent = parent ?? "" };
 		Save();
 		return true;
 	}

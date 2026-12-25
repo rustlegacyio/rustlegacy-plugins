@@ -48,14 +48,14 @@ public class WipeBlock : RustPlugin
 	/// <summary>Items locked at the last look, to tell when one unlocks.</summary>
 	List<string> _locked = new List<string>();
 
-	public override string Description => "The big weapons unlock some hours after the wipe. /wipeblock shows when";
+	public override string Description => /*lang*/ "The big weapons unlock some hours after the wipe. /wipeblock shows when";
 
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<WipeBlockConfig>();
 		_data = LoadData<WipeBlockData>();
-		AddCommand( "wipeblock", OnCommand, "Which weapons are still locked after the wipe", false, "" );
-		AddTile( new PluginTile { Label = "Locked weapons", Command = "/wipeblock", Icon = "lock_clock", Category = "Fights and raids", Description = "Weapons still locked after the wipe" } );
+		AddCommand( "wipeblock", OnCommand, /*lang*/ "Which weapons are still locked after the wipe", false, "" );
+		AddTile( new PluginTile { Label = /*lang*/ "Locked weapons", Command = "/wipeblock", Icon = "lock_clock", Category = "Fights and raids", Description = /*lang*/ "Weapons still locked after the wipe" } );
 		_locked = LockedNow();
 		Every( 10f, Tick );
 	}
@@ -78,9 +78,9 @@ public class WipeBlock : RustPlugin
 
 	string Span( long seconds )
 	{
-		if ( seconds >= 86400 ) return $"{seconds / 86400} d {seconds % 86400 / 3600} h";
-		if ( seconds >= 3600 ) return $"{seconds / 3600} h {seconds % 3600 / 60:00} min";
-		return seconds >= 60 ? $"{seconds / 60} min" : $"{seconds} s";
+		if ( seconds >= 86400 ) return Lang.Msg( "{0} d {1} h", seconds / 86400, seconds % 86400 / 3600 );
+		if ( seconds >= 3600 ) return Lang.Msg( "{0} h {1} min", seconds / 3600, $"{seconds % 3600 / 60:00}" );
+		return seconds >= 60 ? Lang.Msg( "{0} min", seconds / 60 ) : Lang.Msg( "{0} s", seconds );
 	}
 
 	List<string> LockedNow()
@@ -94,16 +94,16 @@ public class WipeBlock : RustPlugin
 	void Tick()
 	{
 		var now = LockedNow();
-		var names = "";
+		var names = new List<string>();
 		var first = "";
 		foreach ( var item in _locked )
 		{
 			if ( now.Contains( item ) ) continue;
 			if ( first == "" ) first = item;
-			names += (names == "" ? "" : ", ") + item;
+			names.Add( Lang.Name( item ) );
 		}
 		_locked = now;
-		if ( names != "" ) NotifyAll( new PluginNotice { Title = "Unlocked", Text = names, Icon = first, Color = Open, Seconds = 8, Sound = "plugin_unlock" } );
+		if ( names.Count > 0 ) NotifyAll( new PluginNotice { Title = /*lang*/ "Unlocked", Text = Lang.List( names ), Icon = first, Color = Open, Seconds = 8, Sound = "plugin_unlock" } );
 	}
 
 	/// <summary>Seconds this player still waits for this item, 0 when they may use it.</summary>
@@ -120,7 +120,7 @@ public class WipeBlock : RustPlugin
 		var left = LockedFor( player, item );
 		if ( left <= 0 ) return null;
 		// the same id: scrolling the belt does not pile them up
-		Notify( player, new PluginNotice { Id = "locked", Title = $"{item.DisplayTitle} is locked", Text = $"Unlocks in {Span( left )}", Icon = item.Title, Color = Accent, Seconds = 3 } );
+		Notify( player, new PluginNotice { Id = "locked", Title = Lang.Msg( "{0} is locked", Lang.Name( item.DisplayTitle ) ), Text = Lang.Msg( "Unlocks in {0}", Span( left ) ), Icon = item.Title, Color = Accent, Seconds = 3 } );
 		return false;
 	}
 
@@ -133,14 +133,14 @@ public class WipeBlock : RustPlugin
 		var p = cmd.Player;
 		if ( cmd.Arg( 0 ) == "reset" )
 		{
-			if ( !IsAdmin( p ) ) { Reply( p, "Admins only." ); return; }
+			if ( !IsAdmin( p ) ) { Reply( p, /*lang*/ "Admins only." ); return; }
 			var save = Scene.GetAllComponents<WorldSave>().FirstOrDefault();
 			if ( save == null ) return;
 			_data.ResetAge = Now() - save.WipedAt;
 			_data.ResetWipe = save.LastWipe;
 			SaveData( _data );
 			_locked = LockedNow();
-			Reply( p, "The hours start again from now." );
+			Reply( p, /*lang*/ "The hours start again from now." );
 		}
 		Menu( p );
 	}
@@ -150,11 +150,11 @@ public class WipeBlock : RustPlugin
 		var wiped = Wiped();
 		var locked = 0;
 		long soonest = 0;
-		var menu = new PluginMenu { Title = "Wipe block", Icon = "lock_clock", Color = Accent, Grid = true };
+		var menu = new PluginMenu { Title = /*lang*/ "Wipe block", Icon = "lock_clock", Color = Accent, Grid = true };
 		foreach ( var entry in _config.Items )
 		{
 			var left = Left( entry, wiped );
-			var tile = new PluginMenuButton { Label = entry.Item, Item = entry.Item, Tooltip = $"{entry.Hours:0.#} h after the wipe" };
+			var tile = new PluginMenuButton { Label = entry.Item, Item = entry.Item, Tooltip = Lang.Msg( "{0} h after the wipe", $"{entry.Hours:0.#}" ) };
 			if ( left > 0 )
 			{
 				locked++;
@@ -164,15 +164,15 @@ public class WipeBlock : RustPlugin
 			}
 			else
 			{
-				tile.Note = $"<color={Open}>Unlocked</color>";
+				tile.Note = Lang.Msg( "<color={0}>Unlocked</color>", Open );
 			}
 			menu.Buttons.Add( tile );
 		}
-		menu.Text = locked == 0 ? "Everything is unlocked." : "Locked items cannot be crafted, held or placed. Keep the ones you find.";
-		menu.Stats.Add( new PluginMenuStat { Label = "Unlocked", Value = $"{_config.Items.Count - locked} / {_config.Items.Count}", Icon = "lock_open", Color = Open } );
-		if ( locked > 0 ) menu.Stats.Add( new PluginMenuStat { Label = "Next one", Value = Span( soonest ), Icon = "timer" } );
-		if ( wiped > 0 ) menu.Stats.Add( new PluginMenuStat { Label = "Since the wipe", Value = Span( Math.Max( 0, Now() - wiped ) ), Icon = "history" } );
-		if ( IsAdmin( p ) ) menu.Footer = (_config.AdminsExempt ? "Admins are exempt. " : "") + "/wipeblock reset starts the hours again.";
+		menu.Text = locked == 0 ? /*lang*/ "Everything is unlocked." : /*lang*/ "Locked items cannot be crafted, held or placed. Keep the ones you find.";
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Unlocked", Value = $"{_config.Items.Count - locked} / {_config.Items.Count}", Icon = "lock_open", Color = Open } );
+		if ( locked > 0 ) menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Next one", Value = Span( soonest ), Icon = "timer" } );
+		if ( wiped > 0 ) menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Since the wipe", Value = Span( Math.Max( 0, Now() - wiped ) ), Icon = "history" } );
+		if ( IsAdmin( p ) ) menu.Footer = _config.AdminsExempt ? /*lang*/ "Admins are exempt. /wipeblock reset starts the hours again." : /*lang*/ "/wipeblock reset starts the hours again.";
 		ShowMenu( p, menu );
 	}
 }

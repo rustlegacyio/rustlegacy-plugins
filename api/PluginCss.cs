@@ -76,6 +76,18 @@ public static class HudPlaceRules
 	public static float Share( float from, float size, float room ) => room - size < 1f ? 50f : Math.Clamp( from / (room - size) * 100f, 0f, 100f );
 }
 
+/// <summary>Where a point goes on a <see cref="PluginHudTrack"/>. No engine types: tested by tools/tests/PluginContentTests.</summary>
+public static class HudTrackRules
+{
+	/// <summary>0 to 1 from the left and from the top, held inside, of a point that far from the bottom left corner; <paramref name="wx"/>,
+	/// <paramref name="wy"/>, <paramref name="wz"/>: how far the top right one is.</summary>
+	public static (float X, float Y) Place( float dx, float dy, float dz, float wx, float wy, float wz )
+	{
+		static float Share( float part, float whole ) => float.IsFinite( part / whole ) ? Math.Clamp( part / whole, 0f, 1f ) : 0f;
+		return (Share( dx * wx + dy * wy, wx * wx + wy * wy ), 1f - Share( dz, wz ));
+	}
+}
+
 /// <summary>Where a point goes on a plugin's minimap. No engine types: tested by tools/tests/PluginContentTests.</summary>
 public static class MinimapRules
 {

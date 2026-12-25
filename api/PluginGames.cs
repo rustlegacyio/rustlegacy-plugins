@@ -14,6 +14,8 @@ public sealed class PluginGameInfo
 	/// <summary>As in <c>PluginNotice.Icon</c>.</summary>
 	public string Icon { get; set; } = "sports_esports";
 	public string Color { get; set; } = "#ccff00";
+	/// <summary>Its picture on its card in the Games window, 16:9: a file of the game, or https; "": the game's own shot when it has one, else none.</summary>
+	public string Cover { get; set; } = "";
 	/// <summary>What the player who creates a match chooses (mode, place, stake), with the server's value in <c>Value</c>.</summary>
 	public List<PluginMenuField> Fields { get; set; } = new();
 	/// <summary>Other pages of the plugin, at the bottom of its tab: ranking, settings (<c>AdminOnly</c>).</summary>
@@ -60,6 +62,9 @@ public sealed class PluginMatch
 /// <summary>Rules of the Games window. Pure logic, tested in tools/tests/RoomTests.</summary>
 public static class PluginGames
 {
+	/// <summary>The games that have a picture in ui/games/shots.</summary>
+	static readonly string[] Shots = { "animalhunt", "arena", "ball", "br", "build", "ctf", "duel", "horde", "infection", "lava", "murder", "prophunt", "race", "raidtraining", "ttt" };
+	public static string CoverOf( PluginGameInfo game ) => !string.IsNullOrEmpty( game.Cover ) ? game.Cover : Shots.Contains( game.Command ) ? $"ui/games/shots/{game.Command}.jpg" : "";
 	public const string Title = /*lang*/ "Games", Command = "games", CancelCommand = "cancel", PrivateField = "private";
 
 	/// <summary>The public match to send someone to: the fullest with a place left; null: start one.</summary>

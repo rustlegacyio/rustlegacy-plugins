@@ -223,7 +223,7 @@ public class RaceMatch
 	public List<RaceSpot> Grid { get; set; } = new List<RaceSpot>();
 	/// <summary>The car of the best lap, for who races alone; null: none on the track.</summary>
 	public GameObject Ghost { get; set; }
-	/// <summary>What everyone rides: "Car", "Motorbike"...</summary>
+	/// <summary>What everyone rides: "Car", /*lang*/ "Motorbike"...</summary>
 	public string Vehicle { get; set; } = "Car";
 	public int Laps { get; set; } = 3;
 	/// <summary>SteamIDs of who waits for the start; the first one may start the race.</summary>
@@ -262,7 +262,7 @@ public class Race : RustPlugin
 	/// <summary>The game's motorbike, and the minicopter of a Workshop addon, offered while that addon (Rust + the name) runs.</summary>
 	static readonly string[] Extras = new string[] { ByBike, ByCopter };
 	const string ByBike = "Motorbike";
-	const string ByCopter = "Minicopter";
+	const string ByCopter = /*lang*/ "Minicopter";
 	static readonly string[] Paints = new string[] { "#a01810", "#1840a0", "#c89610", "#187830", "#c8c8c8", "#6a2090", "#d05a10", "#1890a0" };
 	/// <summary>The same on the scoreboard, light enough to read.</summary>
 	static readonly string[] Inks = new string[] { "#ff5a50", "#6a9cff", "#ffd23c", "#50dc70", "#ffffff", "#c878ff", "#ff9040", "#40dcf0" };
@@ -288,7 +288,7 @@ public class Race : RustPlugin
 	const float GateLast = 0.4f;
 	const float BoltFirst = 0.2f;
 	const float BoltLast = 0.5f;
-	const string PieceHelp = "straight 5-300 (meters), curve 10-180 15-100 (degrees, minus for the right, then radius), ramp 8-20 0.5-4 (degrees, height), landing 8-20 0.5-4 1-12 (degrees, height, meters of air before it), barrier left or right, fork then the pieces of the long way, or then those of the short way, join";
+	const string PieceHelp = /*lang*/ "straight 5-300 (meters), curve 10-180 15-100 (degrees, minus for the right, then radius), ramp 8-20 0.5-4 (degrees, height), landing 8-20 0.5-4 1-12 (degrees, height, meters of air before it), barrier left or right, fork then the pieces of the long way, or then those of the short way, join";
 	/// <summary>The tracks that come with the plugin, both on the same plain. A car put back at the checkpoint before a ramp leaves it at
 	/// 19 m/s and lands on the slope, as from 14 to 27 m/s; the jump of the shortcut takes 18 m/s (tools/tests/test_race_tracks.py).</summary>
 	const string EasyLoop = "straight 50; curve 90 22; straight 10; curve 90 22; straight 110; curve 90 22; straight 10; curve 90 22; straight 60";
@@ -323,7 +323,7 @@ public class Race : RustPlugin
 	/// <summary>Parts of the game's screen that say nothing to a racer.</summary>
 	static readonly string[] Hidden = new string[] { "status", "plaques", "belt", "compass" };
 
-	public override string Description => "Car races on the server's circuits: checkpoints, laps and records, alone or together. /race";
+	public override string Description => /*lang*/ "Car races on the server's circuits: checkpoints, laps and records, alone or together. /race";
 
 	RaceConfig _config;
 	RaceData _data;
@@ -341,6 +341,8 @@ public class Race : RustPlugin
 	RaceCircuit _drawn;
 	/// <summary>SteamID → the last public race they ran to its end.</summary>
 	readonly Dictionary<string, RaceMatch> _played = new Dictionary<string, RaceMatch>();
+	/// <summary>SteamID → RealTime of their next "again": the wait of the Games window between two games one player creates.</summary>
+	readonly Dictionary<string, float> _nextAgain = new Dictionary<string, float>();
 	/// <summary>What a race can be run with on this server.</summary>
 	readonly List<string> _vehicles = new List<string> { ByCar };
 	readonly List<string> _names = new List<string> { "Bones", "Rusty", "Viper", "Gravel", "Moose", "Ghost", "Dagger", "Tank", "Pixel", "Scrap", "Wolf", "Nails" };
@@ -354,7 +356,7 @@ public class Race : RustPlugin
 			racing += m.In.Count;
 			waiting += m.Queue.Count;
 		}
-		return waiting > 0 ? $"{waiting} waiting" : racing > 0 ? $"{racing} racing" : "";
+		return waiting > 0 ? Lang.Msg( "{0} waiting", waiting ) : racing > 0 ? Lang.Msg( "{0} racing", racing ) : "";
 	}
 
 	public override void OnLoaded()
@@ -374,7 +376,7 @@ public class Race : RustPlugin
 		{
 			if ( !Tracked( circuit ) ) continue;
 			var why = Measure( circuit );   // the file may have been edited
-			if ( why != "" ) Log.Warning( $"[Race] {circuit.Name}: {why}" );
+			if ( why != "" ) Log.Warning( $"[Race] {circuit.Name}: {Lang.Plain( why )}" );
 		}
 		if ( _data.Deliveries < 2 )
 		{
@@ -406,8 +408,8 @@ public class Race : RustPlugin
 			_data.Deliveries = 3;
 			SaveData( _data );
 		}
-		AddCommand( "race", OnCommand, "Car races", false, "join | leave | reset" );
-		AddTile( new PluginTile { Label = "Race", Command = "/race", Icon = "sports_score", Category = "Play", Description = "Car races" } );
+		AddCommand( "race", OnCommand, /*lang*/ "Car races", false, "join | leave | reset" );
+		AddTile( new PluginTile { Label = /*lang*/ "Race", Command = "/race", Icon = "sports_score", Category = "Play", Description = /*lang*/ "Car races" } );
 		Draw();
 		foreach ( var p in Players.ToList() ) GiveOld( p );
 		Sweep();
@@ -482,17 +484,18 @@ public class Race : RustPlugin
 		list.AddRange( m.Bots );
 		return list;
 	}
-	string NameOf( string id ) => _data.Names.ContainsKey( id ) ? _data.Names[id] : "Unknown";
+	string NameOf( string id ) => _data.Names.ContainsKey( id ) ? _data.Names[id] : /*lang*/ "Unknown";
 	string Short( string name ) => (name.Length > 16 ? name.Substring( 0, 16 ) : name).Replace( "|", " " );
 	float Clock( RaceMatch m ) => (float)(RealTime.NowDouble - m.GoAt);
 	/// <summary>Checkpoints from GO to the finish, the start included.</summary>
 	int Total( RaceMatch m ) => m.Gates.Count * m.Laps + 1;
 	Vector3 Gate( RaceMatch m, int passed ) => m.Gates[passed % m.Gates.Count];
-	string LapsOf( RaceMatch m ) => (m.Laps == 1 ? "1 lap" : $"{m.Laps} laps") + (m.Vehicle == ByCar ? "" : $", {m.Vehicle.ToLowerInvariant()}");
+	string LapCount( int laps ) => laps == 1 ? /*lang*/ "1 lap" : Lang.Msg( "{0} laps", laps );
+	string LapsOf( RaceMatch m ) => m.Vehicle == ByCar ? LapCount( m.Laps ) : Lang.Msg( "{0}, {1}", Lang.Phrase( LapCount( m.Laps ) ), Lang.Phrase( m.Vehicle ) );
 	/// <summary>The circuit of a race, with the vehicle when it is not the car: records are kept for each.</summary>
-	string TrackOf( RaceMatch m ) => m.Vehicle == ByCar ? m.Circuit.Name : $"{m.Circuit.Name} ({m.Vehicle.ToLowerInvariant()})";
+	string TrackOf( RaceMatch m ) => m.Vehicle == ByCar ? m.Circuit.Name : Lang.Msg( "{0} ({1})", m.Circuit.Name, Lang.Phrase( m.Vehicle ) );
 	/// <summary>With its number: the window only sends letters and digits, two names could look the same.</summary>
-	const string AnyCircuit = "Random circuit";
+	const string AnyCircuit = /*lang*/ "Random circuit";
 	string LabelOf( int index ) => $"{index + 1}. {_data.Circuits[index].Name}";
 
 	string Lap( float seconds )
@@ -589,26 +592,26 @@ public class Race : RustPlugin
 		var fields = new List<PluginMenuField>();
 		if ( _data.Circuits.Count > 0 )
 		{
-			var circuit = new PluginMenuField { Id = "circuit", Label = "Circuit", Type = "choice", Value = LabelOf( Math.Max( 0, _data.Circuits.IndexOf( _drawn ) ) ) };
+			var circuit = new PluginMenuField { Id = "circuit", Label = /*lang*/ "Circuit", Type = "choice", Value = LabelOf( Math.Max( 0, _data.Circuits.IndexOf( _drawn ) ) ) };
 			for ( var i = 0; i < _data.Circuits.Count; i++ ) circuit.Options.Add( LabelOf( i ) );
 			if ( _data.Circuits.Count > 1 ) circuit.Options.Add( AnyCircuit );
 			fields.Add( circuit );
 		}
-		fields.Add( new PluginMenuField { Id = "laps", Label = "Laps", Type = "slider", Min = 1f, Max = 5f, Value = "3" } );
-		fields.Add( new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They come until there are this many racers", Type = "slider", Min = 0, Max = Math.Min( _names.Count, _config.MaxRacers ), Value = _config.Bots.ToString() } );
+		fields.Add( new PluginMenuField { Id = "laps", Label = /*lang*/ "Laps", Type = "slider", Min = 1f, Max = 5f, Value = "3" } );
+		fields.Add( new PluginMenuField { Id = "bots", Label = /*lang*/ "Bots", Hint = /*lang*/ "They come until there are this many racers", Type = "slider", Min = 0, Max = Math.Min( _names.Count, _config.MaxRacers ), Value = _config.Bots.ToString() } );
 		fields.AddRange( SkyFields() );
 		// last: the words of a typed command keep their places
-		if ( _vehicles.Count > 1 ) fields.Add( new PluginMenuField { Id = "vehicle", Label = "Vehicle", Hint = _vehicles.Contains( ByCopter ) ? "Minicopter: rings to fly through, no bots" : "", Type = "choice", Value = ByCar, Options = new List<string>( _vehicles ) } );
+		if ( _vehicles.Count > 1 ) fields.Add( new PluginMenuField { Id = "vehicle", Label = /*lang*/ "Vehicle", Hint = _vehicles.Contains( ByCopter ) ? /*lang*/ "Minicopter: rings to fly through, no bots" : "", Type = "choice", Value = ByCar, Options = new List<string>( _vehicles ) } );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Race", Command = "race", Icon = "sports_score", Color = Accent, Description = "Your car waits on the grid. You lose nothing, and come back where you were.",
+			Title = /*lang*/ "Race", Command = "race", Icon = "sports_score", Color = Accent, Description = /*lang*/ "Your car waits on the grid. You lose nothing, and come back where you were.",
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = 1, MaxPlayers = _config.MaxRacers,
 			Pages = new List<PluginTile>
 			{
-				new PluginTile { Label = "Start now", Icon = "play_arrow", Command = "/race start", Description = "For who opened the race, alone or with others" },
-				new PluginTile { Label = "Reset my car", Icon = "restart_alt", Command = "/race reset", Description = "Back at the last checkpoint" },
-				new PluginTile { Label = "Best laps", Icon = "timer", Command = "/race circuits" },
-				new PluginTile { Label = "Stop", Icon = "stop", Command = "/race stop", Description = "The race you are in or watch, else all of them", AdminOnly = true },
+				new PluginTile { Label = /*lang*/ "Start now", Icon = "play_arrow", Command = "/race start", Description = /*lang*/ "For who opened the race, alone or with others" },
+				new PluginTile { Label = /*lang*/ "Reset my car", Icon = "restart_alt", Command = "/race reset", Description = /*lang*/ "Back at the last checkpoint" },
+				new PluginTile { Label = /*lang*/ "Best laps", Icon = "timer", Command = "/race circuits" },
+				new PluginTile { Label = /*lang*/ "Stop", Icon = "stop", Command = "/race stop", Description = /*lang*/ "The race you are in or watch, else all of them", AdminOnly = true },
 			},
 		} );
 	}
@@ -619,7 +622,7 @@ public class Race : RustPlugin
 		foreach ( var m in _matches )
 		{
 			var waits = m.State == "lobby";
-			list.Add( new PluginMatch { Id = m.Id, Mode = LapsOf( m ), Place = m.Circuit.Name, State = waits ? "waiting" : "racing" + (m.Bots.Count == 0 ? "" : m.Bots.Count == 1 ? ", 1 bot" : $", {m.Bots.Count} bots"), Players = waits ? m.Queue.Count : m.In.Count, MaxPlayers = _config.MaxRacers,
+			list.Add( new PluginMatch { Id = m.Id, Mode = LapsOf( m ), Place = m.Circuit.Name, State = waits ? /*lang*/ "waiting" : Lang.Msg( "racing{0}", m.Bots.Count == 0 ? "" : m.Bots.Count == 1 ? Lang.Msg( ", 1 bot" ) : Lang.Msg( ", {0} bots", m.Bots.Count ) ), Players = waits ? m.Queue.Count : m.In.Count, MaxPlayers = _config.MaxRacers,
 				Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Queue[0] == player.SteamId, Inside = MatchOf( player ) == m || m.Queue.Contains( player.SteamId ), Room = m.Room } );
 		}
 		return list;
@@ -632,13 +635,13 @@ public class Race : RustPlugin
 
 	public override void OnMatchCreate( RustPlayer player, Dictionary<string, string> options, bool isPrivate )
 	{
-		if ( _data.Circuits.Count == 0 ) { Reply( player, "No circuit yet: an admin makes one with /race new <name>." ); return; }
+		if ( _data.Circuits.Count == 0 ) { Reply( player, /*lang*/ "No circuit yet: an admin makes one with /race new <name>." ); return; }
 		_lastId++;
 		var m = new RaceMatch { Id = _lastId.ToString(), Private = isPrivate, Circuit = _data.Circuits[0], Until = RealTime.Now + (isPrivate ? 180f : _config.LobbySeconds), Options = options, Fill = _config.Bots };
 		for ( var i = 0; i < _data.Circuits.Count; i++ ) if ( LabelOf( i ) == options["circuit"] ) m.Circuit = _data.Circuits[i];
 		if ( options["circuit"] == AnyCircuit ) m.Circuit = _data.Circuits[Game.Random.Int( 0, _data.Circuits.Count - 1 )];
-		if ( m.Circuit.Map && !HasPlugin( "MapMaker" ) ) { Reply( player, "This track needs the MapMaker plugin." ); return; }
-		if ( m.Circuit.Points.Count < 2 ) { Reply( player, $"{m.Circuit.Name} cannot be raced: an admin must put its pieces right." ); return; }
+		if ( m.Circuit.Map && !HasPlugin( "MapMaker" ) ) { Reply( player, /*lang*/ "This track needs the MapMaker plugin." ); return; }
+		if ( m.Circuit.Points.Count < 2 ) { Reply( player, Lang.Msg( "{0} cannot be raced: an admin must put its pieces right.", m.Circuit.Name ) ); return; }
 		string laps = options["laps"];   // a typed word: the script engine wants it for an out argument
 		int n;
 		if ( int.TryParse( laps, out n ) ) m.Laps = n;
@@ -659,15 +662,15 @@ public class Race : RustPlugin
 		if ( m != null )
 		{
 			Leave( m, player );
-			Reply( player, "Back with your things." );
+			Reply( player, /*lang*/ "Back with your things." );
 			CheckDone( m );
 		}
 		else if ( LeaveQueue( player.SteamId ) )
 		{
 			Lobby();
-			Reply( player, "You left the lobby." );
+			Reply( player, /*lang*/ "You left the lobby." );
 		}
-		else Reply( player, "You are not racing." );
+		else Reply( player, /*lang*/ "You are not racing." );
 	}
 
 	// ------------------------------------------------------------------ commands
@@ -699,11 +702,11 @@ public class Race : RustPlugin
 		else if ( what == "delete" )
 		{
 			var circuit = CircuitOf( cmd.Arg( 1 ) );
-			if ( circuit == null ) { Reply( p, "Which one? /race delete <number>, as in /race circuits." ); return; }
+			if ( circuit == null ) { Reply( p, /*lang*/ "Which one? /race delete <number>, as in /race circuits." ); return; }
 			_data.Circuits.Remove( circuit );
 			SaveData( _data );
 			List();
-			Reply( p, $"{circuit.Name} is deleted, with its records." );
+			Reply( p, Lang.Msg( "{0} is deleted, with its records.", circuit.Name ) );
 		}
 		else if ( what == "stop" ) StopCommand( p );
 		else ShowGames( p );
@@ -722,7 +725,7 @@ public class Race : RustPlugin
 			stopped = true;
 		}
 		if ( stopped ) Lobby();
-		else Reply( p, "No race now." );
+		else Reply( p, /*lang*/ "No race now." );
 	}
 
 	/// <summary>The same race once more: who says yes first opens it, the others join them.</summary>
@@ -731,54 +734,57 @@ public class Race : RustPlugin
 		if ( !_played.ContainsKey( p.SteamId ) || MatchOf( p ) != null || QueueOf( p.SteamId ) != null ) { ShowGames( p ); return; }
 		var last = _played[p.SteamId];
 		foreach ( var m in _matches ) if ( m.Follows == last.Id && m.State == "lobby" && m.Queue.Count < _config.MaxRacers ) { Join( p, m ); return; }
-		if ( _matches.Count >= _config.MaxMatches ) { Reply( p, "Too many races are running, try again later." ); return; }
+		if ( _matches.Count >= _config.MaxMatches ) { Reply( p, /*lang*/ "Too many races are running, try again later." ); return; }
+		var wait = _nextAgain.ContainsKey( p.SteamId ) ? _nextAgain[p.SteamId] - RealTime.Now : 0f;
+		if ( wait > 0f ) { Reply( p, Lang.Msg( "Wait {0} seconds", MathF.Ceiling( wait ) ) ); return; }
 		OnMatchCreate( p, last.Options, false );
 		var next = QueueOf( p.SteamId );
 		if ( next == null ) return;
+		_nextAgain[p.SteamId] = RealTime.Now + 15f;
 		next.Follows = last.Id;
 		next.Before = last.Order;
 	}
 
 	void CircuitsMenu( RustPlayer p )
 	{
-		var menu = new PluginMenu { Title = "Best laps", Icon = "timer", Color = Accent, Text = _data.Circuits.Count == 0 ? "No circuit yet: an admin makes one with /race new <name>." : "" };
+		var menu = new PluginMenu { Title = /*lang*/ "Best laps", Icon = "timer", Color = Accent, Text = _data.Circuits.Count == 0 ? /*lang*/ "No circuit yet: an admin makes one with /race new <name>." : "" };
 		for ( var i = 0; i < _data.Circuits.Count; i++ )
 		{
 			var circuit = _data.Circuits[i];
 			var first = Fastest( circuit.Best, 1 );
-			menu.Buttons.Add( new PluginMenuButton { Label = LabelOf( i ), Description = first.Count == 0 ? "No lap yet" : $"Record by {NameOf( first[0] )}", Icon = "sports_score",
+			menu.Buttons.Add( new PluginMenuButton { Label = LabelOf( i ), Description = first.Count == 0 ? /*lang*/ "No lap yet" : Lang.Msg( "Record by {0}", Lang.Phrase( NameOf( first[0] ) ) ), Icon = "sports_score",
 				Note = first.Count == 0 ? "" : Lap( circuit.Best[first[0]] ), Command = $"/race circuit {i + 1}" } );
 		}
-		menu.Buttons.Add( new PluginMenuButton { Label = "Back", Icon = "arrow_back", Command = "/race" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Back", Icon = "arrow_back", Command = "/race" } );
 		ShowMenu( p, menu );
 	}
 
 	void CircuitMenu( RustPlayer p, RaceCircuit circuit )
 	{
-		if ( circuit.Points.Count == 0 ) { Reply( p, $"{circuit.Name}: {Measure( circuit )}" ); return; }
+		if ( circuit.Points.Count == 0 ) { Reply( p, Lang.Msg( "{0}: {1}", circuit.Name, Lang.Phrase( Measure( circuit ) ) ) ); return; }
 		var meters = 0;
 		for ( var i = 0; i < circuit.Points.Count; i++ ) meters += Meters( circuit.Points[i], circuit.Points[(i + 1) % circuit.Points.Count] );
 		if ( Tracked( circuit ) ) meters = (int)Lay( circuit ).Meters;
-		var menu = new PluginMenu { Title = circuit.Name, Icon = "sports_score", Color = Accent, Text = $"Starts in {MapCell( circuit.Points[0] )}." };
-		menu.Stats.Add( new PluginMenuStat { Label = "Lap", Value = $"{meters:#,0} m", Icon = "route", Color = Accent } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Checkpoints", Value = circuit.Points.Count.ToString(), Icon = "flag", Color = Accent } );
-		menu.Stats.Add( new PluginMenuStat { Label = "My best", Value = circuit.Best.ContainsKey( p.SteamId ) ? Lap( circuit.Best[p.SteamId] ) : "-", Icon = "timer", Color = "#ffd200" } );
+		var menu = new PluginMenu { Title = circuit.Name, Icon = "sports_score", Color = Accent, Text = Lang.Msg( "Starts in {0}.", MapCell( circuit.Points[0] ) ) };
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Lap", Value = $"{meters:#,0} m", Icon = "route", Color = Accent } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Checkpoints", Value = circuit.Points.Count.ToString(), Icon = "flag", Color = Accent } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "My best", Value = circuit.Best.ContainsKey( p.SteamId ) ? Lap( circuit.Best[p.SteamId] ) : "-", Icon = "timer", Color = "#ffd200" } );
 		// also those of an addon that does not run now
 		var vehicles = new List<string> { ByCar };
 		vehicles.AddRange( circuit.Others.Keys );
 		foreach ( var vehicle in vehicles )
 		{
 			var laps = Records( circuit, vehicle );
-			if ( vehicle != ByCar && laps.ContainsKey( p.SteamId ) ) menu.Stats.Add( new PluginMenuStat { Label = $"My best, {vehicle.ToLowerInvariant()}", Value = Lap( laps[p.SteamId] ), Icon = "timer", Color = "#ffd200" } );
+			if ( vehicle != ByCar && laps.ContainsKey( p.SteamId ) ) menu.Stats.Add( new PluginMenuStat { Label = Lang.Msg( "My best, {0}", Lang.Phrase( vehicle ) ), Value = Lap( laps[p.SteamId] ), Icon = "timer", Color = "#ffd200" } );
 			var rank = 0;
 			foreach ( var id in Fastest( laps, 8 ) )
 			{
 				rank++;
-				menu.Buttons.Add( new PluginMenuButton { Group = vehicle == ByCar ? "Best laps" : $"Best laps, {vehicle.ToLowerInvariant()}", Label = $"{rank}. {NameOf( id )}", Note = Lap( laps[id] ), Icon = rank == 1 ? "emoji_events" : "timer", Color = rank == 1 ? "#ffd200" : "",
+				menu.Buttons.Add( new PluginMenuButton { Group = vehicle == ByCar ? /*lang*/ "Best laps" : Lang.Msg( "Best laps, {0}", Lang.Phrase( vehicle ) ), Label = Lang.Msg( "{0}. {1}", rank, Lang.Phrase( NameOf( id ) ) ), Note = Lap( laps[id] ), Icon = rank == 1 ? "emoji_events" : "timer", Color = rank == 1 ? "#ffd200" : "",
 					Selected = id == p.SteamId } );
 			}
 		}
-		menu.Buttons.Add( new PluginMenuButton { Label = "Back", Icon = "arrow_back", Command = "/race circuits" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Back", Icon = "arrow_back", Command = "/race circuits" } );
 		ShowMenu( p, menu );
 	}
 
@@ -795,30 +801,30 @@ public class Race : RustPlugin
 		var name = "";
 		for ( var i = 1; i < args.Length; i++ ) name += (i > 1 ? " " : "") + args[i];
 		name = Title( name );
-		if ( name == "" ) { Reply( p, "Give it a name: /race new <name>" ); return; }
+		if ( name == "" ) { Reply( p, /*lang*/ "Give it a name: /race new <name>" ); return; }
 		ClearDraft();
 		_draft = new RaceCircuit { Name = name };
 		_draftBy = p.SteamId;
-		Reply( p, $"<color={Accent}>{name}</color>: go to the start line, facing the race, and type /race point. On flat ground, /race piece straight 50 assembles a track instead." );
+		Reply( p, Lang.Msg( "<color={0}>{1}</color>: go to the start line, facing the race, and type /race point. On flat ground, /race piece straight 50 assembles a track instead.", Accent, name ) );
 	}
 
 	void AddPoint( RustPlayer p )
 	{
-		if ( _draft == null || _draftBy != p.SteamId ) { Reply( p, "Start with /race new <name>." ); return; }
-		if ( _draft.Pieces.Count > 0 ) { Reply( p, "This track is made of pieces, which set its checkpoints." ); return; }
+		if ( _draft == null || _draftBy != p.SteamId ) { Reply( p, /*lang*/ "Start with /race new <name>." ); return; }
+		if ( _draft.Pieces.Count > 0 ) { Reply( p, /*lang*/ "This track is made of pieces, which set its checkpoints." ); return; }
 		var count = _draft.Points.Count;
-		if ( count >= MostPoints ) { Reply( p, $"{MostPoints} checkpoints is the most. /race save" ); return; }
-		if ( count > 0 && Meters( _draft.Points[count - 1], p.WorldPosition ) < 25 ) { Reply( p, "Too close to the last one: 25 m at least." ); return; }
+		if ( count >= MostPoints ) { Reply( p, Lang.Msg( "{0} checkpoints is the most. /race save", MostPoints ) ); return; }
+		if ( count > 0 && Meters( _draft.Points[count - 1], p.WorldPosition ) < 25 ) { Reply( p, /*lang*/ "Too close to the last one: 25 m at least." ); return; }
 		_draft.Points.Add( p.WorldPosition );
-		SetMarker( p, $"draft{count}", p.WorldPosition + Vector3.Up * 60f, count == 0 ? "Start" : $"{count}", "flag", Accent );
-		Reply( p, count == 0 ? "Start line set. Drive, and /race point at each checkpoint." : $"Checkpoint {count} set. /race save to finish: the lap closes at the start line." );
+		SetMarker( p, $"draft{count}", p.WorldPosition + Vector3.Up * 60f, count == 0 ? /*lang*/ "Start" : $"{count}", "flag", Accent );
+		Reply( p, count == 0 ? /*lang*/ "Start line set. Drive, and /race point at each checkpoint." : Lang.Msg( "Checkpoint {0} set. /race save to finish: the lap closes at the start line.", count ) );
 	}
 
 	/// <summary>"/race piece straight 50", or several with ";" between them; "/race piece undo" takes the last one away.</summary>
 	void AddPiece( RustPlayer p, string[] args )
 	{
-		if ( _draft == null || _draftBy != p.SteamId ) { Reply( p, "Start with /race new <name>." ); return; }
-		if ( _draft.Points.Count > 0 ) { Reply( p, "This circuit has checkpoints: /race new <name> for a track of pieces." ); return; }
+		if ( _draft == null || _draftBy != p.SteamId ) { Reply( p, /*lang*/ "Start with /race new <name>." ); return; }
+		if ( _draft.Points.Count > 0 ) { Reply( p, /*lang*/ "This circuit has checkpoints: /race new <name> for a track of pieces." ); return; }
 		if ( _draft.Pieces.Count == 0 )
 		{
 			_draft.At = p.WorldPosition;
@@ -832,18 +838,18 @@ public class Race : RustPlugin
 		var track = Lay( new RaceCircuit { Pieces = pieces, At = _draft.At, Yaw = _draft.Yaw } );
 		if ( track.Error != "" ) { Reply( p, track.Error ); return; }
 		_draft.Pieces = pieces;
-		SetMarker( p, "draft0", _draft.At + Vector3.Up * 60f, "Start", "flag", Accent );
-		SetMarker( p, "draft1", track.Spots[track.Spots.Count - 1].At + Vector3.Up * 60f, "End", "flag", Accent );
-		Reply( p, $"{pieces.Count} pieces, {(int)track.Meters} m. " + (track.Open == "" ? "The lap is closed: /race save" : track.Open) );
+		SetMarker( p, "draft0", _draft.At + Vector3.Up * 60f, /*lang*/ "Start", "flag", Accent );
+		SetMarker( p, "draft1", track.Spots[track.Spots.Count - 1].At + Vector3.Up * 60f, /*lang*/ "End", "flag", Accent );
+		Reply( p, Lang.Msg( "{0} pieces, {1} m. {2}", pieces.Count, (int)track.Meters, track.Open == "" ? Lang.Msg( "The lap is closed: /race save" ) : Lang.Phrase( track.Open ) ) );
 	}
 
 	void SaveCircuit( RustPlayer p )
 	{
-		if ( _draft == null || _draftBy != p.SteamId ) { Reply( p, "Start with /race new <name>." ); return; }
+		if ( _draft == null || _draftBy != p.SteamId ) { Reply( p, /*lang*/ "Start with /race new <name>." ); return; }
 		if ( _draft.Pieces.Count > 0 )
 		{
 			var why = Keep( _draft );
-			Reply( p, why != "" ? why : $"<color={Accent}>{_draft.Name}</color> is ready. /race to try it." );
+			Reply( p, why != "" ? why : Lang.Msg( "<color={0}>{1}</color> is ready. /race to try it.", Accent, _draft.Name ) );
 			if ( why == "" ) ClearDraft();
 			return;
 		}
@@ -855,7 +861,7 @@ public class Race : RustPlugin
 			_draft.Points.RemoveAt( count );
 			RemoveMarker( p, $"draft{count}" );
 		}
-		if ( count < 2 ) { Reply( p, "Two checkpoints at least." ); return; }
+		if ( count < 2 ) { Reply( p, /*lang*/ "Two checkpoints at least." ); return; }
 		for ( var i = _data.Circuits.Count - 1; i >= 0; i-- )
 		{
 			if ( _data.Circuits[i].Name != _draft.Name ) continue;
@@ -864,7 +870,7 @@ public class Race : RustPlugin
 		_data.Circuits.Add( _draft );
 		SaveData( _data );
 		List();
-		Reply( p, $"<color={Accent}>{_draft.Name}</color> is ready. /race to try it." );
+		Reply( p, Lang.Msg( "<color={0}>{1}</color> is ready. /race to try it.", Accent, _draft.Name ) );
 		ClearDraft();
 	}
 
@@ -891,7 +897,7 @@ public class Race : RustPlugin
 	{
 		foreach ( var circuit in _data.Circuits ) if ( circuit.Name == track.Name ) return;
 		var why = Keep( track );
-		if ( why != "" ) Log.Warning( $"[Race] {track.Name}: {why}" );
+		if ( why != "" ) Log.Warning( $"[Race] {track.Name}: {Lang.Plain( why )}" );
 	}
 
 	/// <summary>Its checkpoints from its pieces; why it is not a lap, "" when it is one.</summary>
@@ -931,9 +937,9 @@ public class Race : RustPlugin
 		if ( method == "start" && args.Length > 0 ) foreach ( var m in _matches ) if ( m.Id == args[0] && m.State == "lobby" ) m.Until = RealTime.Now;
 		if ( method != "track" ) return null;
 		float yaw = 0f;
-		if ( args.Length < 4 || Title( args[0] ) == "" || !float.TryParse( args[2], out yaw ) ) return "Give a name, a position, a yaw and the pieces.";
+		if ( args.Length < 4 || Title( args[0] ) == "" || !float.TryParse( args[2], out yaw ) ) return /*lang*/ "Give a name, a position, a yaw and the pieces.";
 		var at = Vector3.Parse( args[1] );
-		if ( at == Vector3.Zero ) return "The position is x,y,z.";
+		if ( at == Vector3.Zero ) return /*lang*/ "The position is x,y,z.";
 		var why = Keep( new RaceCircuit { Name = Title( args[0] ), At = at, Yaw = yaw, Pieces = Split( args[3] ) } );
 		return why == "" ? "ok" : why;
 	}
@@ -982,7 +988,7 @@ public class Race : RustPlugin
 	/// again whatever way it took.</summary>
 	void Shorten( RaceTrack track, RaceTrack cut )
 	{
-		if ( cut.Error != "" || cut.Open != "" ) { track.Open = $"The short way: {cut.Error}{cut.Open}"; return; }
+		if ( cut.Error != "" || cut.Open != "" ) { track.Open = Lang.Msg( "The short way: {0}{1}", Lang.Phrase( cut.Error ), Lang.Phrase( cut.Open ) ); return; }
 		var both = new List<int>();
 		var same = new List<int>();
 		foreach ( var gate in track.Gates )
@@ -997,7 +1003,7 @@ public class Race : RustPlugin
 		{
 			if ( both.Contains( i ) ) fork = 0;
 			if ( track.Spots[i].Fork == 0 || track.Spots[i].Fork == fork ) continue;
-			if ( fork > 0 ) { track.Open = "Two forks need a checkpoint between them: 25 m of road, 40 m before a ramp."; return; }
+			if ( fork > 0 ) { track.Open = /*lang*/ "Two forks need a checkpoint between them: 25 m of road, 40 m before a ramp."; return; }
 			fork = track.Spots[i].Fork;
 		}
 	}
@@ -1038,7 +1044,7 @@ public class Race : RustPlugin
 			else if ( to > 0 ) cut.Add( part );
 			else lap.Add( part );
 		}
-		if ( lap.Count == 0 ) return new RaceTrack { Error = $"{circuit.Shape}: no such track in this version." };
+		if ( lap.Count == 0 ) return new RaceTrack { Error = Lang.Msg( "{0}: no such track in this version.", circuit.Shape ) };
 		var track = Path( circuit, lap, from, to );
 		if ( to == 0 ) return track;
 		var way = lap.GetRange( 0, from + 1 );
@@ -1089,7 +1095,7 @@ public class Race : RustPlugin
 		{
 			var words = piece.Split( ' ' );
 			var meters = Size( words, 2, 0f, track.Meters );
-			if ( meters < 0f ) { track.Error = $"{piece}: not possible here."; return track; }
+			if ( meters < 0f ) { track.Error = Lang.Msg( "{0}: not possible here.", piece ); return track; }
 			var spot = track.Spots[SpotAt( track, meters )];
 			spot.Block = words[0];
 			spot.Side = words[1] == "left" ? 1 : words[1] == "right" ? -1 : 0;
@@ -1156,7 +1162,7 @@ public class Race : RustPlugin
 			var wanted = branch == 0 ? "fork" : branch == 1 ? "or" : "join";
 			if ( pieces[i] != wanted || (branch > 0 && (pieces[i - 1] == "fork" || pieces[i - 1] == "or")) )
 			{
-				track.Error = $"Piece {i + 1}, {pieces[i]}: not possible here. {PieceHelp}.";
+				track.Error = Lang.Msg( "Piece {0}, {1}: not possible here. {2}.", i + 1, pieces[i], Lang.Phrase( PieceHelp ) );
 				return track;
 			}
 			if ( branch == 0 ) fork++;
@@ -1223,15 +1229,15 @@ public class Race : RustPlugin
 			else ok = false;
 			if ( !ok )
 			{
-				track.Error = before == "ramp" && kind != "landing" ? $"Piece {i + 1}: a landing comes right after a ramp." : $"Piece {i + 1}, {pieces[i]}: not possible here. {PieceHelp}.";
+				track.Error = before == "ramp" && kind != "landing" ? Lang.Msg( "Piece {0}: a landing comes right after a ramp.", i + 1 ) : Lang.Msg( "Piece {0}, {1}: not possible here. {2}.", i + 1, pieces[i], Lang.Phrase( PieceHelp ) );
 				return track;
 			}
 			for ( var k = last + 1; k < track.Spots.Count; k++ ) track.Spots[k].Fork = forks[n];
 			var next = n + 1 < mine.Count ? pieces[mine[n + 1]] : "";
 			if ( forks[n] == 0 && kind != "ramp" && kind != "barrier" && !next.StartsWith( "barrier" ) ) ends.Add( track.Spots.Count - 1 );
 		}
-		if ( track.Meters > LongestTrack ) { track.Error = $"{track.Meters:0} m: {LongestTrack:0} m is the most."; return track; }
-		track.Open = branch != 0 ? "The fork is open: or, the pieces of the short way, then join." : WhyOpen( track, ramps, busy, kind );
+		if ( track.Meters > LongestTrack ) { track.Error = Lang.Msg( "{0} m: {1} m is the most.", track.Meters.ToString( "0" ), LongestTrack.ToString( "0" ) ); return track; }
+		track.Open = branch != 0 ? /*lang*/ "The fork is open: or, the pieces of the short way, then join." : WhyOpen( track, ramps, busy, kind );
 		if ( track.Open != "" ) return track;
 		track.Spots.RemoveAt( track.Spots.Count - 1 );   // the start line again
 		track.Gates.Add( 0 );
@@ -1248,11 +1254,11 @@ public class Race : RustPlugin
 		return track;
 	}
 
-	const string NoGate = "No place for a checkpoint: 25 m from the start line, 40 m before a ramp.";
+	const string NoGate = /*lang*/ "No place for a checkpoint: 25 m from the start line, 40 m before a ramp.";
 
 	string WhyOpen( RaceTrack track, List<float> ramps, float busy, string kind )
 	{
-		if ( kind == "ramp" ) return "A landing comes next.";
+		if ( kind == "ramp" ) return /*lang*/ "A landing comes next.";
 		var first = track.Spots[0];
 		var end = track.Spots[track.Spots.Count - 1];
 		var off = end.At - first.At;
@@ -1262,9 +1268,13 @@ public class Race : RustPlugin
 		var turned = (end.Yaw - first.Yaw) % 360f;
 		if ( turned < 0f ) turned += 360f;
 		if ( track.Meters < 1f || off.Length > 3f * M || (turned > 5f && turned < 355f) )
-			return $"It ends {Math.Abs( ahead ):0} m {(ahead < 0f ? "behind" : "ahead of")} the start line and {Math.Abs( left ):0} m to its {(left < 0f ? "right" : "left")}, turned {turned:0}° from it: bring it back there.";
-		if ( ramps.Count > 0 && ramps[0] < RunUp ) return $"Leave {RunUp:0} m between the start line and the first ramp.";
-		if ( track.Meters - busy < GridRoad ) return $"Leave {GridRoad:0} m without a jump or a barrier before the start line, for the grid.";
+		{
+			var along = ahead < 0f ? Lang.Msg( "{0} m behind the start line", (-ahead).ToString( "0" ) ) : Lang.Msg( "{0} m ahead of the start line", ahead.ToString( "0" ) );
+			var aside = left < 0f ? Lang.Msg( "{0} m to its right", (-left).ToString( "0" ) ) : Lang.Msg( "{0} m to its left", left.ToString( "0" ) );
+			return Lang.Msg( "It ends {0} and {1}, turned {2}° from it: bring it back there.", Lang.Phrase( along ), Lang.Phrase( aside ), turned.ToString( "0" ) );
+		}
+		if ( ramps.Count > 0 && ramps[0] < RunUp ) return Lang.Msg( "Leave {0} m between the start line and the first ramp.", RunUp.ToString( "0" ) );
+		if ( track.Meters - busy < GridRoad ) return Lang.Msg( "Leave {0} m without a jump or a barrier before the start line, for the grid.", GridRoad.ToString( "0" ) );
 		return "";
 	}
 
@@ -1597,12 +1607,12 @@ public class Race : RustPlugin
 		if ( why != "" ) { Reply( p, why ); return; }
 		m.Queue.Add( p.SteamId );
 		_data.Names[p.SteamId] = p.DisplayName;
-		Reply( p, "Go on with what you were doing: the race takes you when it starts." );
+		Reply( p, /*lang*/ "Go on with what you were doing: the race takes you when it starts." );
 		var wait = m.Until - RealTime.Now;
 		if ( m.Queue.Count == 1 && wait > 6f && !m.Private )
 			// not "start": Lobby closes that one, the private game's card (StartCard)
-			Notify( p, new PluginNotice { Id = "opened", Title = $"Race on {m.Circuit.Name}", Text = "It starts in {time}: others can join", Icon = "sports_score", Color = Accent, Seconds = wait, Accept = "/race start", AcceptText = "Start now", RefuseText = "Wait" } );
-		if ( m.Queue.Count == 1 && !m.Private ) Invite( p, m, $"<b>{p.DisplayName}</b> opens a <color={Accent}>race</color> on {TrackOf( m )}." );
+			Notify( p, new PluginNotice { Id = "opened", Title = Lang.Msg( "Race on {0}", m.Circuit.Name ), Text = /*lang*/ "It starts in {time}: others can join", Icon = "sports_score", Color = Accent, Seconds = wait, Accept = "/race start", AcceptText = /*lang*/ "Start now", RefuseText = /*lang*/ "Wait" } );
+		if ( m.Queue.Count == 1 && !m.Private ) Invite( p, m, Lang.Msg( "<b>{0}</b> opens a <color={1}>race</color> on {2}.", p.DisplayName, Accent, Lang.Phrase( TrackOf( m ) ) ) );
 		Lobby();
 	}
 
@@ -1617,7 +1627,7 @@ public class Race : RustPlugin
 			if ( m == null ) { RemoveHud( p, "lobby" ); StartCard( p, 0 ); continue; }
 			StartCard( p, Held( m ) && m.Queue[0] == p.SteamId ? m.Queue.Count : 0, m.Until - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "sports_score", IconSize = 20, Row = true, Color = Accent,
-				Text = Held( m ) ? $"{m.Circuit.Name}, private race: {m.Queue.Count} here" : $"{m.Circuit.Name} in " + "<b>{time}</b>, " + (m.Queue.Count == 1 ? "1 racer" : $"{m.Queue.Count} racers"), Countdown = Math.Max( 1f, m.Until - RealTime.Now ) } );
+				Text = Held( m ) ? Lang.Msg( "{0}, private race: {1} here", m.Circuit.Name, m.Queue.Count ) : m.Queue.Count == 1 ? Lang.Msg( "{0} in <b>{time}</b>, 1 racer", m.Circuit.Name ) : Lang.Msg( "{0} in <b>{time}</b>, {1} racers", m.Circuit.Name, m.Queue.Count ), Countdown = Math.Max( 1f, m.Until - RealTime.Now ) } );
 		}
 	}
 
@@ -1635,8 +1645,8 @@ public class Race : RustPlugin
 	void StartCommand( RustPlayer p )
 	{
 		var m = QueueOf( p.SteamId );
-		if ( m == null ) { Reply( p, "Join a race that waits first: /race" ); return; }
-		if ( m.Queue[0] != p.SteamId && !IsAdmin( p ) ) { Reply( p, $"{NameOf( m.Queue[0] )} starts the race." ); return; }
+		if ( m == null ) { Reply( p, /*lang*/ "Join a race that waits first: /race" ); return; }
+		if ( m.Queue[0] != p.SteamId && !IsAdmin( p ) ) { Reply( p, Lang.Msg( "{0} starts the race.", Lang.Phrase( NameOf( m.Queue[0] ) ) ) ); return; }
 		CloseMenu( p );
 		StartRace( m );
 	}
@@ -1651,7 +1661,7 @@ public class Race : RustPlugin
 			var now = HasPlugin( "MapMaker" ) ? MapCircuit( m.Circuit.Name ) : null;
 			if ( now == null )
 			{
-				foreach ( var p in Players ) if ( m.Queue.Contains( p.SteamId ) ) { CloseNotice( p, "opened" ); Reply( p, "The race is off: its track is gone." ); }
+				foreach ( var p in Players ) if ( m.Queue.Contains( p.SteamId ) ) { CloseNotice( p, "opened" ); Reply( p, /*lang*/ "The race is off: its track is gone." ); }
 				m.Queue.Clear();
 				Lobby();
 				_matches.Remove( m );
@@ -1666,7 +1676,7 @@ public class Race : RustPlugin
 			CloseNotice( p, "opened" );
 			var why = Refusal( p );
 			if ( why == "" ) ready.Add( p );
-			else Reply( p, $"The race starts without you. {why}" );
+			else Reply( p, Lang.Msg( "The race starts without you. {0}", Lang.Phrase( why ) ) );
 		}
 		m.Queue.Clear();
 		Lobby();
@@ -1725,7 +1735,7 @@ public class Race : RustPlugin
 		foreach ( var f in m.In.Values )
 		{
 			ShowNext( m, f );
-			SetButton( f.P, "reset", "Back to the last checkpoint", "/race reset", 4 );
+			SetButton( f.P, "reset", /*lang*/ "Back to the last checkpoint", "/race reset", 4 );
 			SetMinimap( f.P, new PluginMinimap { Meters = 400f, Vehicles = true, Monuments = false, Beds = false } );
 			foreach ( var part in Hidden ) SetHudStyle( f.P, part, "display: none" );
 			SetHudStyle( f.P, "vehicle", "bottom: 22px; transform-origin: right bottom; transform: scale(1.5)" );   // its speed, read at a glance
@@ -1794,7 +1804,7 @@ public class Race : RustPlugin
 		Lanes( m, Ahead( m ), wanted, true );
 		Log.Warning( $"[Race] {m.Circuit.Name}: {behind} of {wanted} cars fit behind the start line" );
 		foreach ( var p in racers )
-			if ( IsAdmin( p ) ) Reply( p, $"<b>{m.Circuit.Name}</b>: only {behind} of {wanted} cars fit behind the start line, the ground there is too steep or under water, or something is in the way. Move the start line to have 30 m of free, flat ground behind it." );
+			if ( IsAdmin( p ) ) Reply( p, Lang.Msg( "<b>{0}</b>: only {1} of {2} cars fit behind the start line, the ground there is too steep or under water, or something is in the way. Move the start line to have 30 m of free, flat ground behind it.", m.Circuit.Name, behind, wanted ) );
 	}
 
 	Vector3 Ahead( RaceMatch m ) => (m.Gates[1] - m.Gates[0]).WithZ( 0f ).Normal;
@@ -1974,8 +1984,8 @@ public class Race : RustPlugin
 		f.Gauge = gauge;
 		if ( m.Vehicle == ByCar )
 			SetHud( f.P, "boost", new PluginHudBlock { X = 50, Y = 94, Look = "pill", Icon = f.Drafts ? "air" : "bolt", IconSize = 30, Row = true, Color = f.Empty ? "#ff5040" : f.Drafts ? "#40c8ff" : Accent,
-				Text = grid ? "<b>SHIFT</b>" : "", Bar = bar, Css = "flex-direction: row; gap: 12px", BarCss = "width: 340px; height: 14px" } );
-		if ( stuck ) SetHud( f.P, "stuck", new PluginHudBlock { X = 50, Y = 86, Look = "pill", Icon = "restart_alt", IconSize = 26, Row = true, Color = Accent, Text = "<b>N</b>" } );
+				Text = grid ? /*lang*/ "<b>SHIFT</b>" : "", Bar = bar, Css = "flex-direction: row; gap: 12px", BarCss = "width: 340px; height: 14px" } );
+		if ( stuck ) SetHud( f.P, "stuck", new PluginHudBlock { X = 50, Y = 86, Look = "pill", Icon = "restart_alt", IconSize = 26, Row = true, Color = Accent, Text = /*lang*/ "<b>N</b>" } );
 		else RemoveHud( f.P, "stuck" );
 	}
 
@@ -2083,10 +2093,10 @@ public class Race : RustPlugin
 	void ResetCommand( RustPlayer p )
 	{
 		var m = MatchOf( p );
-		if ( m == null || m.State != "race" || m.In[p.SteamId].Done ) { Reply( p, "Only during a race." ); return; }
+		if ( m == null || m.State != "race" || m.In[p.SteamId].Done ) { Reply( p, /*lang*/ "Only during a race." ); return; }
 		var f = m.In[p.SteamId];
 		if ( p.IsDead ) return;
-		if ( RealTime.Now - f.ResetAt < 5f ) { Reply( p, "Wait a moment." ); return; }
+		if ( RealTime.Now - f.ResetAt < 5f ) { Reply( p, /*lang*/ "Wait a moment." ); return; }
 		Place( m, f );
 	}
 
@@ -2173,7 +2183,7 @@ public class Race : RustPlugin
 		m.Count--;
 		foreach ( var f in m.In.Values )
 		{
-			Notify( f.P, new PluginNotice { Id = "race", Style = "big", Place = "top", Title = m.Count > 0 ? m.Count.ToString() : "GO", TitleCss = "font-size: 130px", Color = m.Count > 0 ? "#ffd200" : "#5be16b", Seconds = m.Count > 0 ? 1.5f : 2f, Sound = m.Count > 0 ? "plugin_coin" : "plugin_whistle" } );
+			Notify( f.P, new PluginNotice { Id = "race", Style = "big", Place = "top", Title = m.Count > 0 ? m.Count.ToString() : /*lang*/ "GO", TitleCss = "font-size: 130px", Color = m.Count > 0 ? "#ffd200" : "#5be16b", Seconds = m.Count > 0 ? 1.5f : 2f, Sound = m.Count > 0 ? "plugin_coin" : "plugin_whistle" } );
 			if ( m.Count == 0 && f.Car != null && f.Car.IsValid() ) f.Car.Held = false;
 		}
 		if ( m.Count > 0 ) return;
@@ -2245,7 +2255,7 @@ public class Race : RustPlugin
 		{
 			ShowNext( m, f );
 			if ( lapDone && f.Passed.Count + gates == Total( m ) )
-				Notify( f.P, new PluginNotice { Id = "race", Style = "banner", Place = "top", Title = "Last lap", Icon = "sports_score", Color = "#ffd200", Seconds = 3f, Sound = "plugin_bell" } );
+				Notify( f.P, new PluginNotice { Id = "race", Style = "banner", Place = "top", Title = /*lang*/ "Last lap", Icon = "sports_score", Color = "#ffd200", Seconds = 3f, Sound = "plugin_bell" } );
 			if ( !lapDone ) m.Room.PlaySound( "plugin_coin", f.P.WorldPosition );
 			return;
 		}
@@ -2256,11 +2266,11 @@ public class Race : RustPlugin
 		m.Places++;
 		var place = m.Places;
 		m.Scores[f.P.SteamId] = -place;
-		Notify( f.P, new PluginNotice { Id = "race", Style = "banner", Place = "top", Title = m.In.Count + m.Bots.Count == 1 ? "Finished" : $"Finished, place {place}", Text = $"{Lap( time )}, best lap {Lap( f.BestLap )}", Icon = "emoji_events", Color = place == 1 ? "#ffd200" : Accent, Seconds = 7f, Sound = place == 1 && m.In.Count > 1 ? "plugin_cheer" : "plugin_win" } );
+		Notify( f.P, new PluginNotice { Id = "race", Style = "banner", Place = "top", Title = m.In.Count + m.Bots.Count == 1 ? /*lang*/ "Finished" : Lang.Msg( "Finished, place {0}", place ), Text = Lang.Msg( "{0}, best lap {1}", Lap( time ), Lap( f.BestLap ) ), Icon = "emoji_events", Color = place == 1 ? "#ffd200" : Accent, Seconds = 7f, Sound = place == 1 && m.In.Count > 1 ? "plugin_cheer" : "plugin_win" } );
 		if ( !m.Finished )
 		{
 			FirstDone( m, f );
-			if ( m.In.Count > 1 && !m.Private ) Broadcast( $"<color=#ffd200><b>{f.P.DisplayName}</b></color> wins the race on {TrackOf( m )} in {Lap( time )}." );
+			if ( m.In.Count > 1 && !m.Private ) Broadcast( Lang.Msg( "<color=#ffd200><b>{0}</b></color> wins the race on {1} in {2}.", f.P.DisplayName, Lang.Phrase( TrackOf( m ) ), Lap( time ) ) );
 		}
 		CheckDone( m );
 		if ( m.State == "race" ) After( 4f, () => { if ( m.State == "race" && MatchOf( f.P ) == m ) WatchOthers( m, f ); } );
@@ -2273,7 +2283,7 @@ public class Race : RustPlugin
 		m.Winner = NameOf( f );
 		m.Until = Math.Min( m.Until, RealTime.Now + _config.LastSeconds );
 		foreach ( var other in m.In.Values )
-			if ( !other.Done ) Notify( other.P, new PluginNotice { Id = "end", Title = $"{NameOf( f )} finished", Text = "The race ends in {time}", Icon = "sports_score", Color = Accent, Seconds = Math.Max( 1f, m.Until - RealTime.Now ), Progress = true } );
+			if ( !other.Done ) Notify( other.P, new PluginNotice { Id = "end", Title = Lang.Msg( "{0} finished", Lang.Phrase( NameOf( f ) ) ), Text = /*lang*/ "The race ends in {time}", Icon = "sports_score", Color = Accent, Seconds = Math.Max( 1f, m.Until - RealTime.Now ), Progress = true } );
 	}
 
 	void Stop( RacePlayer f )
@@ -2318,8 +2328,8 @@ public class Race : RustPlugin
 			laps[id] = lap;
 			SaveData( _data );
 		}
-		Notify( f.P, new PluginNotice { Id = "lap", Title = Lap( lap ), Text = record ? "Circuit record" : own ? "Your best lap" : "", Icon = "timer", Color = record ? "#ffd200" : Accent, Seconds = 5f, Sound = record ? "plugin_streak_2" : "plugin_level" } );
-		if ( record && first.Count > 0 ) Broadcast( $"<b>{f.P.DisplayName}</b> sets the lap record of {TrackOf( m )}: <color={Accent}>{Lap( lap )}</color>." );
+		Notify( f.P, new PluginNotice { Id = "lap", Title = Lap( lap ), Text = record ? /*lang*/ "Circuit record" : own ? /*lang*/ "Your best lap" : "", Icon = "timer", Color = record ? "#ffd200" : Accent, Seconds = 5f, Sound = record ? "plugin_streak_2" : "plugin_level" } );
+		if ( record && first.Count > 0 ) Broadcast( Lang.Msg( "<b>{0}</b> sets the lap record of {1}: <color={2}>{3}</color>.", f.P.DisplayName, Lang.Phrase( TrackOf( m ) ), Accent, Lap( lap ) ) );
 	}
 
 	/// <summary>Their next checkpoint: a marker with its distance, and an arch that shines for them alone.</summary>
@@ -2438,11 +2448,11 @@ public class Race : RustPlugin
 		foreach ( var f in m.Bots ) Stop( f );
 		foreach ( var f in Ranked( m ) ) m.Order.Add( f.P != null ? f.P.SteamId : f.Bot );
 		foreach ( var f in m.In.Values )
-			if ( !f.Done ) Notify( f.P, new PluginNotice { Id = "race", Style = "banner", Place = "top", Title = "The race is over", Text = "Back home in {time}", Icon = "sports_score", Color = Accent, Seconds = 7f, Sound = "plugin_lose" } );
+			if ( !f.Done ) Notify( f.P, new PluginNotice { Id = "race", Style = "banner", Place = "top", Title = /*lang*/ "The race is over", Text = /*lang*/ "Back home in {time}", Icon = "sports_score", Color = Accent, Seconds = 7f, Sound = "plugin_lose" } );
 		// who finished before the others sees who won too
 		if ( m.In.Count + m.Bots.Count > 1 )
 			foreach ( var p in Audience( m ) )
-				Notify( p, new PluginNotice { Id = "end", Title = m.Winner == "" ? "Nobody finished" : $"{m.Winner} wins the race", Text = "Back home in {time}", Icon = "emoji_events", Color = "#ffd200", Seconds = 7f } );
+				Notify( p, new PluginNotice { Id = "end", Title = m.Winner == "" ? /*lang*/ "Nobody finished" : Lang.Msg( "{0} wins the race", Lang.Phrase( m.Winner ) ), Text = /*lang*/ "Back home in {time}", Icon = "emoji_events", Color = "#ffd200", Seconds = 7f } );
 		foreach ( var f in m.In.Values ) if ( !f.Done ) m.Scores[f.P.SteamId] = f.Passed.Count - 10000;   // after those who finished, the farthest first
 		MatchOver( m.Id, m.Scores );
 		After( 7f, () => { if ( _matches.Contains( m ) ) Finish( m ); } );
@@ -2455,7 +2465,7 @@ public class Race : RustPlugin
 			Leave( m, f.P );
 			if ( !m.Finished || m.Private ) continue;   // an admin's stop; an evening of Party has its own order
 			_played[f.P.SteamId] = m;
-			Notify( f.P, new PluginNotice { Id = "again", Title = $"Race on {m.Circuit.Name}", Text = f.BestLap > 0f ? $"Your best lap: {Lap( f.BestLap )}. Race again?" : "Race again?", Icon = "sports_score", Color = Accent, Seconds = 15f, Accept = "/race again", AcceptText = "Again", RefuseText = "No" } );
+			Notify( f.P, new PluginNotice { Id = "again", Title = Lang.Msg( "Race on {0}", m.Circuit.Name ), Text = f.BestLap > 0f ? Lang.Msg( "Your best lap: {0}. Race again?", Lap( f.BestLap ) ) : /*lang*/ "Race again?", Icon = "sports_score", Color = Accent, Seconds = 15f, Accept = "/race again", AcceptText = /*lang*/ "Again", RefuseText = /*lang*/ "No" } );
 		}
 		Close( m );
 	}
@@ -2491,9 +2501,9 @@ public class Race : RustPlugin
 	{
 		if ( RealTime.Now - _saidAt < 60f ) return;
 		_saidAt = RealTime.Now;
-		Broadcast( $"{text} <b>/race join</b> to play." );
+		Broadcast( Lang.Msg( "{0} <b>/race join</b> to play.", Lang.Phrase( text ) ) );
 		foreach ( var p in Players )
-			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = "Race", Text = text, Icon = "sports_score", Color = Accent, Seconds = 12f, Accept = $"/games join race {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = /*lang*/ "Race", Text = text, Icon = "sports_score", Color = Accent, Seconds = 12f, Accept = $"/games join race {m.Id}", AcceptText = /*lang*/ "Join", RefuseText = /*lang*/ "Not now" } );
 	}
 
 	/// <summary>Why this player cannot come in now; "" when they can.</summary>
@@ -2502,16 +2512,15 @@ public class Race : RustPlugin
 		var why = CannotPlay( p );
 		if ( why != "" ) return why;
 		var blocked = CallPlugin( "RaidBlock", "blocked", p.SteamId );
-		return blocked == null || blocked == "" || blocked == "0" ? "" : "Not during a raid.";
+		return blocked == null || blocked == "" || blocked == "0" ? "" : /*lang*/ "Not during a raid.";
 	}
 
 	/// <summary>Into the room. False: they stay out.</summary>
 	bool PutAside( RaceMatch m, RustPlayer p )
 	{
-		if ( !m.Room.Add( p, aside: true ) ) { Reply( p, "You cannot play now." ); return false; }   // the game keeps their things and gives them back
+		if ( !m.Room.Add( p, aside: true ) ) { Reply( p, /*lang*/ "You cannot play now." ); return false; }   // the game keeps their things and gives them back
 		CloseMenu( p );
-		_data.Names[p.SteamId] = p.DisplayName;
-		SaveData( _data );
+		_data.Names[p.SteamId] = p.DisplayName;   // written with their first record, not once per racer as the race starts
 		return true;
 	}
 
@@ -2539,7 +2548,7 @@ public class Race : RustPlugin
 		if ( (old.Wipe != 0 && old.Wipe != LastWipe()) || old.Given == p.GameObject.Id.ToString() ) return;
 		if ( p.IsDead ) Respawn( p );
 		RestoreInventory( p, old.Inventory );
-		Reply( p, "Your things from before the game are back." );
+		Reply( p, /*lang*/ "Your things from before the game are back." );
 	}
 
 	// ------------------------------------------------------------------ hooks
@@ -2548,6 +2557,7 @@ public class Race : RustPlugin
 
 	public override void OnPlayerDisconnected( RustPlayer player )
 	{
+		_played.Remove( player.SteamId );   // a whole match each, kept for ever
 		if ( LeaveQueue( player.SteamId ) ) After( 0f, Lobby );
 		foreach ( var m in _matches.ToList() )
 		{
@@ -2559,7 +2569,7 @@ public class Race : RustPlugin
 
 	/// <summary>No /home or /tpa out of the game.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		MatchOf( player ) != null && command != "race" && !IsAdmin( player ) ? "Leave the game first: /race leave" : null;
+		MatchOf( player ) != null && command != "race" && !IsAdmin( player ) ? /*lang*/ "Leave the game first: /race leave" : null;
 
 	/// <summary>Racers are not hurt.</summary>
 	public override bool? CanTakeDamage( RustPlayer victim, RustLegacy.DamageInfo info ) => MatchOf( victim ) != null ? false : null;
@@ -2586,7 +2596,7 @@ public class Race : RustPlugin
 	{
 		var m = MatchOf( player );
 		if ( m == null || m.In[player.SteamId].Done || m.State == "over" ) return null;
-		Reply( player, "/race reset puts your car back, /race leave ends your race." );
+		Reply( player, /*lang*/ "/race reset puts your car back, /race leave ends your race." );
 		return false;
 	}
 

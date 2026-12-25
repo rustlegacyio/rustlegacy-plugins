@@ -149,12 +149,12 @@ public class Duel : RustPlugin
 	/// <summary>In a match, instead of the second player's SteamID.</summary>
 	const string Bot = "bot";
 	const string BotName = "Bones";
-	const string APlayer = "A player";
-	const string ABot = "A bot";
-	const string ServerSpots = "Server spots";
-	const string OpenField = "Open field";
+	const string APlayer = /*lang*/ "A player";
+	const string ABot = /*lang*/ "A bot";
+	const string ServerSpots = /*lang*/ "Server spots";
+	const string OpenField = /*lang*/ "Open field";
 
-	public override string Description => "One against one with the same kit, for honor or a stake. You lose nothing. /duel";
+	public override string Description => /*lang*/ "One against one with the same kit, for honor or a stake. You lose nothing. /duel";
 
 	DuelConfig _config;
 	DuelData _data;
@@ -178,15 +178,15 @@ public class Duel : RustPlugin
 	/// <summary>The first start point of a new spot.</summary>
 	Vector3? _first;
 
-	public override string TileNote( RustPlayer player ) => ChallengeTo( player ) != null ? "Challenge" : _open.Count > 0 ? $"{_open.Count} open" : "";
+	public override string TileNote( RustPlayer player ) => ChallengeTo( player ) != null ? /*lang*/ "Challenge" : _open.Count > 0 ? Lang.Msg( "{0} open", _open.Count ) : "";
 
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<DuelConfig>();
 		_data = LoadData<DuelData>();
-		AddCommand( "duel", OnCommand, "Challenge a player, one against one", false, "[player | accept | decline | leave | top]" );
-		AddTile( new PluginTile { Label = "Duel", Command = "/duel", Icon = "military_tech", Category = "Play", Description = "One against one" } );
-		AddPlayerAction( "Duel", "/duel {id}", "military_tech" );
+		AddCommand( "duel", OnCommand, /*lang*/ "Challenge a player, one against one", false, "[player | accept | decline | leave | top]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Duel", Command = "/duel", Icon = "military_tech", Category = "Play", Description = /*lang*/ "One against one" } );
+		AddPlayerAction( /*lang*/ "Duel", "/duel {id}", "military_tech" );
 		// duels cut by a restart: stakes back
 		foreach ( var match in _data.Matches ) Refund( match );
 		_data.Matches.Clear();
@@ -272,7 +272,7 @@ public class Duel : RustPlugin
 			if ( CallPlugin( "Economy", "give", id, amount.ToString() ) != "ok" ) continue;
 			_data.Owed.Remove( id );
 			SaveData( _data );
-			Toast( Online( id ), "Duel stake", $"+{Money( amount )}", "payments", "plugin_coin" );
+			Toast( Online( id ), /*lang*/ "Duel stake", $"+{Money( amount )}", "payments", "plugin_coin" );
 		}
 	}
 
@@ -297,7 +297,7 @@ public class Duel : RustPlugin
 
 	PluginMenuField KitField()
 	{
-		var field = new PluginMenuField { Id = "kit", Label = "Kit", Type = "choice" };
+		var field = new PluginMenuField { Id = "kit", Label = /*lang*/ "Kit", Type = "choice" };
 		foreach ( var kit in _config.Kits ) field.Options.Add( kit.Name );
 		if ( field.Options.Count > 0 ) field.Value = field.Options[0];
 		return field;
@@ -307,18 +307,18 @@ public class Duel : RustPlugin
 	{
 		var fields = new List<PluginMenuField> { KitField() };
 		if ( _config.MaxStake > 0 && CallPlugin( "Economy", "format", "0" ) != null )
-			fields.Add( new PluginMenuField { Id = "stake", Label = "Stake each", Hint = $"{Money( _config.MaxStake )} at most", Type = "number", Value = "0", Max = (float)_config.MaxStake } );
-		if ( _config.Bots ) fields.Add( new PluginMenuField { Id = "against", Label = "Against", Hint = "A bot: at once, no stake", Type = "choice", Value = APlayer, Options = new List<string> { APlayer, ABot } } );
+			fields.Add( new PluginMenuField { Id = "stake", Label = /*lang*/ "Stake each", Hint = Lang.Msg( "{0} at most", Money( _config.MaxStake ) ), Type = "number", Value = "0", Max = (float)_config.MaxStake } );
+		if ( _config.Bots ) fields.Add( new PluginMenuField { Id = "against", Label = /*lang*/ "Against", Hint = /*lang*/ "A bot: at once, no stake", Type = "choice", Value = APlayer, Options = new List<string> { APlayer, ABot } } );
 		fields.Add( PlaceField( Places(), ServerSpots ) );
 		fields.AddRange( SkyFields() );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Duel", Command = "duel", Icon = "military_tech", Color = Accent, Description = "One against one, same kit, full health. You come back where you were, with your things.",
+			Title = /*lang*/ "Duel", Command = "duel", Icon = "military_tech", Color = Accent, Description = /*lang*/ "One against one, same kit, full health. You come back where you were, with your things.",
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, QuickPlay = false, Fields = fields,
 			Pages = new List<PluginTile>
 			{
-				new PluginTile { Label = _config.Bots ? "Challenge a player or a bot" : "Challenge a player", Icon = "person", Command = "/duel challenge" },
-				new PluginTile { Label = "Top duelists", Icon = "emoji_events", Command = "/duel top" },
+				new PluginTile { Label = _config.Bots ? /*lang*/ "Challenge a player or a bot" : /*lang*/ "Challenge a player", Icon = "person", Command = "/duel challenge" },
+				new PluginTile { Label = /*lang*/ "Top duelists", Icon = "emoji_events", Command = "/duel top" },
 			},
 		} );
 	}
@@ -327,10 +327,10 @@ public class Duel : RustPlugin
 	{
 		var list = new List<PluginMatch>();
 		foreach ( var c in _open )
-			list.Add( new PluginMatch { Id = c.Id, Mode = Terms( c.Kit, c.Stake ), State = $"{c.FromName} waits for an opponent", Players = 1, MaxPlayers = 2, Inside = c.From == player.SteamId,
-				Ask = $"Duel against {c.FromName}: {Terms( c.Kit, c.Stake )}. It starts at once." } );
+			list.Add( new PluginMatch { Id = c.Id, Mode = Terms( c.Kit, c.Stake ), State = Lang.Msg( "{0} waits for an opponent", c.FromName ), Players = 1, MaxPlayers = 2, Inside = c.From == player.SteamId,
+				Ask = Lang.Msg( "Duel against {0}: {1}. It starts at once.", c.FromName, Lang.Phrase( Terms( c.Kit, c.Stake ) ) ) } );
 		foreach ( var m in _data.Matches )
-			list.Add( new PluginMatch { Id = m.Id, Mode = m.Terms, State = $"{m.NameA} against {m.NameB}", Players = 2, MaxPlayers = 2, Closed = true, Private = m.Private, Inside = MatchOf( player ) == m, Room = _rooms[m.Id] } );
+			list.Add( new PluginMatch { Id = m.Id, Mode = m.Terms, State = Lang.Msg( "{0} against {1}", m.NameA, m.NameB ), Players = 2, MaxPlayers = 2, Closed = true, Private = m.Private, Inside = MatchOf( player ) == m, Room = _rooms[m.Id] } );
 		return list;
 	}
 
@@ -339,24 +339,24 @@ public class Duel : RustPlugin
 	{
 		_skies[player.SteamId] = options;
 		var kit = KitOf( options["kit"] );
-		if ( kit == null ) { Reply( player, "This server has no duel kit." ); return; }
+		if ( kit == null ) { Reply( player, /*lang*/ "This server has no duel kit." ); return; }
 		long stake = 0;
 		if ( options.ContainsKey( "stake" ) )
 		{
 			string typed = options["stake"];   // a typed word: the script engine wants it for an out argument
-			if ( !long.TryParse( typed, out stake ) || stake < 0 || stake > _config.MaxStake ) { Reply( player, $"A stake goes from 0 to {Money( _config.MaxStake )}." ); return; }
+			if ( !long.TryParse( typed, out stake ) || stake < 0 || stake > _config.MaxStake ) { Reply( player, Lang.Msg( "A stake goes from 0 to {0}.", Money( _config.MaxStake ) ) ); return; }
 		}
 		if ( options.ContainsKey( "against" ) && options["against"] == ABot ) { AgainstBot( player, kit, isPrivate ); return; }
 		if ( isPrivate ) { PickOpponent( player, kit.Name, stake ); return; }
 		var refusal = Refusal( player );
 		if ( refusal != "" ) { Reply( player, refusal ); return; }
-		if ( !CanPay( player, stake ) ) { Reply( player, $"You do not have {Money( stake )}." ); return; }
+		if ( !CanPay( player, stake ) ) { Reply( player, Lang.Msg( "You do not have {0}.", Money( stake ) ) ); return; }
 		var terms = Terms( kit.Name, stake );
 		_open.Add( new DuelChallenge { Id = NewId(), From = player.SteamId, FromName = player.DisplayName, Kit = kit.Name, Stake = stake } );
-		SetHud( player, "open", new PluginHudBlock { X = 50, Y = 14, Look = "pill", Row = true, Icon = "military_tech", IconSize = 20, Color = Accent, Text = $"Open duel: {terms}" } );
+		SetHud( player, "open", new PluginHudBlock { X = 50, Y = 14, Look = "pill", Row = true, Icon = "military_tech", IconSize = 20, Color = Accent, Text = Lang.Msg( "Open duel: {0}", Lang.Phrase( terms ) ) } );
 		if ( RealTime.Now - _saidAt < 60f ) return;   // opening and closing in a loop must not fill the chat
 		_saidAt = RealTime.Now;
-		Broadcast( $"<b>{player.DisplayName}</b> waits for a duel: {terms}. <b>/duel</b> to take it." );
+		Broadcast( Lang.Msg( "<b>{0}</b> waits for a duel: {1}. <b>/duel</b> to take it.", player.DisplayName, Lang.Phrase( terms ) ) );
 	}
 
 	void AgainstBot( RustPlayer p, DuelKit kit, bool isPrivate )
@@ -366,7 +366,7 @@ public class Duel : RustPlugin
 		var room = CreateRoom( $"Duel {NewId()}" );
 		var spot = room == null ? null : PlaceIn( room, p );
 		if ( spot != null ) { Start( p, null, kit, new DuelChallenge { Id = _lastId.ToString(), Kit = kit.Name, Private = isPrivate }, room, spot ); return; }
-		Reply( p, "No free place for a duel, try again." );
+		Reply( p, /*lang*/ "No free place for a duel, try again." );
 		if ( room != null ) room.Close();
 	}
 
@@ -378,9 +378,9 @@ public class Duel : RustPlugin
 	/// <summary>Out of a duel: as a disconnect, the fight is lost.</summary>
 	public override void OnMatchLeave( RustPlayer player )
 	{
-		if ( CancelOpen( player ) ) Reply( player, "Your open duel is cancelled." );
+		if ( CancelOpen( player ) ) Reply( player, /*lang*/ "Your open duel is cancelled." );
 		else if ( MatchOf( player ) != null ) Forfeit( player );
-		else Reply( player, "You are not in a duel." );
+		else Reply( player, /*lang*/ "You are not in a duel." );
 	}
 
 	/// <summary>False: they had none.</summary>
@@ -402,11 +402,11 @@ public class Duel : RustPlugin
 	/// <summary>Why this player cannot duel now, "" when they can.</summary>
 	string Refusal( RustPlayer p )
 	{
-		if ( MatchOf( p ) != null ) return "You are in a duel.";
+		if ( MatchOf( p ) != null ) return /*lang*/ "You are in a duel.";
 		var why = CannotPlay( p );
 		if ( why != "" ) return why;
 		var raid = CallPlugin( "RaidBlock", "blocked", p.SteamId );
-		return raid != null && raid != "0" ? "Not during a raid." : "";
+		return raid != null && raid != "0" ? /*lang*/ "Not during a raid." : "";
 	}
 
 	bool Full() => _data.Matches.Count + _open.Count >= _config.MaxMatches;
@@ -432,22 +432,22 @@ public class Duel : RustPlugin
 	void Send( RustPlayer p, string[] args )
 	{
 		var target = args.Length >= 3 ? Online( args[1] ) : null;
-		if ( target == null || target == p ) { Reply( p, "That player is not online any more." ); return; }
+		if ( target == null || target == p ) { Reply( p, /*lang*/ "That player is not online any more." ); return; }
 		var kit = KitOf( args[2] );
-		if ( kit == null ) { Reply( p, "No such kit." ); return; }
+		if ( kit == null ) { Reply( p, /*lang*/ "No such kit." ); return; }
 		long stake = 0;
-		if ( args.Length > 3 && args[3] != "" && !long.TryParse( args[3], out stake ) ) { Reply( p, "Type a whole amount, or 0." ); return; }
-		if ( stake < 0 || stake > _config.MaxStake ) { Reply( p, $"A stake goes from 0 to {Money( _config.MaxStake )}." ); return; }
+		if ( args.Length > 3 && args[3] != "" && !long.TryParse( args[3], out stake ) ) { Reply( p, /*lang*/ "Type a whole amount, or 0." ); return; }
+		if ( stake < 0 || stake > _config.MaxStake ) { Reply( p, Lang.Msg( "A stake goes from 0 to {0}.", Money( _config.MaxStake ) ) ); return; }
 		foreach ( var asked in new DuelChallenge[] { ChallengeTo( p ), In( _unseen, p ) } )   // both asked for the same duel
 			if ( asked != null && asked.From == target.SteamId && asked.Kit == kit.Name && asked.Stake == stake ) { Answer( p, true, asked.Id ); return; }
 		var refusal = Refusal( p );
 		if ( refusal != "" ) { Reply( p, refusal ); return; }
-		if ( Full() ) { Reply( p, "Too many duels are on, try again in a minute." ); return; }
-		if ( Before( _waits, $"{p.SteamId} {target.SteamId}" ) ) { Reply( p, $"{target.DisplayName} declined, leave them a few minutes." ); return; }
-		if ( Before( _waits, p.SteamId ) ) { Reply( p, "Wait a little before the next challenge." ); return; }
+		if ( Full() ) { Reply( p, /*lang*/ "Too many duels are on, try again in a minute." ); return; }
+		if ( Before( _waits, $"{p.SteamId} {target.SteamId}" ) ) { Reply( p, Lang.Msg( "{0} declined, leave them a few minutes.", target.DisplayName ) ); return; }
+		if ( Before( _waits, p.SteamId ) ) { Reply( p, /*lang*/ "Wait a little before the next challenge." ); return; }
 		var ignored = IsIgnoring( target, p );
-		if ( Refusal( target ) != "" || ChallengeTo( target ) != null || (ignored && In( _unseen, target ) != null) ) { Reply( p, $"{target.DisplayName} cannot duel right now." ); return; }
-		if ( !CanPay( p, stake ) ) { Reply( p, $"You do not have {Money( stake )}." ); return; }
+		if ( Refusal( target ) != "" || ChallengeTo( target ) != null || (ignored && In( _unseen, target ) != null) ) { Reply( p, Lang.Msg( "{0} cannot duel right now.", target.DisplayName ) ); return; }
+		if ( !CanPay( p, stake ) ) { Reply( p, Lang.Msg( "You do not have {0}.", Money( stake ) ) ); return; }
 
 		_waits[p.SteamId] = RealTime.Now + _config.AnswerSeconds + 10f;
 		var challenge = new DuelChallenge
@@ -460,16 +460,16 @@ public class Duel : RustPlugin
 		{
 			if ( !table.ContainsKey( challenge.To ) || table[challenge.To] != challenge ) return;
 			table.Remove( challenge.To );
-			Toast( Online( challenge.From ), "No answer", $"{challenge.ToName} did not answer", "timer", "" );
+			Toast( Online( challenge.From ), /*lang*/ "No answer", Lang.Msg( "{0} did not answer", challenge.ToName ), "timer", "" );
 		} );
 		// a toast, not the window: it would take the mouse of someone who is busy
-		if ( !ignored ) Notify( target, new PluginNotice { Id = "challenge", Title = $"{p.DisplayName} challenges you", Accept = $"/duel accept {challenge.Id}", Refuse = $"/duel decline {challenge.Id}", Text = $"{Terms( kit.Name, stake )}, " + "{time}", Icon = "military_tech",
+		if ( !ignored ) Notify( target, new PluginNotice { Id = "challenge", Title = Lang.Msg( "{0} challenges you", p.DisplayName ), Accept = $"/duel accept {challenge.Id}", Refuse = $"/duel decline {challenge.Id}", Text = Lang.Msg( "{0}, {time}", Lang.Phrase( Terms( kit.Name, stake ) ) ), Icon = "military_tech",
 			Color = Accent, Seconds = _config.AnswerSeconds, Progress = true, Sound = "plugin_alarm" } );
-		Toast( p, "Challenge sent", $"{target.DisplayName}, {Terms( kit.Name, stake )}", "send", "" );
+		Toast( p, /*lang*/ "Challenge sent", Lang.Msg( "{0}, {1}", target.DisplayName, Lang.Phrase( Terms( kit.Name, stake ) ) ), "send", "" );
 		CloseMenu( p );
 	}
 
-	string Terms( string kit, long stake ) => stake > 0 ? $"{kit}, {Money( stake )} each" : $"{kit}, no stake";
+	string Terms( string kit, long stake ) => stake > 0 ? Lang.Msg( "{0}, {1} each", Lang.Phrase( kit ), Money( stake ) ) : Lang.Msg( "{0}, no stake", Lang.Phrase( kit ) );
 
 	/// <summary><paramref name="id"/>: the challenge of the button clicked, "" when typed. An old window must not accept the stake of a new one.</summary>
 	void Answer( RustPlayer p, bool accept, string id )
@@ -479,18 +479,18 @@ public class Duel : RustPlugin
 		if ( unseen != null && unseen.Id == id ) c = unseen;   // they asked for the same duel
 		if ( c != null && id != "" && id != c.Id ) { Menu( p ); return; }
 		CloseMenu( p );
-		if ( c == null ) { Reply( p, "No challenge to answer." ); return; }
+		if ( c == null ) { Reply( p, /*lang*/ "No challenge to answer." ); return; }
 		var from = Online( c.From );
 		if ( !accept || from == null )
 		{
 			Forget( p, c );
-			if ( from == null ) { Reply( p, $"{c.FromName} left." ); return; }
+			if ( from == null ) { Reply( p, Lang.Msg( "{0} left.", c.FromName ) ); return; }
 			if ( _waits.Count > 2000 ) _waits.Clear();
 			_waits[$"{c.From} {c.To}"] = RealTime.Now + 300f;
-			Toast( from, "Challenge declined", p.DisplayName, "close", "" );
+			Toast( from, /*lang*/ "Challenge declined", p.DisplayName, "close", "" );
 			return;
 		}
-		if ( Full() ) { Reply( p, "Too many duels are on, try again in a minute." ); return; }
+		if ( Full() ) { Reply( p, /*lang*/ "Too many duels are on, try again in a minute." ); return; }
 		if ( Begin( c, from, p ) ) Forget( p, c );
 	}
 
@@ -502,16 +502,16 @@ public class Duel : RustPlugin
 		refusal = Refusal( from );
 		if ( refusal != "" )
 		{
-			Reply( p, $"{from.DisplayName} cannot duel right now." );
-			if ( c.To == "" && CancelOpen( from ) ) Reply( from, $"{p.DisplayName} took your open duel, but it is cancelled. {refusal}" );
+			Reply( p, Lang.Msg( "{0} cannot duel right now.", from.DisplayName ) );
+			if ( c.To == "" && CancelOpen( from ) ) Reply( from, Lang.Msg( "{0} took your open duel, but it is cancelled. {1}", p.DisplayName, Lang.Phrase( refusal ) ) );
 			return false;
 		}
 		var kit = KitOf( c.Kit );
-		if ( kit == null ) { Reply( p, "No such kit." ); return false; }
+		if ( kit == null ) { Reply( p, /*lang*/ "No such kit." ); return false; }
 		var room = CreateRoom( $"Duel {c.Id}" );
-		if ( room == null ) { Reply( p, "No free place for a duel, try again." ); return false; }
+		if ( room == null ) { Reply( p, /*lang*/ "No free place for a duel, try again." ); return false; }
 		var spot = PlaceIn( room, from );
-		if ( spot == null ) Reply( p, "No free place for a duel, try again." );
+		if ( spot == null ) Reply( p, /*lang*/ "No free place for a duel, try again." );
 		if ( spot == null || !Pay( c, from, p ) ) { room.Close(); return false; }
 		return Start( from, p, kit, c, room, spot );
 	}
@@ -521,13 +521,13 @@ public class Duel : RustPlugin
 	{
 		if ( c.Stake <= 0 ) return true;
 		var stake = c.Stake.ToString();
-		if ( CallPlugin( "Economy", "take", p.SteamId, stake ) != "ok" ) { Reply( p, $"You do not have {Money( c.Stake )}." ); return false; }
+		if ( CallPlugin( "Economy", "take", p.SteamId, stake ) != "ok" ) { Reply( p, Lang.Msg( "You do not have {0}.", Money( c.Stake ) ) ); return false; }
 		if ( CallPlugin( "Economy", "take", from.SteamId, stake ) == "ok" ) return true;
 		Owe( p.SteamId, c.Stake );
 		SaveData( _data );
 		Settle();
-		Reply( p, $"{from.DisplayName} cannot pay the stake any more." );
-		if ( c.To == "" && CancelOpen( from ) ) Reply( from, $"Your open duel is cancelled: you do not have {Money( c.Stake )}." );
+		Reply( p, Lang.Msg( "{0} cannot pay the stake any more.", from.DisplayName ) );
+		if ( c.To == "" && CancelOpen( from ) ) Reply( from, Lang.Msg( "Your open duel is cancelled: you do not have {0}.", Money( c.Stake ) ) );
 		return false;
 	}
 
@@ -570,25 +570,25 @@ public class Duel : RustPlugin
 
 	void AddSpot( RustPlayer p )
 	{
-		if ( RoomOf( p ) != null ) { Reply( p, "Leave the game first, then type it where the duels should be." ); return; }
+		if ( RoomOf( p ) != null ) { Reply( p, /*lang*/ "Leave the game first, then type it where the duels should be." ); return; }
 		if ( _first == null )
 		{
 			_first = p.WorldPosition;
-			Reply( p, "First start point here. Now stand on the second one and type /duel spot again." );
+			Reply( p, /*lang*/ "First start point here. Now stand on the second one and type /duel spot again." );
 			return;
 		}
 		var apart = Meters( _first.Value, p.WorldPosition );
 		if ( apart < 5 || apart > 80 )
 		{
 			_first = null;
-			Reply( p, $"The two points are {apart} m apart: 5 to 80 m. Start again with the first one." );
+			Reply( p, Lang.Msg( "The two points are {0} m apart: 5 to 80 m. Start again with the first one.", apart ) );
 			return;
 		}
 		_data.Spots.Add( new DuelSpot { A = _first.Value, B = p.WorldPosition } );
 		_first = null;
 		SaveData( _data );
 		List();
-		Reply( p, $"Duel spot {_data.Spots.Count} saved, {apart} m between the fighters." );
+		Reply( p, Lang.Msg( "Duel spot {0} saved, {1} m between the fighters.", _data.Spots.Count, apart ) );
 	}
 
 	// ------------------------------------------------------------------ the duel
@@ -613,8 +613,8 @@ public class Duel : RustPlugin
 			match.Phase = "over";
 			Refund( match );
 			Finish( match );
-			Reply( a, "The duel could not start." );
-			if ( b != null ) Reply( b, "The duel could not start." );
+			Reply( a, /*lang*/ "The duel could not start." );
+			if ( b != null ) Reply( b, /*lang*/ "The duel could not start." );
 			return false;
 		}
 		After( _config.CountdownSeconds, () => Go( match ) );
@@ -694,7 +694,7 @@ public class Duel : RustPlugin
 		SetFrozen( p, true, look: true );
 		p.Teleport( at + Vector3.Up * 10f );
 		LookAt( p, enemy + Vector3.Up * 60f );
-		Notify( p, new PluginNotice { Id = "duel", Style = "big", Place = "top", Title = $"Duel against {enemyName}", Text = "{time}", Color = Accent, Seconds = _config.CountdownSeconds, Animation = "pop" } );
+		Notify( p, new PluginNotice { Id = "duel", Style = "big", Place = "top", Title = Lang.Msg( "Duel against {0}", enemyName ), Text = "{time}", Color = Accent, Seconds = _config.CountdownSeconds, Animation = "pop" } );
 	}
 
 	void Heal( RustPlayer p )
@@ -725,7 +725,7 @@ public class Duel : RustPlugin
 			SetFrozen( p, false );
 			SetHud( p, "clock", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Row = true, Icon = "timer", IconSize = 20, Color = Accent, Countdown = _config.FightSeconds,
 				Text = $"<b>{(id == match.A ? match.NameB : match.NameA)}</b>  " + "{time}" } );
-			Notify( p, new PluginNotice { Id = "duel", Style = "big", Place = "top", Title = "Fight", Color = Accent, Seconds = 1.5f, Animation = "pop", Sound = "plugin_bell" } );
+			Notify( p, new PluginNotice { Id = "duel", Style = "big", Place = "top", Title = /*lang*/ "Fight", Color = Accent, Seconds = 1.5f, Animation = "pop", Sound = "plugin_bell" } );
 		}
 	}
 
@@ -733,7 +733,7 @@ public class Duel : RustPlugin
 	void Tick()
 	{
 		foreach ( var match in _data.Matches.ToList() )
-			if ( match.Phase != "over" && (!Present( match, match.A ) || !Present( match, match.B )) ) Over( match, "", "The duel was interrupted" );
+			if ( match.Phase != "over" && (!Present( match, match.A ) || !Present( match, match.B )) ) Over( match, "", /*lang*/ "The duel was interrupted" );
 	}
 
 	/// <summary>Who is behind has to come out of their cover: the rule of the time up is told while it can still change something.</summary>
@@ -741,7 +741,7 @@ public class Duel : RustPlugin
 	{
 		if ( match.Phase != "fight" ) return;
 		foreach ( var id in new string[] { match.A, match.B } )
-			if ( Online( id ) != null ) Notify( Online( id ), new PluginNotice { Id = "late", Style = "banner", Place = "top", Title = "10 seconds left", Text = "Then the most health wins", Icon = "timer", Color = Accent, Seconds = 4f, Sound = "plugin_alarm" } );
+			if ( Online( id ) != null ) Notify( Online( id ), new PluginNotice { Id = "late", Style = "banner", Place = "top", Title = /*lang*/ "10 seconds left", Text = /*lang*/ "Then the most health wins", Icon = "timer", Color = Accent, Seconds = 4f, Sound = "plugin_alarm" } );
 	}
 
 	void TimeUp( DuelMatch match )
@@ -751,7 +751,7 @@ public class Duel : RustPlugin
 		var healthA = (int)(a.Health / a.MaxHealth * 100f);
 		var b = Online( match.B );
 		var healthB = match.B == Bot ? (int)(_bots[match.Id].Health / _bots[match.Id].MaxHealth * 100f) : (int)(b.Health / b.MaxHealth * 100f);
-		Over( match, healthA == healthB ? "" : healthA > healthB ? match.A : match.B, healthA == healthB ? "Time up, same health" : $"Time up: {(healthA > healthB ? match.NameA : match.NameB)} had more health" );
+		Over( match, healthA == healthB ? "" : healthA > healthB ? match.A : match.B, healthA == healthB ? /*lang*/ "Time up, same health" : Lang.Msg( "Time up: {0} had more health", healthA > healthB ? match.NameA : match.NameB ) );
 		match.Again = true;   // a draw too
 	}
 
@@ -778,19 +778,19 @@ public class Duel : RustPlugin
 		match.Again = winner != "";
 		if ( winner != "" && match.B != Bot ) MatchOver( match.Id, new Dictionary<string, int> { [winner] = 1, [loser] = 0 } );
 		var health = "";
-		if ( winner == Bot && Present( match, Bot ) ) health = $" with {(int)Math.Ceiling( _bots[match.Id].Health )} health left";
-		else if ( Online( winner ) != null ) health = $" with {(int)Math.Ceiling( Online( winner ).Health )} health left";
+		if ( winner == Bot && Present( match, Bot ) ) health = Lang.Msg( " with {0} health left", (int)Math.Ceiling( _bots[match.Id].Health ) );
+		else if ( Online( winner ) != null ) health = Lang.Msg( " with {0} health left", (int)Math.Ceiling( Online( winner ).Health ) );
 		foreach ( var id in new string[] { match.A, match.B } )
 		{
 			var p = Online( id );
 			if ( p == null ) continue;
 			RemoveHud( p, "clock" );
 			if ( InDuel( p ) ) SetFrozen( p, true );
-			var title = winner == "" ? "Draw" : id == winner ? "Victory" : "Defeat";
-			Notify( p, new PluginNotice { Id = "duel", Style = "big", Place = "top", Title = title, Text = why != "" ? why : winner == "" ? "The other one left" : $"{winnerName} wins{health}", Color = id == winner ? "#9be15d" : winner == "" ? "#ffd200" : Accent,
+			var title = winner == "" ? /*lang*/ "Draw" : id == winner ? /*lang*/ "Victory" : /*lang*/ "Defeat";
+			Notify( p, new PluginNotice { Id = "duel", Style = "big", Place = "top", Title = title, Text = why != "" ? why : winner == "" ? /*lang*/ "The other one left" : Lang.Msg( "{0} wins{1}", winnerName, Lang.Phrase( health ) ), Color = id == winner ? "#9be15d" : winner == "" ? "#ffd200" : Accent,
 				Seconds = 3f, Animation = "pop", Sound = id == winner ? "plugin_win" : "plugin_lose" } );
 		}
-		if ( winner != "" && match.B != Bot && !match.Private ) Broadcast( $"<b>{winnerName}</b> beat {loserName} in a duel{(pot > 0 ? $" and takes <color=#ffd200>{Money( pot )}</color>" : "")}." );
+		if ( winner != "" && match.B != Bot && !match.Private ) Broadcast( pot > 0 ? Lang.Msg( "<b>{0}</b> beat {1} in a duel and takes <color=#ffd200>{2}</color>.", winnerName, loserName, Money( pot ) ) : Lang.Msg( "<b>{0}</b> beat {1} in a duel.", winnerName, loserName ) );
 		After( 3f, () => Finish( match ) );
 	}
 
@@ -826,7 +826,7 @@ public class Duel : RustPlugin
 
 	void Offer( RustPlayer p, DuelMatch match, string command )
 	{
-		if ( Refusal( p ) == "" ) Notify( p, new PluginNotice { Id = "rematch", Title = $"Rematch against {(p.SteamId == match.A ? match.NameB : match.NameA)}?", Text = match.Terms, Icon = "military_tech", Color = Accent, Seconds = 12f, Accept = command, AcceptText = "Rematch", RefuseText = "No" } );
+		if ( Refusal( p ) == "" ) Notify( p, new PluginNotice { Id = "rematch", Title = Lang.Msg( "Rematch against {0}?", p.SteamId == match.A ? match.NameB : match.NameA ), Text = match.Terms, Icon = "military_tech", Color = Accent, Seconds = 12f, Accept = command, AcceptText = /*lang*/ "Rematch", RefuseText = /*lang*/ "No" } );
 	}
 
 	/// <summary>Out of the room, which puts them back where they were, with their things.</summary>
@@ -847,7 +847,7 @@ public class Duel : RustPlugin
 		if ( old.Wipe != 0 && old.Wipe != LastWipe() ) return;
 		if ( p.IsDead ) Respawn( p );
 		RestoreInventory( p, old.Inventory );
-		Reply( p, "Your things from before the duel are back." );
+		Reply( p, /*lang*/ "Your things from before the duel are back." );
 	}
 
 	// ------------------------------------------------------------------ hooks
@@ -917,7 +917,7 @@ public class Duel : RustPlugin
 	}
 
 	/// <summary>No teleport, shop or kit of another plugin with the duel's things in hand.</summary>
-	public override string CanRunCommand( RustPlayer player, string command, string[] args ) => InDuel( player ) && command != "duel" ? "Not during a duel." : null;
+	public override string CanRunCommand( RustPlayer player, string command, string[] args ) => InDuel( player ) && command != "duel" ? /*lang*/ "Not during a duel." : null;
 
 	// the kit stays in the duel
 	public override bool? CanDropDeathBag( RustPlayer player ) => InDuel( player ) ? false : null;
@@ -938,8 +938,8 @@ public class Duel : RustPlugin
 		else if ( what == "bot" )
 		{
 			var kit = KitOf( cmd.Arg( 1 ) );
-			if ( kit == null || !_config.Bots || (!_config.PlayersCreate && !IsAdmin( p )) ) Reply( p, "Not here." );
-			else if ( Full() ) Reply( p, "Too many duels are on, try again in a minute." );
+			if ( kit == null || !_config.Bots || (!_config.PlayersCreate && !IsAdmin( p )) ) Reply( p, /*lang*/ "Not here." );
+			else if ( Full() ) Reply( p, /*lang*/ "Too many duels are on, try again in a minute." );
 			else AgainstBot( p, kit, cmd.Arg( 3 ) == "private" );
 		}
 		else if ( what == "accept" ) Answer( p, true, cmd.Arg( 1 ) );
@@ -950,25 +950,25 @@ public class Duel : RustPlugin
 			_data.Spots.Clear();
 			List();
 			SaveData( _data );
-			Reply( p, "Duel spots removed: each duel takes a place of the island." );
+			Reply( p, /*lang*/ "Duel spots removed: each duel takes a place of the island." );
 		}
 		else
 		{
 			var target = FindPlayer( string.Join( " ", cmd.Args ) );
-			if ( target == null || target == p ) Reply( p, "Nobody else online by that name." );
+			if ( target == null || target == p ) Reply( p, /*lang*/ "Nobody else online by that name." );
 			else Form( p, target );
 		}
 	}
 
 	PluginMenu Window( string tab )
 	{
-		var menu = new PluginMenu { Title = "Duel", Icon = "military_tech", Color = Accent, KeepOpen = true };
-		menu.Tabs.Add( new PluginMenuButton { Label = "Challenge", Icon = "military_tech", Command = "/duel challenge", Selected = tab == "" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Top duelists", Icon = "emoji_events", Command = "/duel top", Selected = tab == "top" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Duel", Icon = "military_tech", Color = Accent, KeepOpen = true };
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Challenge", Icon = "military_tech", Command = "/duel challenge", Selected = tab == "" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Top duelists", Icon = "emoji_events", Command = "/duel top", Selected = tab == "top" } );
 		return menu;
 	}
 
-	string Won( int wins ) => wins == 1 ? "1 win" : $"{wins} wins";
+	string Won( int wins ) => wins == 1 ? /*lang*/ "1 win" : Lang.Msg( "Wins: {0}", wins );
 	string Ratio( int wins, int losses ) => wins + losses == 0 ? "-" : $"{100 * wins / (wins + losses)}%";
 
 	void Menu( RustPlayer p )
@@ -976,49 +976,49 @@ public class Duel : RustPlugin
 		var menu = Window( "" );
 		var wins = Count( _data.Wins, p.SteamId );
 		var losses = Count( _data.Losses, p.SteamId );
-		menu.Stats.Add( new PluginMenuStat { Label = "Wins", Value = $"{wins}", Icon = "emoji_events", Color = "#9be15d" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Losses", Value = $"{losses}", Icon = "close", Color = "#b0b0b0" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Win rate", Value = Ratio( wins, losses ), Icon = "leaderboard" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Wins", Value = $"{wins}", Icon = "emoji_events", Color = "#9be15d" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Losses", Value = $"{losses}", Icon = "close", Color = "#b0b0b0" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Win rate", Value = Ratio( wins, losses ), Icon = "leaderboard" } );
 		var c = ChallengeTo( p );
 		if ( c != null )
 		{
-			menu.Buttons.Add( new PluginMenuButton { Group = $"{c.FromName} challenges you", Label = "Accept", Description = Terms( c.Kit, c.Stake ), Item = c.Kit, Icon = "check", Color = "#9be15d", Command = $"/duel accept {c.Id}" } );
-			menu.Buttons.Add( new PluginMenuButton { Group = $"{c.FromName} challenges you", Label = "Decline", Description = "They cannot ask again for 5 minutes", Icon = "close", Color = "#b0b0b0", Command = $"/duel decline {c.Id}" } );
+			menu.Buttons.Add( new PluginMenuButton { Group = Lang.Msg( "{0} challenges you", c.FromName ), Label = /*lang*/ "Accept", Description = Terms( c.Kit, c.Stake ), Item = c.Kit, Icon = "check", Color = "#9be15d", Command = $"/duel accept {c.Id}" } );
+			menu.Buttons.Add( new PluginMenuButton { Group = Lang.Msg( "{0} challenges you", c.FromName ), Label = /*lang*/ "Decline", Description = /*lang*/ "They cannot ask again for 5 minutes", Icon = "close", Color = "#b0b0b0", Command = $"/duel decline {c.Id}" } );
 		}
 		foreach ( var mine in _challenges.Values.Concat( _unseen.Values ) )
 			if ( mine.From == p.SteamId && RealTime.Now < mine.Ends )
-				menu.Buttons.Add( new PluginMenuButton { Group = "Your challenge", Label = mine.ToName, Description = Terms( mine.Kit, mine.Stake ), Icon = "timer", Note = "Waiting for their answer" } );
+				menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Your challenge", Label = mine.ToName, Description = Terms( mine.Kit, mine.Stake ), Icon = "timer", Note = /*lang*/ "Waiting for their answer" } );
 		var players = 0;
 		foreach ( var other in Players )
 		{
 			if ( other == p ) continue;
 			players++;
-			menu.Buttons.Add( new PluginMenuButton { Group = "Challenge a player", Label = other.DisplayName, Note = Won( Count( _data.Wins, other.SteamId ) ), Icon = "person", Command = $"/duel {other.SteamId}" } );
+			menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Challenge a player", Label = other.DisplayName, Note = Won( Count( _data.Wins, other.SteamId ) ), Icon = "person", Command = $"/duel {other.SteamId}" } );
 		}
 		menu.Search = players > 12;
 		if ( _config.Bots && (_config.PlayersCreate || IsAdmin( p )) )
-			foreach ( var kit in _config.Kits ) menu.Buttons.Add( new PluginMenuButton { Group = "Fight a bot", Label = kit.Name, Description = "At once, no stake, no ranking", Item = kit.Name, Icon = "smart_toy", Command = $"/duel bot {PluginForm.ToWord( kit.Name )}" } );
-		menu.Text = players == 0 ? "Nobody else is online." : "Same kit, full health, nothing to lose.";
-		if ( IsAdmin( p ) ) menu.Footer = $"Admin: {(_data.Spots.Count == 1 ? "1 duel spot" : $"{_data.Spots.Count} duel spots")}. /duel spot on each start point, /duel clearspots";
+			foreach ( var kit in _config.Kits ) menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Fight a bot", Label = kit.Name, Description = /*lang*/ "At once, no stake, no ranking", Item = kit.Name, Icon = "smart_toy", Command = $"/duel bot {PluginForm.ToWord( kit.Name )}" } );
+		menu.Text = players == 0 ? /*lang*/ "Nobody else is online." : /*lang*/ "Same kit, full health, nothing to lose.";
+		if ( IsAdmin( p ) ) menu.Footer = _data.Spots.Count == 1 ? /*lang*/ "Admin: 1 duel spot. /duel spot on each start point, /duel clearspots" : Lang.Msg( "Admin: {0} duel spots. /duel spot on each start point, /duel clearspots", _data.Spots.Count );
 		ShowMenu( p, menu );
 	}
 
 	/// <summary>A private duel: the kit and the stake are chosen, not the opponent.</summary>
 	void PickOpponent( RustPlayer p, string kit, long stake )
 	{
-		var menu = new PluginMenu { Title = "Private duel", Icon = "military_tech", Color = Accent, KeepOpen = true };
+		var menu = new PluginMenu { Title = /*lang*/ "Private duel", Icon = "military_tech", Color = Accent, KeepOpen = true };
 		foreach ( var other in Players )
 			if ( other != p ) menu.Buttons.Add( new PluginMenuButton { Label = other.DisplayName, Icon = "person", Command = $"/duel send {other.SteamId} {PluginForm.ToWord( kit )} {stake} private" } );
 		menu.Search = menu.Buttons.Count > 12;
-		menu.Text = menu.Buttons.Count == 0 ? "Nobody else is online." : $"{Terms( kit, stake )}. It does not count for the ranking.";
+		menu.Text = menu.Buttons.Count == 0 ? /*lang*/ "Nobody else is online." : Lang.Msg( "{0}. It does not count for the ranking.", Lang.Phrase( Terms( kit, stake ) ) );
 		ShowMenu( p, menu );
 	}
 
 	void Form( RustPlayer p, RustPlayer target )
 	{
-		var menu = new PluginMenu { Title = $"Challenge {target.DisplayName}", Icon = "military_tech", Color = Accent, KeepOpen = true };
+		var menu = new PluginMenu { Title = Lang.Msg( "Challenge {0}", target.DisplayName ), Icon = "military_tech", Color = Accent, KeepOpen = true };
 		var field = KitField();
-		if ( field.Options.Count == 0 ) { Reply( p, "This server has no duel kit." ); return; }
+		if ( field.Options.Count == 0 ) { Reply( p, /*lang*/ "This server has no duel kit." ); return; }
 		menu.Fields.Add( field );
 		var stake = "0";
 		var balance = CallPlugin( "Economy", "balance", p.SteamId );
@@ -1026,10 +1026,10 @@ public class Duel : RustPlugin
 		if ( _config.MaxStake > 0 && balance != null && long.TryParse( balance, out have ) )
 		{
 			stake = "{stake}";
-			menu.Fields.Add( new PluginMenuField { Id = "stake", Label = "Stake each", Hint = $"You have {Money( have )}, {Money( _config.MaxStake )} at most", Type = "number", Value = "0" } );
+			menu.Fields.Add( new PluginMenuField { Id = "stake", Label = /*lang*/ "Stake each", Hint = Lang.Msg( "You have {0}, {1} at most", Money( have ), Money( _config.MaxStake ) ), Type = "number", Value = "0" } );
 		}
-		menu.Buttons.Add( new PluginMenuButton { Label = "Send the challenge", Icon = "send", Color = Accent, Command = $"/duel send {target.SteamId} " + "{kit} " + stake } );
-		menu.Footer = $"{_config.FightSeconds:0} seconds, then the most health wins. You come back here with your things.";
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Send the challenge", Icon = "send", Color = Accent, Command = $"/duel send {target.SteamId} " + "{kit} " + stake } );
+		menu.Footer = Lang.Msg( "{0} seconds, then the most health wins. You come back here with your things.", _config.FightSeconds.ToString( "0" ) );
 		ShowMenu( p, menu );
 	}
 
@@ -1045,14 +1045,14 @@ public class Duel : RustPlugin
 			if ( top.Count > 10 ) top.RemoveAt( 10 );
 		}
 		var menu = Window( "top" );
-		if ( top.Count == 0 ) menu.Text = "No duel won yet.";
+		if ( top.Count == 0 ) menu.Text = /*lang*/ "No duel won yet.";
 		for ( var i = 0; i < top.Count; i++ )
 		{
 			var wins = _data.Wins[top[i]];
 			var losses = Count( _data.Losses, top[i] );
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Label = $"{i + 1}.  {(_data.Names.ContainsKey( top[i] ) ? _data.Names[top[i]] : "Unknown")}", Description = $"{losses} lost, {Ratio( wins, losses )} won", Note = Won( wins ),
+				Label = Lang.Msg( "{0}.  {1}", i + 1, _data.Names.ContainsKey( top[i] ) ? _data.Names[top[i]] : Lang.Msg( "Unknown" ) ), Description = Lang.Msg( "{0} lost, {1} won", losses, Ratio( wins, losses ) ), Note = Won( wins ),
 				Selected = top[i] == p.SteamId, Color = i == 0 ? "#ffd700" : i == 1 ? "#c0c0c0" : i == 2 ? "#cd7f32" : "",
 			} );
 		}

@@ -93,7 +93,7 @@ public class Casino : RustPlugin
 	readonly int[] WheelCounts = new int[] { 26, 6, 4, 2, 1, 1 };
 	readonly string[] WheelColors = new string[] { "#55595e", "#6fbf4a", "#4b9fff", "#b06bff", "#ff8a2a", "#ffcc00" };
 
-	public override string Description => "Slots, a wheel, blackjack and coin flips for the game's money, with honest odds. /casino";
+	public override string Description => /*lang*/ "Slots, a wheel, blackjack and coin flips for the game's money, with honest odds. /casino";
 
 	CasinoConfig _config;
 	CasinoData _data;
@@ -110,7 +110,7 @@ public class Casino : RustPlugin
 	/// <summary>Windows name a player by their place in this list: a SteamID never goes to another player.</summary>
 	readonly List<string> _seats = new List<string>();
 
-	public override string TileNote( RustPlayer player ) => OfferTo( player.SteamId ) != null ? "Challenge" : "";
+	public override string TileNote( RustPlayer player ) => OfferTo( player.SteamId ) != null ? /*lang*/ "Challenge" : "";
 
 	public override void OnLoaded()
 	{
@@ -133,15 +133,15 @@ public class Casino : RustPlugin
 			found = true;
 		}
 		if ( found ) SaveData( _data );
-		AddCommand( "casino", OnCasino, "Slots, wheel, blackjack and coin flips", false, "[slots | wheel | blackjack | flip]" );
-		AddTile( new PluginTile { Label = "Casino", Command = "/casino", Icon = "casino", Category = "Money", Description = "Slots, wheel, blackjack, coin flips" } );
+		AddCommand( "casino", OnCasino, /*lang*/ "Slots, wheel, blackjack and coin flips", false, "[slots | wheel | blackjack | flip]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Casino", Command = "/casino", Icon = "casino", Category = "Money", Description = /*lang*/ "Slots, wheel, blackjack, coin flips" } );
 		After( 5f, PayOwedMoney );   // Economy may start after this plugin
 	}
 
 	public override void OnPlayerConnected( RustPlayer player )
 	{
 		_session.Remove( player.SteamId );
-		if ( _data.Players.ContainsKey( player.SteamId ) && _data.Players[player.SteamId].OwedItems > 0 ) Reply( player, "The casino owes you a prize: <color=#ffcc00>/casino</color>" );
+		if ( _data.Players.ContainsKey( player.SteamId ) && _data.Players[player.SteamId].OwedItems > 0 ) Reply( player, /*lang*/ "The casino owes you a prize: <color=#ffcc00>/casino</color>" );
 	}
 
 	/// <summary>Their bet ends now: the drawn prize is paid, a blackjack hand stands (leaving must not save a losing one).</summary>
@@ -170,12 +170,12 @@ public class Casino : RustPlugin
 
 	string Sum( long amount, bool money )
 	{
-		if ( !money ) return $"{amount:#,0} {_config.BetItem}";
+		if ( !money ) return Lang.Msg( "{0} {1}", $"{amount:#,0}", Lang.Name( _config.BetItem ) );
 		var text = CallPlugin( "Economy", "format", amount.ToString() );
 		return text != null ? text : $"{amount:#,0}";
 	}
 
-	string Signed( long amount, bool money ) => amount < 0 ? "-" + Sum( -amount, money ) : amount > 0 ? "+" + Sum( amount, money ) : Sum( 0, money );
+	string Signed( long amount, bool money ) => amount < 0 ? Lang.Msg( "-{0}", Sum( -amount, money ) ) : amount > 0 ? Lang.Msg( "+{0}", Sum( amount, money ) ) : Sum( 0, money );
 
 	long Purse( RustPlayer p )
 	{
@@ -189,21 +189,21 @@ public class Casino : RustPlugin
 	long ReadBet( RustPlayer p, string typed )
 	{
 		long bet = 0;
-		if ( !long.TryParse( typed, out bet ) || bet < Least() || bet > Most() ) { Notify( p, $"Bet {Sum( Least(), Rich() )} to {Sum( Most(), Rich() )}" ); return -1; }
+		if ( !long.TryParse( typed, out bet ) || bet < Least() || bet > Most() ) { Notify( p, Lang.Msg( "Bet {0} to {1}", Sum( Least(), Rich() ), Sum( Most(), Rich() ) ) ); return -1; }
 		// half a Dollar does not exist: an odd bet would lose the half of x1.5 and x2.5
-		if ( !Rich() && bet % 2 != 0 ) { Notify( p, "Bet an even number" ); return -1; }
+		if ( !Rich() && bet % 2 != 0 ) { Notify( p, /*lang*/ "Bet an even number" ); return -1; }
 		_lastBet[p.SteamId] = bet;
 		if ( !Ready( p ) ) return -1;
-		if ( Purse( p ) < bet ) { Notify( p, $"You need {Sum( bet, Rich() )}" ); return -1; }
+		if ( Purse( p ) < bet ) { Notify( p, Lang.Msg( "You need {0}", Sum( bet, Rich() ) ) ); return -1; }
 		return bet;
 	}
 
 	/// <summary>Alive, with no other bet running.</summary>
 	bool Ready( RustPlayer p )
 	{
-		if ( p.IsDead ) { Reply( p, "Respawn first." ); return false; }
+		if ( p.IsDead ) { Reply( p, /*lang*/ "Respawn first." ); return false; }
 		if ( Of( p.SteamId ).Stake == null ) return true;
-		Notify( p, _hands.ContainsKey( p.SteamId ) ? "Finish your blackjack hand first" : "One game at a time" );
+		Notify( p, _hands.ContainsKey( p.SteamId ) ? /*lang*/ "Finish your blackjack hand first" : /*lang*/ "One game at a time" );
 		return false;
 	}
 
@@ -220,7 +220,7 @@ public class Casino : RustPlugin
 		if ( Take( p, bet, stake.Money ) ) return stake;
 		mine.Stake = null;
 		SaveData( _data );
-		Notify( p, $"You need {Sum( bet, Rich() )}" );
+		Notify( p, Lang.Msg( "You need {0}", Sum( bet, Rich() ) ) );
 		return null;
 	}
 
@@ -243,10 +243,10 @@ public class Casino : RustPlugin
 		SaveData( _data );
 		if ( p == null || !p.IsValid ) return;
 		if ( stake.Payout > stake.Amount )
-			Notify( p, new PluginNotice { Id = "result", Title = Signed( stake.Payout - stake.Amount, stake.Money ), Text = "You win", Icon = "casino", Color = Gold, Sound = stake.Payout >= stake.Amount * 5 ? "plugin_win" : "plugin_coins" } );
+			Notify( p, new PluginNotice { Id = "result", Title = Signed( stake.Payout - stake.Amount, stake.Money ), Text = /*lang*/ "You win", Icon = "casino", Color = Gold, Sound = stake.Payout >= stake.Amount * 5 ? "plugin_win" : "plugin_coins" } );
 		if ( _config.AnnounceTimes > 0 && stake.Payout >= stake.Amount * _config.AnnounceTimes )
-			Broadcast( $"<b>{p.DisplayName}</b> won <color={Gold}>{Sum( stake.Payout, stake.Money )}</color> at the casino." );
-		if ( mine.OwedItems > 0 ) Notify( p, $"{Sum( mine.OwedItems, false )} wait in /casino" );
+			Broadcast( Lang.Msg( "<b>{0}</b> won <color={1}>{2}</color> at the casino.", p.DisplayName, Gold, Sum( stake.Payout, stake.Money ) ) );
+		if ( mine.OwedItems > 0 ) Notify( p, Lang.Msg( "{0} wait in /casino", Sum( mine.OwedItems, false ) ) );
 	}
 
 	/// <summary>Gives what the casino owes; the caller saves.</summary>
@@ -286,20 +286,20 @@ public class Casino : RustPlugin
 		var mine = Of( p.SteamId );
 		var net = Rich() ? mine.NetMoney : mine.NetItems;
 		var session = _session.ContainsKey( p.SteamId ) ? _session[p.SteamId] : 0;
-		var menu = new PluginMenu { Title = "Casino", Icon = "casino", Color = Gold, Wide = true, KeepOpen = true, Text = text };
-		menu.Tabs.Add( new PluginMenuButton { Label = "Slots", Icon = "view_column", Command = "/casino slots", Selected = tab == "slots" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Wheel", Icon = "track_changes", Command = "/casino wheel", Selected = tab == "wheel" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Blackjack", Icon = "style", Command = "/casino blackjack", Selected = tab == "blackjack" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Coin flip", Icon = "toll", Command = "/casino flip", Selected = tab == "flip" } );
-		menu.Stats.Add( new PluginMenuStat { Label = Rich() ? "Balance" : "You carry", Value = Sum( Purse( p ), Rich() ), Icon = "payments" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "This session", Value = Signed( session, Rich() ), Color = session < 0 ? Red : Green, Icon = "timer" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "All time", Value = Signed( net, Rich() ), Color = net < 0 ? Red : Green, Icon = "history" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Casino", Icon = "casino", Color = Gold, Wide = true, KeepOpen = true, Text = text };
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Slots", Icon = "view_column", Command = "/casino slots", Selected = tab == "slots" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Lucky wheel", Icon = "track_changes", Command = "/casino wheel", Selected = tab == "wheel" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Blackjack", Icon = "style", Command = "/casino blackjack", Selected = tab == "blackjack" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Coin flip", Icon = "toll", Command = "/casino flip", Selected = tab == "flip" } );
+		menu.Stats.Add( new PluginMenuStat { Label = Rich() ? /*lang*/ "Balance" : /*lang*/ "You carry", Value = Sum( Purse( p ), Rich() ), Icon = "payments" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "This session", Value = Signed( session, Rich() ), Color = session < 0 ? Red : Green, Icon = "timer" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "All time", Value = Signed( net, Rich() ), Color = net < 0 ? Red : Green, Icon = "history" } );
 		if ( slider )
 		{
 			var bet = _lastBet.ContainsKey( p.SteamId ) ? Math.Clamp( _lastBet[p.SteamId], Least(), Most() ) : Least();
-			menu.Fields.Add( new PluginMenuField { Id = "bet", Label = Rich() ? "Bet" : $"Bet ({_config.BetItem})", Type = "slider", Min = Least(), Max = Most(), Step = Rich() ? Math.Max( 1, _config.MinBet ) : 2, Value = bet.ToString() } );
+			menu.Fields.Add( new PluginMenuField { Id = "bet", Label = Rich() ? /*lang*/ "Bet" : Lang.Msg( "Bet ({0})", Lang.Name( _config.BetItem ) ), Type = "slider", Min = Least(), Max = Most(), Step = Rich() ? Math.Max( 1, _config.MinBet ) : 2, Value = bet.ToString() } );
 		}
-		menu.Footer = Rich() ? "Game money only, never real money." : $"Bets are in {_config.BetItem}. Never real money.";
+		menu.Footer = Rich() ? /*lang*/ "Game money only, never real money." : Lang.Msg( "Bets are in {0}. Never real money.", Lang.Name( _config.BetItem ) );
 		return menu;
 	}
 
@@ -328,7 +328,7 @@ public class Casino : RustPlugin
 
 	PluginReel SlotsReel()
 	{
-		var reel = new PluginReel { Title = "Slots", Color = Gold, Seconds = SlotSeconds };
+		var reel = new PluginReel { Title = /*lang*/ "Slots", Color = Gold, Seconds = SlotSeconds };
 		for ( var i = 0; i < SlotSymbols.Length; i++ )
 			for ( var n = 0; n < SlotCounts[i]; n++ ) reel.Items.Add( new PluginReelItem { Icon = SlotSymbols[i], Color = SlotColors[i] } );
 		return reel;
@@ -336,7 +336,7 @@ public class Casino : RustPlugin
 
 	PluginReel WheelReel()
 	{
-		var reel = new PluginReel { Title = "Wheel", Color = Gold, Seconds = WheelSeconds };
+		var reel = new PluginReel { Title = /*lang*/ "Lucky wheel", Color = Gold, Seconds = WheelSeconds };
 		for ( var i = 0; i < WheelSteps.Length; i++ )
 			for ( var n = 0; n < WheelCounts[i]; n++ ) reel.Items.Add( new PluginReelItem { Icon = i == 0 ? "close" : "star", Label = Times( i ), Color = WheelColors[i] } );
 		return reel;
@@ -349,10 +349,10 @@ public class Casino : RustPlugin
 		menu.Refresh = refresh;
 		menu.Reel = SlotsReel();
 		for ( var i = 0; i < 3; i++ ) menu.Reel.Stops.Add( FirstOf( SlotCounts, SlotCounts.Length - 1 ) );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Spin", Icon = "play_arrow", Command = "/casino slots {bet}", Color = Gold, Wait = SpinLeft( p ) } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Spin", Icon = "play_arrow", Command = "/casino slots {bet}", Color = Gold, Wait = SpinLeft( p ) } );
 		for ( var i = SlotPays.Length - 1; i >= 0; i-- )
-			menu.Buttons.Add( new PluginMenuButton { Label = $"3 {SlotSymbols[i]}", Note = $"x{SlotPays[i]}", Item = SlotSymbols[i], Group = "Pays, 93.9 % of all bets come back", Color = SlotColors[i], Tooltip = $"{SlotCounts[i]} of the 20 symbols on each strip" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = $"2 {SlotSymbols[0]}", Note = "x1", Item = SlotSymbols[0], Group = "Pays, 93.9 % of all bets come back", Color = SlotColors[0], Tooltip = "Your bet back" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "3 {0}", Lang.Name( SlotSymbols[i] ) ), Note = $"x{SlotPays[i]}", Item = SlotSymbols[i], Group = /*lang*/ "Pays, 93.9 % of all bets come back", Color = SlotColors[i], Tooltip = Lang.Msg( "{0} of the 20 symbols on each strip", SlotCounts[i] ) } );
+		menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "2 {0}", Lang.Name( SlotSymbols[0] ) ), Note = "x1", Item = SlotSymbols[0], Group = /*lang*/ "Pays, 93.9 % of all bets come back", Color = SlotColors[0], Tooltip = /*lang*/ "Your bet back" } );
 		ShowMenu( p, menu );
 	}
 
@@ -374,13 +374,13 @@ public class Casino : RustPlugin
 
 	void Wheel( RustPlayer p, bool refresh = false )
 	{
-		var menu = Window( p, "wheel", "40 segments, each as likely as the next. 95 % of all bets come back to the players.", true );
+		var menu = Window( p, "wheel", /*lang*/ "40 segments, each as likely as the next. 95 % of all bets come back to the players.", true );
 		menu.Refresh = refresh;
 		menu.Reel = WheelReel();
 		menu.Reel.Stops.Add( FirstOf( WheelCounts, WheelCounts.Length - 1 ) );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Spin", Icon = "play_arrow", Command = "/casino wheel {bet}", Color = Gold, Wait = SpinLeft( p ) } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Spin", Icon = "play_arrow", Command = "/casino wheel {bet}", Color = Gold, Wait = SpinLeft( p ) } );
 		for ( var i = WheelSteps.Length - 1; i >= 0; i-- )
-			menu.Buttons.Add( new PluginMenuButton { Label = Times( i ), Note = $"{WheelCounts[i] * 2.5f:0.#} %", Icon = "circle", Group = "Segments", Color = WheelColors[i], Tooltip = $"{WheelCounts[i]} of the 40 segments" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = Times( i ), Note = $"{WheelCounts[i] * 2.5f:0.#} %", Icon = "circle", Group = /*lang*/ "Segments", Color = WheelColors[i], Tooltip = Lang.Msg( "{0} of the 40 segments", WheelCounts[i] ) } );
 		ShowMenu( p, menu );
 	}
 
@@ -401,7 +401,7 @@ public class Casino : RustPlugin
 	{
 		var stake = Place( p, bet, payout );
 		if ( stake == null ) return;
-		reel.Result = payout > bet ? $"<color={Gold}>{Signed( payout - bet, stake.Money )}</color>" : payout > 0 ? "Your bet back" : "Nothing this time";
+		reel.Result = payout > bet ? Lang.Msg( "<color={0}>{1}</color>", Gold, Signed( payout - bet, stake.Money ) ) : payout > 0 ? /*lang*/ "Your bet back" : /*lang*/ "Nothing this time";
 		PlaySound( p, "plugin_chips" );
 		ShowReel( p, reel );
 		var id = p.SteamId;
@@ -461,31 +461,31 @@ public class Casino : RustPlugin
 		var hand = _hands.ContainsKey( id ) ? _hands[id] : null;
 		if ( hand == null )
 		{
-			var start = Window( p, "blackjack", "Closest to 21 wins. The dealer stands on 17, a blackjack pays 3 to 2.", true );
-			start.Buttons.Add( new PluginMenuButton { Label = "Deal", Icon = "style", Command = "/casino blackjack deal {bet}", Color = Gold } );
+			var start = Window( p, "blackjack", /*lang*/ "Closest to 21 wins. The dealer stands on 17, a blackjack pays 3 to 2.", true );
+			start.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Deal", Icon = "style", Command = "/casino blackjack deal {bet}", Color = Gold } );
 			ShowMenu( p, start );
 			return;
 		}
 		var shown = new List<int>();
 		shown.Add( hand.Dealer[0] );
 		var dealer = hand.Over ? Value( hand.Dealer ) : Value( shown );
-		var text = $"Dealer  <b>{dealer}</b>\n{Cards( hand.Dealer, !hand.Over )}\n\nYou  <b>{Value( hand.Mine )}</b>\n{Cards( hand.Mine, false )}";
-		if ( hand.Over ) text += $"\n\n{hand.Result}";
+		var text = Lang.Msg( "Dealer  <b>{0}</b>\n{1}\n\nYou  <b>{2}</b>\n{3}", dealer, Cards( hand.Dealer, !hand.Over ), Value( hand.Mine ), Cards( hand.Mine, false ) );
+		if ( hand.Over ) text = Lang.Msg( "{0}\n\n{1}", text, hand.Result );
 		var menu = Window( p, "blackjack", text, hand.Over );
 		if ( hand.Over )
 		{
 			_hands.Remove( id );
-			menu.Buttons.Add( new PluginMenuButton { Label = "Deal again", Icon = "style", Command = "/casino blackjack deal {bet}", Color = Gold } );
+			menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Deal again", Icon = "style", Command = "/casino blackjack deal {bet}", Color = Gold } );
 		}
 		else
 		{
 			var bet = Of( id ).Stake.Amount;
 			var money = Of( id ).Stake.Money;
-			menu.Buttons.Add( new PluginMenuButton { Label = "Hit", Icon = "add", Command = "/casino blackjack hit", Color = Green } );
-			menu.Buttons.Add( new PluginMenuButton { Label = "Stand", Icon = "pan_tool", Command = "/casino blackjack stand" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Hit", Icon = "add", Command = "/casino blackjack hit", Color = Green } );
+			menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Stay", Icon = "pan_tool", Command = "/casino blackjack stand" } );
 			if ( hand.Mine.Count == 2 && money == Rich() )
-				menu.Buttons.Add( new PluginMenuButton { Label = "Double", Note = Sum( bet, money ), Icon = "looks_two", Command = "/casino blackjack double", Color = Gold, Disabled = Purse( p ) < bet, Tooltip = "Twice the bet, one last card" } );
-			menu.Footer = $"Bet: <b>{Sum( bet, money )}</b>. Leaving the server stands.";
+				menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Double", Note = Sum( bet, money ), Icon = "looks_two", Command = "/casino blackjack double", Color = Gold, Disabled = Purse( p ) < bet, Tooltip = /*lang*/ "Twice the bet, one last card" } );
+			menu.Footer = Lang.Msg( "Bet: <b>{0}</b>. Leaving the server stands.", Sum( bet, money ) );
 		}
 		ShowMenu( p, menu );
 	}
@@ -523,7 +523,7 @@ public class Casino : RustPlugin
 		else if ( what == "double" && hand.Mine.Count == 2 && stake.Money == Rich() )
 		{
 			var more = stake.Amount;
-			if ( p.IsDead || Purse( p ) < more ) { Notify( p, $"You need {Sum( more, stake.Money )}" ); return; }
+			if ( p.IsDead || Purse( p ) < more ) { Notify( p, Lang.Msg( "You need {0}", Sum( more, stake.Money ) ) ); return; }
 			stake.Amount += more;
 			SaveData( _data );
 			if ( !Take( p, more, stake.Money ) ) { stake.Amount -= more; SaveData( _data ); return; }
@@ -550,13 +550,13 @@ public class Casino : RustPlugin
 		var dealerNatural = dealer == 21 && hand.Dealer.Count == 2;
 		hand.Over = true;
 		stake.Payout = 0;
-		if ( mine > 21 ) hand.Result = $"<color={Red}>Bust</color>";
-		else if ( natural && !dealerNatural ) { stake.Payout = stake.Amount * 5 / 2; hand.Result = $"<color={Gold}>Blackjack</color>"; }
-		else if ( dealerNatural && !natural ) hand.Result = $"<color={Red}>Dealer's blackjack</color>";
-		else if ( dealer > 21 || mine > dealer ) { stake.Payout = stake.Amount * 2; hand.Result = $"<color={Green}>You win</color>"; }
-		else if ( mine == dealer ) { stake.Payout = stake.Amount; hand.Result = "Push: your bet back"; }
-		else hand.Result = $"<color={Red}>Dealer wins</color>";
-		hand.Result = $"<size=22><b>{hand.Result}</b>  {Signed( stake.Payout - stake.Amount, stake.Money )}</size>";
+		if ( mine > 21 ) hand.Result = Lang.Msg( "<color={0}>Bust</color>", Red );
+		else if ( natural && !dealerNatural ) { stake.Payout = stake.Amount * 5 / 2; hand.Result = Lang.Msg( "<color={0}>Blackjack</color>", Gold ); }
+		else if ( dealerNatural && !natural ) hand.Result = Lang.Msg( "<color={0}>Dealer's blackjack</color>", Red );
+		else if ( dealer > 21 || mine > dealer ) { stake.Payout = stake.Amount * 2; hand.Result = Lang.Msg( "<color={0}>You win</color>", Green ); }
+		else if ( mine == dealer ) { stake.Payout = stake.Amount; hand.Result = /*lang*/ "Push: your bet back"; }
+		else hand.Result = Lang.Msg( "<color={0}>Dealer wins</color>", Red );
+		hand.Result = Lang.Msg( "<size=22><b>{0}</b>  {1}</size>", Lang.Phrase( hand.Result ), Signed( stake.Payout - stake.Amount, stake.Money ) );
 		Finish( p, p.SteamId, stake );
 	}
 
@@ -581,23 +581,23 @@ public class Casino : RustPlugin
 
 	void Flip( RustPlayer p, bool refresh = false )
 	{
-		var menu = Window( p, "flip", "Both put the same stake, the winner takes all of it. Pick a bet, then a player.", true );
+		var menu = Window( p, "flip", /*lang*/ "Both put the same stake, the winner takes all of it. Pick a bet, then a player.", true );
 		menu.Refresh = refresh;
 		var offer = OfferTo( p.SteamId );
 		var from = offer != null ? FindPlayer( offer.From ) : null;
 		if ( from != null )
 		{
-			menu.Buttons.Add( new PluginMenuButton { Label = $"Flip against {from.DisplayName}", Description = "Accept the challenge", Note = Sum( offer.Amount, offer.Money ), Icon = "check", Group = "Challenge", Color = Green, Command = $"/casino flip accept {offer.Amount}" } );
-			menu.Buttons.Add( new PluginMenuButton { Label = "Refuse", Icon = "close", Group = "Challenge", Color = Red, Command = "/casino flip refuse" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "Flip against {0}", from.DisplayName ), Description = /*lang*/ "Accept the challenge", Note = Sum( offer.Amount, offer.Money ), Icon = "check", Group = /*lang*/ "Challenge", Color = Green, Command = $"/casino flip accept {offer.Amount}" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Refuse", Icon = "close", Group = /*lang*/ "Challenge", Color = Red, Command = "/casino flip refuse" } );
 		}
 		var alone = true;
 		foreach ( var other in Players )
 		{
 			if ( other == p ) continue;
 			alone = false;
-			menu.Buttons.Add( new PluginMenuButton { Label = other.DisplayName, Icon = "person", Group = "Challenge a player", Command = $"/casino flip {SeatOf( other.SteamId )} {{bet}}" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = other.DisplayName, Icon = "person", Group = /*lang*/ "Challenge a player", Command = $"/casino flip {SeatOf( other.SteamId )} {{bet}}" } );
 		}
-		if ( alone ) menu.Text = "Nobody else is online.";
+		if ( alone ) menu.Text = /*lang*/ "Nobody else is online.";
 		ShowMenu( p, menu );
 	}
 
@@ -607,7 +607,7 @@ public class Casino : RustPlugin
 		{
 			var refused = OfferTo( p.SteamId );
 			var asker = refused != null ? FindPlayer( refused.From ) : null;
-			if ( asker != null ) Notify( asker, $"{p.DisplayName} refused your coin flip" );
+			if ( asker != null ) Notify( asker, Lang.Msg( "{0} refused your coin flip", p.DisplayName ) );
 			_offers.Remove( p.SteamId );
 			if ( typed != "quiet" ) Flip( p );   // refused from the notice: no window
 			return;
@@ -622,12 +622,12 @@ public class Casino : RustPlugin
 		// one challenge out at a time, and nobody's window taken over by a second one
 		foreach ( var table in new Dictionary<string, CasinoOffer>[] { _offers, _unseen } )
 			foreach ( var id in new List<string>( table.Keys ) )
-				if ( In( table, id ) != null && table[id].From == p.SteamId ) { Notify( p, "Your last challenge is still open" ); return; }
+				if ( In( table, id ) != null && table[id].From == p.SteamId ) { Notify( p, /*lang*/ "Your last challenge is still open" ); return; }
 		var ignored = IsIgnoring( target, p );
-		if ( OfferTo( target.SteamId ) != null || (ignored && In( _unseen, target.SteamId ) != null) ) { Notify( p, $"{target.DisplayName} already has a challenge" ); return; }
+		if ( OfferTo( target.SteamId ) != null || (ignored && In( _unseen, target.SteamId ) != null) ) { Notify( p, Lang.Msg( "{0} already has a challenge", target.DisplayName ) ); return; }
 		(ignored ? _unseen : _offers)[target.SteamId] = new CasinoOffer { From = p.SteamId, Amount = bet, Money = Rich(), Until = RealTime.Now + OfferSeconds };
-		if ( !ignored ) Notify( target, new PluginNotice { Id = "offer", Title = $"Coin flip: {Sum( bet, Rich() )}", Text = $"{p.DisplayName} challenges you", Icon = "toll", Color = Gold, Seconds = OfferSeconds, Accept = $"/casino flip accept {bet}", Refuse = "/casino flip refuse quiet", Sound = "plugin_coin" } );
-		Notify( p, $"Challenge sent to {target.DisplayName}" );
+		if ( !ignored ) Notify( target, new PluginNotice { Id = "offer", Title = Lang.Msg( "Coin flip: {0}", Sum( bet, Rich() ) ), Text = Lang.Msg( "{0} challenges you", p.DisplayName ), Icon = "toll", Color = Gold, Seconds = OfferSeconds, Accept = $"/casino flip accept {bet}", Refuse = "/casino flip refuse quiet", Sound = "plugin_coin" } );
+		Notify( p, Lang.Msg( "Challenge sent to {0}", target.DisplayName ) );
 	}
 
 	void Accept( RustPlayer p, string typed )
@@ -635,25 +635,25 @@ public class Casino : RustPlugin
 		var offer = OfferTo( p.SteamId );
 		var from = offer != null ? FindPlayer( offer.From ) : null;
 		// the amount they saw on the button, not one sent since
-		if ( from == null || offer.Amount.ToString() != typed ) { Notify( p, "That challenge is over" ); Flip( p ); return; }
+		if ( from == null || offer.Amount.ToString() != typed ) { Notify( p, /*lang*/ "That challenge is over" ); Flip( p ); return; }
 		if ( !Ready( p ) ) return;
-		if ( Purse( p ) < offer.Amount ) { Notify( p, $"You need {Sum( offer.Amount, offer.Money )}" ); return; }
+		if ( Purse( p ) < offer.Amount ) { Notify( p, Lang.Msg( "You need {0}", Sum( offer.Amount, offer.Money ) ) ); return; }
 		_offers.Remove( p.SteamId );
-		if ( from.IsDead || Of( from.SteamId ).Stake != null || Purse( from ) < offer.Amount ) { Notify( p, $"{from.DisplayName} cannot play now" ); return; }
+		if ( from.IsDead || Of( from.SteamId ).Stake != null || Purse( from ) < offer.Amount ) { Notify( p, Lang.Msg( "{0} cannot play now", from.DisplayName ) ); return; }
 
 		var heads = Game.Random.Int( 0, 1 ) == 0;   // heads: the challenger
 		var his = Place( from, offer.Amount, offer.Amount );   // his bet back until both have paid
-		if ( his == null ) { Notify( p, $"{from.DisplayName} cannot play now" ); return; }
+		if ( his == null ) { Notify( p, Lang.Msg( "{0} cannot play now", from.DisplayName ) ); return; }
 		var mine = Place( p, offer.Amount, heads ? 0 : offer.Amount * 2 );
 		if ( mine == null ) { Finish( from, from.SteamId, his ); return; }
 		his.Payout = heads ? offer.Amount * 2 : 0;
 		SaveData( _data );
 
-		var reel = new PluginReel { Title = "Coin flip", Color = Gold, Seconds = FlipSeconds };
+		var reel = new PluginReel { Title = /*lang*/ "Coin flip", Color = Gold, Seconds = FlipSeconds };
 		reel.Items.Add( new PluginReelItem { Icon = "toll", Label = from.DisplayName, Color = Gold } );
 		reel.Items.Add( new PluginReelItem { Icon = "toll", Label = p.DisplayName, Color = "#4b9fff" } );
 		reel.Stops.Add( heads ? 0 : 1 );
-		reel.Result = $"<color={Gold}>{(heads ? from.DisplayName : p.DisplayName)}</color> takes {Sum( offer.Amount * 2, offer.Money )}";
+		reel.Result = Lang.Msg( "<color={0}>{1}</color> takes {2}", Gold, heads ? from.DisplayName : p.DisplayName, Sum( offer.Amount * 2, offer.Money ) );
 		ShowReel( from, reel );
 		ShowReel( p, reel );
 		var fromId = from.SteamId;
@@ -667,8 +667,8 @@ public class Casino : RustPlugin
 			var loser = heads ? p : from;
 			var winner = heads ? from : p;
 			if ( loser == null || !loser.IsValid || winner == null || !winner.IsValid ) return;
-			Notify( loser, new PluginNotice { Id = "result", Title = $"-{Sum( offer.Amount, offer.Money )}", Text = $"{winner.DisplayName} takes it", Icon = "toll", Color = Red, Seconds = 12,
-				Accept = $"/casino flip {SeatOf( winner.SteamId )} {offer.Amount}", AcceptText = "Rematch", RefuseText = "Enough" } );
+			Notify( loser, new PluginNotice { Id = "result", Title = Lang.Msg( "-{0}", Sum( offer.Amount, offer.Money ) ), Text = Lang.Msg( "{0} takes it", winner.DisplayName ), Icon = "toll", Color = Red, Seconds = 12,
+				Accept = $"/casino flip {SeatOf( winner.SteamId )} {offer.Amount}", AcceptText = /*lang*/ "Rematch", RefuseText = /*lang*/ "Enough" } );
 		} );
 	}
 }

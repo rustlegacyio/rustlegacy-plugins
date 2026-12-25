@@ -101,8 +101,8 @@ public sealed partial class PluginHost
 			var leaves = Leaves( mate, leader );
 			if ( !CanUse( owner, mate ) || MatchesOf( owner, mate ).Any( m => m.Inside && m.Id == match.Id ) || CannotCome( owner, game, mate, leaves ) != "" || !AddInvited( owner, match, mate, leader ) ) continue;
 			// the name of the plugin's own public call ("invite"): this one takes its place
-			Ask( mate, leader, game, $"{owner.Name}.invite", $"team {game.Command} {match.Id}", leaves.Count == 0 ? Lang.Msg( "<b>{0}</b> invites you. {1}", RichChat.Strip( leader.DisplayName ), match.Mode )
-				: Lang.Msg( "<b>{0}</b> invites you. You leave {1}.", RichChat.Strip( leader.DisplayName ), string.Join( ", ", leaves.Select( g => g.Game.Title ) ) ) );
+			Ask( mate, leader, game, $"{owner.Name}.invite", $"team {game.Command} {match.Id}", leaves.Count == 0 ? Lang.Msg( "<b>{0}</b> invites you. {1}", RichChat.Strip( leader.DisplayName ), Lang.Phrase( match.Mode ) )
+				: Lang.Msg( "<b>{0}</b> invites you. You leave {1}.", RichChat.Strip( leader.DisplayName ), Lang.List( leaves.Select( g => Lang.Phrase( g.Game.Title ) ) ) ) );
 		}
 	}
 
@@ -254,11 +254,11 @@ public sealed partial class PluginHost
 
 	static void Invite( RustPlayer player, RustPlugin owner, PluginGameInfo game, PluginMatch match, string steamId )
 	{
-		var free = _scene.GetAllComponents<RustPlayer>().Where( p => p != player && p.PluginGame.Length == 0 && CanUse( owner, p ) && !Asked( owner, match, p, player ) ).OrderBy( p => p.DisplayName, StringComparer.OrdinalIgnoreCase ).ToList();
+		var free = _scene.GetAllComponents<RustPlayer>().Where( p => p != player && p.PluginGame.Length == 0 && !p.HiddenFrom( player ) && CanUse( owner, p ) && !Asked( owner, match, p, player ) ).OrderBy( p => p.DisplayName, StringComparer.OrdinalIgnoreCase ).ToList();
 		if ( free.FirstOrDefault( p => p.SteamId == steamId ) is { } guest )
 		{
 			AddInvited( owner, match, guest, player );
-			Ask( guest, player, game, "games.invite", $"join {game.Command} {match.Id}", Lang.Msg( "<b>{0}</b> invites you. {1}", RichChat.Strip( player.DisplayName ), match.Mode ) );
+			Ask( guest, player, game, "games.invite", $"join {game.Command} {match.Id}", Lang.Msg( "<b>{0}</b> invites you. {1}", RichChat.Strip( player.DisplayName ), Lang.Phrase( match.Mode ) ) );
 			free.Remove( guest );
 		}
 		var menu = new PluginMenu { Title = Lang.Msg( "Invite: {0}", game.Title ), Icon = "person_add", Color = game.Color, KeepOpen = true, Search = free.Count > 12, Text = free.Count == 0 ? /*lang*/ "Everyone is invited or already playing." : "" };
@@ -290,14 +290,32 @@ public sealed partial class PluginHost
 		player.ShowPluginMenu( Json.Serialize( menu ) );
 	}
 
+	/// <summary>"2 to 16", and whether bots or the game itself keep who comes alone busy.</summary>
+	static List<PluginTag> TagsOf( PluginGameInfo game )
+	{
+		var tags = new List<PluginTag>();
+		if ( game.MaxPlayers > 0 ) tags.Add( new() { Icon = "groups", Text = Lang.Msg( "{0} to {1}", Math.Max( 1, game.MinPlayers ), game.MaxPlayers ) } );
+		if ( game.MinPlayers == 1 ) tags.Add( new() { Icon = "person", Text = /*lang*/ "Alone too" } );
+		return tags;
+	}
+
+	/// <summary>Every game as a card that plays at a click, or one of them with its own page; under it, the matches going on.</summary>
 	static void GamesPage( RustPlayer player, string shown, bool refresh )
 	{
 		var games = GamesOf( player );
 		var one = games.FirstOrDefault( g => g.Game.Command == shown ).Game;
 		var menu = new PluginMenu { Title = PluginGames.Title, Icon = "sports_esports", Color = one?.Color ?? "#ccff00", Wide = true, Refresh = refresh, Poll = $"/{PluginGames.Command} poll {shown}".TrimEnd(),
-			Text = one?.Description ?? (games.Count == 0 ? "" : /*lang*/ "Pick a game on the left, then Play."), Footer = /*lang*/ "Your things and your place are kept while you play." };
+			Cards = 4, Text = one?.Description ?? "", Footer = /*lang*/ "Your things and your place are kept while you play." };
 		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "All", Icon = "apps", Command = $"/{PluginGames.Command}", Selected = one is null } );
 		foreach ( var (_, game) in games ) menu.Tabs.Add( new PluginMenuButton { Label = game.Title, Icon = game.Icon, Command = $"/{PluginGames.Command} show {game.Command}", Selected = game == one } );
+
+		if ( one is not null )
+		{
+			menu.Cover = PluginGames.CoverOf( one );
+			if ( menu.Cover != "" ) menu.Text = Lang.Msg( "<b><size=30>{0}</size></b>\n{1}", Lang.Phrase( one.Title ), Lang.Phrase( one.Description ) );
+			if ( one.MaxPlayers > 0 ) menu.Stats.Add( new PluginMenuStat { Icon = "groups", Label = /*lang*/ "Players", Value = Lang.Msg( "{0} to {1}", Math.Max( 1, one.MinPlayers ), one.MaxPlayers ) } );
+			menu.Stats.Add( new PluginMenuStat { Icon = "person_play", Label = /*lang*/ "Playing now", Value = $"{MatchesOf( games.First( g => g.Game == one ).Owner, player ).Sum( m => m.Players )}" } );
+		}
 
 		var inside = false;
 		foreach ( var (owner, game) in games.Where( g => one is null || g.Game == one ) )
@@ -307,18 +325,27 @@ public sealed partial class PluginHost
 				if ( match.Inside && match.MayStart ) menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Start now", Icon = "play_arrow", Color = "#ccff00", Bottom = true, Command = $"/{PluginGames.Command} start {game.Command}" } );
 				var open = MayEnter( owner, match, player );
 				var run = $"{game.Command} {match.Id}";
-				var where = string.Join( ", ", new[] { match.Place, match.State }.Where( s => !string.IsNullOrEmpty( s ) ) );
+				var where = Lang.List( new[] { match.Place, match.State }.Where( s => !string.IsNullOrEmpty( s ) ).Select( Lang.Phrase ) );
 				var players = $"{match.Players}{(match.MaxPlayers > 0 ? $" / {match.MaxPlayers}" : "")}";
 				menu.Buttons.Add( new PluginMenuButton
 				{
 					Group = /*lang*/ "Games now", Icon = game.Icon, Color = game.Color, Selected = match.Inside,
-					Label = string.IsNullOrEmpty( match.Mode ) ? game.Title : one is null ? $"{game.Title}: {match.Mode}" : match.Mode,
+					Label = string.IsNullOrEmpty( match.Mode ) ? game.Title : one is null ? Lang.Msg( "{0}: {1}", Lang.Phrase( game.Title ), Lang.Phrase( match.Mode ) ) : match.Mode,
 					Description = match.Private ? where == "" ? /*lang*/ "private" : Lang.Msg( "{0}, private", where ) : where == "" ? /*lang*/ "Playing" : where,
 					Note = match.Inside ? Lang.Msg( "{0}  Invite", players ) : !open ? players : match.Full ? Lang.Msg( "{0}  Full", players ) : match.Closed ? Lang.Msg( "{0}  Started", players ) : Lang.Msg( "{0}  Join", players ),
 					Command = match.Inside ? $"/{PluginGames.Command} invite {run}" : $"/{PluginGames.Command} join {run}", Disabled = !match.Inside && (!open || match.Full || match.Closed),
 					Side = match.Inside ? /*lang*/ "Leave" : open && match.Room is not null ? /*lang*/ "Watch" : "",
 					SideCommand = match.Inside ? $"/{PluginGames.Command} leave {game.Command}" : $"/{PluginGames.Command} watch {run}",
 				} );
+			}
+		if ( one is null )
+			foreach ( var (owner, game) in games )
+			{
+				var playing = MatchesOf( owner, player ).Sum( m => m.Players );
+				var cover = PluginGames.CoverOf( game );
+				var page = $"/{PluginGames.Command} show {game.Command}";
+				menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Play", Label = game.Title, Description = game.Description, Icon = game.Icon, Color = game.Color, Cover = cover, Tags = TagsOf( game ),
+					Note = playing > 0 ? Lang.Msg( "{0} playing", playing ) : "", Command = game.QuickPlay && !inside ? $"/{PluginGames.Command} play {game.Command}" : page, Side = game.QuickPlay && !inside ? /*lang*/ "Info" : "", SideCommand = page } );
 			}
 		if ( menu.Buttons.Count == 0 ) menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Games now", Label = games.Count == 0 ? /*lang*/ "This server has no mini-game." : /*lang*/ "Nobody is playing yet.", Icon = "hourglass_empty" } );
 		if ( one is not null )

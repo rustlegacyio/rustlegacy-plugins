@@ -25,14 +25,14 @@ public class Creative : RustPlugin
 	/// <summary>SteamIDs of those who turned Fly on: the game turns it off when they die.</summary>
 	readonly HashSet<string> _wasFlying = new HashSet<string>();
 
-	public override string TileNote( RustPlayer player ) => player.IsFlying ? "On" : "Off";
+	public override string TileNote( RustPlayer player ) => player.IsFlying ? /*lang*/ "On" : /*lang*/ "Off";
 
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<CreativeConfig>();
 		_data = LoadData<CreativeData>();
-		AddCommand( "fly", OnFly, "Fly on or off", _config.AdminOnly );
-		AddTile( new PluginTile { Label = "Fly", Command = "/fly", Icon = "flight", Category = "World", AdminOnly = _config.AdminOnly, Description = "Fly on or off" } );
+		AddCommand( "fly", OnFly, /*lang*/ "Fly on or off", _config.AdminOnly );
+		AddTile( new PluginTile { Label = /*lang*/ "Fly", Command = "/fly", Icon = "flight", Category = "World", AdminOnly = _config.AdminOnly, Description = /*lang*/ "Fly on or off" } );
 		foreach ( var p in Players ) OnPlayerConnected( p );
 	}
 
@@ -63,18 +63,18 @@ public class Creative : RustPlugin
 	void ShowButton( RustPlayer p )
 	{
 		if ( !Allowed( p ) ) return;
-		SetButton( p, "fly", p.IsFlying ? "<b>Fly: ON</b>" : "Fly: OFF", "/fly", 1 );
+		SetButton( p, "fly", p.IsFlying ? /*lang*/ "<b>Fly: ON</b>" : /*lang*/ "Fly: OFF", "/fly", 1 );
 	}
 
 	void OnFly( ChatCommand cmd )
 	{
 		var p = cmd.Player;
-		if ( p.IsDead ) { Reply( p, "Respawn first." ); return; }
-		if ( Playing( p ) != "" ) { Notify( p, "Not during a game" ); return; }
+		if ( p.IsDead ) { Reply( p, /*lang*/ "Respawn first." ); return; }
+		if ( Playing( p ) != "" ) { Notify( p, /*lang*/ "Not during a game" ); return; }
 		SetFly( p, !p.IsFlying );
 		if ( p.IsFlying ) _wasFlying.Add( p.SteamId );
 		else _wasFlying.Remove( p.SteamId );
-		Reply( p, p.IsFlying ? "Flying: <b>W A S D</b> to move, <b>Space</b> up, <b>Ctrl</b> down, <b>Shift</b> faster." : "Back on your feet." );
+		Reply( p, p.IsFlying ? /*lang*/ "Flying: <b>W A S D</b> to move, <b>Space</b> up, <b>Ctrl</b> down, <b>Shift</b> faster." : /*lang*/ "Back on your feet." );
 		ShowButton( p );
 	}
 

@@ -46,6 +46,8 @@ public abstract class RustPlugin
 	/// <summary>Someone asks to join (before they appear): a text refuses them with that reason (reserved slots, white
 	/// list...), null lets them in.</summary>
 	public virtual string CanConnect( PluginConnection connection ) => null;
+	/// <summary>The server is full and someone goes in its queue: <c>true</c> puts them before the others, right after the staff.</summary>
+	public virtual bool GoesFirstInQueue( PluginConnection connection ) => false;
 	/// <summary>A player leaves: called before their sleeper and their inventory are saved.</summary>
 	public virtual void OnPlayerDisconnected( RustPlayer player ) { }
 	/// <summary>A player is about to take damage. <c>true</c>: they take it even with rl_pvp 0; <c>false</c>: they do not take
@@ -63,6 +65,11 @@ public abstract class RustPlugin
 	public virtual void OnZoneEnter( RustPlayer player, PluginZone zone ) { }
 	/// <summary>A player leaves a zone of this plugin, or dies in it. Not when they disconnect (<see cref="OnPlayerDisconnected"/>).</summary>
 	public virtual void OnZoneExit( RustPlayer player, PluginZone zone ) { }
+	/// <summary>A position update of a player on foot just came in, up to 30 a second each while they move, so keep it cheap. Not asked for and not
+	/// paid for by a server none of whose plugins has it. It cannot refuse the move: <c>player.Teleport( move.From )</c> takes them back.</summary>
+	public virtual void OnPlayerMove( RustPlayer player, PlayerMove move ) { }
+	/// <summary>This plugin wrote its own <see cref="OnPlayerMove"/>.</summary>
+	internal bool HearsMoves { get; set; }
 	/// <summary>A supply crate has just been dropped by the plane (it is still falling). <c>crate.WorldPosition</c> follows it;
 	/// <c>crate.IsValid</c> turns false when it disappears.</summary>
 	public virtual void OnAirdrop( SupplyCrate crate ) { }
@@ -234,13 +241,13 @@ public abstract class RustPlugin
 	// created on first use: the script host builds plugins without running this class's field initializers (reports of 18/12: null here)
 	Dictionary<string, Dictionary<string, string>> _translations;
 
-	/// <summary>This plugin's texts in another language, "fr", "de", "es", "it", "pt" or "ru": the English text, then its translation. In
+	/// <summary>This plugin's texts in another language, "fr", "de", "es", "it", "pl", "pt", "ru", "tr" or "uk": the English text, then its translation. In
 	/// OnLoaded. The labels and descriptions of its tiles and commands are then shown translated by themselves.</summary>
 	protected void AddTranslations( string language, Dictionary<string, string> texts ) => (_translations ??= new( StringComparer.OrdinalIgnoreCase ))[language ?? ""] = texts ?? new();
 	/// <summary><paramref name="english"/> in the language this player reads, {0}, {1}... replaced by <paramref name="values"/>; in English
 	/// when <see cref="AddTranslations"/> has nothing for it.</summary>
 	protected string T( RustPlayer player, string english, params object[] values ) => Lang.Fill( Translated( player, english ), values );
-	/// <summary>The language this player's game is in: "en", "fr", "de", "es", "it", "pt" or "ru".</summary>
+	/// <summary>The language this player's game is in: "en", "fr", "de", "es", "it", "pl", "pt", "ru", "tr" or "uk".</summary>
 	protected string LanguageOf( RustPlayer player ) => Lang.Of( player );
 
 	internal string Translated( RustPlayer player, string english ) =>
@@ -670,12 +677,30 @@ public abstract class RustPlugin
 		player.RememberBoxes( Name, menu );
 		player.ShownMenu = menu;
 		if ( !menu.Refresh ) PluginHost.Hold( this, player, "menu", player.ClosePluginMenu );
+		CheckModels( menu.Preview );
+		foreach ( var field in menu.Fields ?? new() )
+			foreach ( var picture in field?.Pictures ?? new() ) CheckModels( picture );
 		player.ShowPluginMenu( Dressed( menu, menu, menu.Preview?.Sign ) );
+	}
+	/// <summary>Host: says which <see cref="PluginPreview.Models"/> will not be shown, and mounts the packages of the others, which players
+	/// get from the host's list.</summary>
+	void CheckModels( PluginPreview preview )
+	{
+		if ( preview?.Models is not { Count: > 0 } models ) return;
+		foreach ( var m in models )
+		{
+			if ( PluginWearList.Problem( m?.Model, m?.Material, m?.Tint, m?.Bone ) is { } problem ) { Log.Warning( $"[{Name}] Preview: {problem}" ); continue; }
+			PluginContent.Path( m.Model.Trim() );
+			PluginContent.Path( m.Material?.Trim() );
+		}
+		if ( models.Count > PluginWearList.Max ) Log.Warning( $"[{Name}] Preview: {models.Count} models on one person, {PluginWearList.Max} at most" );
 	}
 	/// <summary>Changes the 3D preview of the open window, without sending it again (<see cref="PluginMenu.Changed"/>).</summary>
 	protected void UpdatePreview( RustPlayer player, PluginPreview preview )
 	{
-		if ( player.IsValid() && preview is not null && PluginHost.CanUse( this, player ) ) player.ShowPluginPreview( Dressed( preview, preview.Sign ) );
+		if ( !player.IsValid() || preview is null || !PluginHost.CanUse( this, player ) ) return;
+		CheckModels( preview );
+		player.ShowPluginPreview( Dressed( preview, preview.Sign ) );
 	}
 	protected void CloseMenu( RustPlayer player )
 	{
@@ -688,6 +713,9 @@ public abstract class RustPlugin
 	/// <summary>Tile in the plugin menu (P key, /plugins) of everyone who can use it; set it in OnLoaded, same label:
 	/// replaced. A plugin without a tile is there anyway, with the list of its commands.</summary>
 	protected void AddTile( PluginTile tile ) => PluginHost.AddTile( this, tile );
+	/// <summary>What P opens for everyone who may use this plugin, "/lobby": the server's own window instead of the list of its plugins, which stays at
+	/// /plugins. The last plugin to set it wins; "" gives the list back.</summary>
+	protected void SetHome( string command ) => PluginHost.SetHome( this, command );
 	/// <summary>Where this plugin takes place (the arena, the hill): the icon of its first tile on everyone's map (G), a click runs its
 	/// command; null removes it.</summary>
 	protected void SetTilePlace( Vector3? position ) => PluginHost.SetTilePlace( this, position );
@@ -701,12 +729,15 @@ public abstract class RustPlugin
 
 	/// <summary>Button in this player's inventory screen (same <paramref name="id"/>: replaced). A click runs
 	/// <paramref name="command"/>; <paramref name="key"/> 1 to 4 also binds it to the "Server plugin key N" key (H, J, K, N
-	/// by default, can be changed in the s&amp;box keys), unless another plugin already took it.</summary>
+	/// by default, can be changed in the s&amp;box keys), unless another plugin already took it. The mini-game the player is in wins its key back
+	/// while its button is there.</summary>
 	protected void SetButton( RustPlayer player, string id, string label, string command, int key = 0 )
 	{
 		if ( !player.IsValid() ) return;
 		if ( !PluginHost.CanUse( this, player ) ) { RemoveButton( player, id ); return; }
-		if ( player.PluginButtons.Select( PluginButton.Parse ).Any( b => b.Key == key && b.Id != $"{Name}.{id}" ) ) key = 0;   // taken: the screen would show the same key twice
+		var game = PluginRoom.At( player.GameObject )?.Plugin.Name ?? player.PluginGame;
+		(key, var last) = PluginButtonRules.Take( player.PluginButtons.Select( PluginButton.Parse ).Select( b => (b.Id, b.Key) ).ToList(), Name, id, key, game );
+		if ( last ) RemoveButton( player, id );
 		Set( player.PluginButtons, $"{Name}.{id}", new PluginButton( $"{Name}.{id}", label, command, Math.Clamp( key, 0, RustPlayer.PluginKeyCount ) ).ToSync() );
 	}
 	protected void RemoveButton( RustPlayer player, string id )
@@ -813,13 +844,13 @@ public abstract class RustPlugin
 	}
 
 	/// <summary>Direction of <paramref name="to"/> seen from <paramref name="from"/> on the game's map (G): "north",
-	/// "north-east"... The top of the map (north) is world -X, its right (east) +Y (<see cref="MapProjection"/>).</summary>
+	/// "north-east"... The top of the map (north) is world -X, its right (east) +Y (<see cref="MapProjection"/>). In a text: Lang.Phrase.</summary>
 	protected static string Compass( Vector3 from, Vector3 to )
 	{
 		var north = from.x - to.x;
 		var east = to.y - from.y;
 		var deg = (MathF.Atan2( east, north ) * 180f / MathF.PI + 360f) % 360f;   // clockwise from north
-		string[] names = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
+		string[] names = { /*lang*/ "north", /*lang*/ "north-east", /*lang*/ "east", /*lang*/ "south-east", /*lang*/ "south", /*lang*/ "south-west", /*lang*/ "west", /*lang*/ "north-west" };
 		return names[(int)MathF.Round( deg / 45f ) % 8];
 	}
 	/// <summary>Square of the game's map (G), for example "F7".</summary>
@@ -973,8 +1004,11 @@ public abstract class RustPlugin
 		static float Within( float v, float min, float max, float other ) => float.IsFinite( v ) ? Math.Clamp( v, min, max ) : other;
 		p.Board = Json.Serialize( new PluginBoard { Title = RichChat.Strip( board.Title ?? "" ), Icon = board.Icon ?? "", Color = HudLook.Hex( board.Color, "#ccff00" ),
 			Width = Within( board.Width, 1f, 16f, 4f ), Height = Within( board.Height, 0.5f, 9f, 2.25f ), Size = Within( board.Size, 4f, 60f, 14f ), Meters = Within( board.Meters, 2f, 200f, 60f ),
-			Theme = string.IsNullOrEmpty( board.Theme ) ? Theme : board.Theme,
-			Columns = (board.Columns ?? new()).Take( 4 ).Select( c => new PluginBoardColumn { Title = RichChat.Strip( c.Title ?? "" ), Rows = (c.Rows ?? new()).Take( 40 ).Select( r => RichChat.Strip( r ?? "" ) ).ToList() } ).ToList() } );
+			Theme = string.IsNullOrEmpty( board.Theme ) ? Theme : board.Theme, Cover = board.Cover ?? "", Text = RichChat.Strip( board.Text ?? "" ),
+			Tags = (board.Tags ?? new()).Take( 8 ).Select( t => new PluginTag { Icon = t.Icon ?? "", Text = RichChat.Strip( t.Text ?? "" ), Color = t.Color ?? "" } ).ToList(),
+			Columns = (board.Columns ?? new()).Take( 4 ).Select( c => new PluginBoardColumn { Title = RichChat.Strip( c.Title ?? "" ), Icon = c.Icon ?? "", Color = c.Color ?? "", Image = c.Image ?? "", Width = Within( c.Width, 0.1f, 10f, 1f ),
+				Icons = (c.Icons ?? new()).Take( 40 ).Select( i => i ?? "" ).ToList(), Colors = (c.Colors ?? new()).Take( 40 ).Select( i => i ?? "" ).ToList(),
+				Rows = (c.Rows ?? new()).Take( 40 ).Select( r => RichChat.Strip( r ?? "" ) ).ToList() } ).ToList() } );
 	}
 	/// <summary>An item of the game that floats above a plugin's prop, or alone at the point of a prop without a model: the real item, still or
 	/// turning, or its icon; null removes it.</summary>
@@ -1069,9 +1103,7 @@ public abstract class RustPlugin
 	protected int AttachModel( RustPlayer player, string model, string material = null, string tint = null, string bone = null, bool keepOnDeath = false )
 	{
 		if ( !Networking.IsHost || !player.IsValid() ) return 0;
-		if ( !PluginWearList.IsAsset( model, ".vmdl" ) ) { Log.Warning( $"[{Name}] AttachModel: '{model}' is no .vmdl path nor package" ); return 0; }
-		if ( !string.IsNullOrWhiteSpace( material ) && !PluginWearList.IsAsset( material, ".vmat" ) ) { Log.Warning( $"[{Name}] AttachModel: '{material}' is no .vmat path nor package" ); return 0; }
-		if ( !PluginWearList.IsBone( bone?.Trim() ) || !PluginWearList.IsTint( tint?.Trim() ) ) { Log.Warning( $"[{Name}] AttachModel: bad bone '{bone}' or tint '{tint}'" ); return 0; }
+		if ( PluginWearList.Problem( model, material, tint, bone ) is { } problem ) { Log.Warning( $"[{Name}] AttachModel: {problem}" ); return 0; }
 		// the host mounts a package first: its players get it from the host's list
 		PluginContent.Path( model.Trim() );
 		if ( !string.IsNullOrWhiteSpace( material ) ) PluginContent.Path( material.Trim() );
@@ -1272,10 +1304,13 @@ public abstract class RustPlugin
 		player.PluginSoundHere( asset );
 	}
 
-	/// <summary>Gives or takes away flying (the admin menu's); it stops on death.</summary>
+	/// <summary>Gives or takes away flying (the admin menu's); it stops on death and when the plugins restart.</summary>
 	protected void SetFly( RustPlayer player, bool enable )
 	{
-		if ( player.IsValid() ) player.GrantFly( enable );
+		if ( !player.IsValid() ) return;
+		player.GrantFly( enable );
+		if ( enable ) PluginHost.Hold( this, player, PluginHost.Flight, () => { if ( player.FlyGranted ) player.GrantFly( false ); } );
+		else PluginHost.Release( player, PluginHost.Flight );
 	}
 	/// <summary>Freezes or frees a player: they no longer walk nor jump (they still look, shoot and talk). Freed when the
 	/// plugins restart. <paramref name="look"/>: they cannot turn their head either (a countdown face to face); their menus still open.</summary>
@@ -1573,7 +1608,7 @@ public abstract class RustPlugin
 	{
 		if ( !Networking.IsHost || !player.IsValid() || IsAdmin( player ) || player.Network.Owner is not { IsHost: false } connection ) return false;
 		Log.Info( $"[{Name}] kicked {player.DisplayName} ({player.SteamId}): {reason}" );
-		connection.Kick( string.IsNullOrWhiteSpace( reason ) ? "Kicked by the server." : RichChat.Strip( reason ) );
+		connection.Kick( string.IsNullOrWhiteSpace( reason ) ? "Kicked by the server." : RichChat.Strip( Lang.Plain( reason ) ) );   // the engine's own screen shows it
 		return true;
 	}
 
@@ -1682,6 +1717,8 @@ public abstract class RustPlugin
 	/// <summary>Does this player (SteamID) have this permission? Admins have them all.</summary>
 	protected bool HasPermission( string steamId, string perm ) => PluginHost.HasPermission( steamId, perm );
 	protected bool InGroup( string steamId, string group ) => Permissions.InGroup( steamId, group );
+	/// <summary>Is this group the other one, or below it (its parent, the parent of its parent...)?</summary>
+	protected bool GroupInherits( string group, string parent ) => Permissions.Inherits( group, parent );
 	protected List<string> GroupsOf( string steamId ) => Permissions.GroupsOf( steamId ).ToList();
 	protected List<string> AllGroups => Permissions.GroupNames.ToList();
 	/// <summary>Creates a group if it does not exist ("vip"), which may inherit from another; false if it existed.</summary>
@@ -1692,9 +1729,11 @@ public abstract class RustPlugin
 	protected bool GrantPermission( string groupOrSteamId, string perm ) => Permissions.Grant( groupOrSteamId, perm );
 	protected bool RevokePermission( string groupOrSteamId, string perm ) => Permissions.Revoke( groupOrSteamId, perm );
 
-	/// <summary>Connected players and slots of the server.</summary>
-	protected int PlayerCount => Connection.All.Count( c => c.IsActive && !(Application.IsDedicatedServer && c.IsHost) );
-	protected int MaxPlayers => Networking.MaxPlayers;
+	/// <summary>Connected players and slots of the server, without its queue.</summary>
+	protected int PlayerCount => Connection.All.Count( c => c.IsActive && !(Application.IsDedicatedServer && c.IsHost) && !ServerQueue.IsQueued( c ) );
+	protected int MaxPlayers => Application.IsDedicatedServer ? ServerQueue.Slots : Networking.MaxPlayers;
+	/// <summary>Slots of the queue (rl_queue); 0: no queue, a full server refuses.</summary>
+	protected int QueueSize => ServerQueue.Enabled ? ServerConfig.QueueSize : 0;
 
 	/// <summary>Gives an item by its name, as in the admin menu, or a custom item (<see cref="DefineItem"/>) by its
 	/// name or id; armor goes in its slot if it is free. Returns what did not fit in the inventory (0: all given).</summary>
@@ -1742,11 +1781,12 @@ public abstract class RustPlugin
 		foreach ( var id in ids ) player.PluginSkins.Add( id );
 	}
 	/// <summary>This item (by its name or id) stays in this player's belt for <paramref name="seconds"/>, 600 at most: put away if it is in
-	/// hand, it cannot be taken out, and its icon shows the wait. 0: ready at once.</summary>
+	/// hand, it cannot be taken out, and its icon shows the wait. 0: ready at once, as when the plugins restart.</summary>
 	protected void SetItemCooldown( RustPlayer player, string item, float seconds )
 	{
-		if ( Networking.IsHost && player.IsValid() && !Elsewhere( player ) && float.IsFinite( seconds ) && (ItemVariants.Find( item ) ?? ItemDatabase.Find( item )) is { } def )
-			player.HoldBack( def, Math.Clamp( seconds, 0f, 600f ) );
+		if ( !Networking.IsHost || !player.IsValid() || Elsewhere( player ) || !float.IsFinite( seconds ) || (ItemVariants.Find( item ) ?? ItemDatabase.Find( item )) is not { } def ) return;
+		player.HoldBack( def, Math.Clamp( seconds, 0f, 600f ) );
+		PluginHost.Hold( this, player, $"{PluginHost.Wait}{def.ItemId} {def.VariantId}", () => player.HoldBack( def, 0f ) );
 	}
 	/// <summary>This player takes in hand the slot <paramref name="slot"/> of their belt, 1 to 6; 0: they put away what they hold.</summary>
 	protected void HoldSlot( RustPlayer player, int slot = 1 )
@@ -2069,8 +2109,27 @@ public abstract class RustPlugin
 	}
 
 	/// <summary>The plugin's data, read from <c>plugins/data/Name.json</c> (a new object if the file is missing).</summary>
-	protected T LoadData<T>() where T : new() => PluginHost.ReadJson<T>( $"{PluginHost.Folder}/data/{Name}.json" ) ?? new T();
-	protected void SaveData<T>( T data ) => PluginHost.WriteJson( $"{PluginHost.Folder}/data/{Name}.json", data );
+	protected T LoadData<T>() where T : new()
+	{
+		var data = PluginHost.ReadJson<T>( DataPath ) ?? new T();
+		_dataRead = true;
+		return data;
+	}
+	protected void SaveData<T>( T data )
+	{
+		// OnLoaded stopped on an error before it read the file: what the plugin holds is empty, and would replace everybody's data
+		if ( LoadFailed && !_dataRead && FileSystem.Data.FileExists( DataPath ) )
+		{
+			if ( !_saveRefused ) Log.Warning( $"[{Name}] {DataPath} is not saved: OnLoaded failed before reading it. Fix the plugin, its data is kept" );
+			_saveRefused = true;
+			return;
+		}
+		PluginHost.WriteJson( DataPath, data );
+	}
+	string DataPath => $"{PluginHost.Folder}/data/{Name}.json";
+	/// <summary>Host: OnLoaded threw.</summary>
+	internal bool LoadFailed;
+	bool _dataRead, _saveRefused;
 	/// <summary>Files of this plugin, one per thing that a server owner can copy or drop in (<c>plugins/data/Name/*.json</c>): their names, without .json.</summary>
 	protected List<string> DataFiles() => PluginHost.DataFiles( Name );
 	/// <summary>One of them; null: no such file, or unreadable (the console says why).</summary>

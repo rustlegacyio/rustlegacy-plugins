@@ -210,6 +210,7 @@ public static class PluginThemeSheet
 		Rule( "&.window .menubox.aim", $"border-color: {t.Accent};{(t.BorderWidth > 0f ? "" : $" background-color: {t.Hover};")}" );
 		Rule( "&.window .search, &.window .field .switch, &.window .field .rail", $"background-color: {t.Input}; {box}" );
 		Rule( "&.window .search:focus", $"border-color: {t.Accent};{(t.BorderWidth > 0f ? "" : $" background-color: {t.Hover};")}" );
+		Rule( "&.window .search .placeholder", $"color: {t.Muted};" );
 		Rule( "&.window .field .knob", $"background-color: {t.Text};" );
 		const string Buttons = "&.window .button{0}, &.window .tool{0}, &.window .field .choice{0}, &.window .field .item{0}, &.window .field .cell{0}, &.window button.gp-nav{0}";
 		Rule( Buttons.Replace( "{0}", "" ), $"background-color: {t.Button}; {box} {title}" );
@@ -262,10 +263,10 @@ public static class PluginThemeSheet
 	}
 
 	/// <summary>The sheet of the admin menu (class "admin t-name") in a theme: its colors, edges and fonts, and the window's picture;
-	/// "" for the game's legacy (AdminMenu.razor.scss is its look) and for a bad or taken name.</summary>
+	/// "" for the game's modern (AdminMenu.razor.scss is its look) and for a bad or taken name.</summary>
 	public static string BuildAdmin( PluginTheme theme, Func<string, string> image )
 	{
-		if ( !Named( theme ) || ReferenceEquals( theme, Legacy ) ) return "";
+		if ( !Named( theme ) || ReferenceEquals( theme, Modern ) ) return "";
 		var t = Resolve( theme );
 		var css = new StringBuilder();
 		// "a b, c": under the admin menu's window
@@ -278,24 +279,36 @@ public static class PluginThemeSheet
 
 		Append( css, t, "&.admin", $"background-color: {t.Window}; {box} color: {t.Text};{(t.Line > 0f ? $" border-top: {Num( t.Line )}px solid {t.Accent};" : "")}{(t.Blur > 0f ? $" backdrop-filter: blur( {Num( t.Blur )}px );" : "")}" );
 		if ( t.Images.GetValueOrDefault( "window" ) is { } picture && ImageCss( picture, image ) is { Length: > 0 } drawn ) Append( css, t, "&.admin", drawn );
-		// the .scss has the pixel font for titles and the sans one for small lines
-		if ( t.TitleFont != "pixel" )
+		// the .scss has the sans font everywhere: the pixel one is for titles and buttons, the small lines keep the sans one
+		const string Small = ".note, .sec-note, .empty, .field, .tile-note, .lr-sub, .lr-text, .line label, .sheet-meta, .sheet-quote, .dialog-quote, .item-name, textentry, GameSettingsPanel, .detail-meta, .toggle-note, .said, .kbd, .count, .status-text, .search-text, .table-row label, .fact label, .tag, .hint";
+		var title = FontCss( t.TitleFont == "" ? "sans" : t.TitleFont );
+		if ( t.TitleFont != "sans" || t.Font is not ("" or "sans") )
 		{
-			var title = FontCss( t.TitleFont == "" ? "sans" : t.TitleFont );
 			Append( css, t, "&.admin", title );
-			Rule( "button", title );
-			Rule( "label", "font-smooth: always;" );
+			Rule( "button, label", title );
+			Rule( Small, FontCss( t.Font is "" or "pixel" ? "sans" : t.Font ) );
 		}
-		if ( t.Font is not ("" or "sans" or "pixel") ) Rule( ".note, .sec-note, .empty, .field, .tile-note, .lr-sub, .lr-text, .line label, .sheet-meta, .sheet-quote, .dialog-quote, .item-name, textentry, GameSettingsPanel, .detail-meta", FontCss( t.Font ) );
+		// letters drawn on a grid: a bold one is smeared; and the old menu wrote its titles in capitals
+		if ( t.TitleFont == "pixel" ) Rule( ".page-title, .rail-btn label, .subtab label, .btn label, .tile-name, .toggle-text, .head, .sec-title, .group label", "text-transform: uppercase;" );
+		if ( t.TitleFont == "pixel" ) Rule( ".who-acts .btn", "padding: 0px 7px;" );   // wider letters, one line to hold them
+		if ( t.TitleFont == "pixel" ) Rule( ".who-acts .btn label, .act-row .btn label", "font-size: 14px;" );
 
 		Rule( ".admin-header", $"background-color: {t.Header}; border-bottom: {edge};" );
 		Rule( ".admin-rail", $"background-color: {t.Header}; border-right: {edge};" );
 		Rule( ".youbar", $"background-color: {t.Header}; border-top: {edge};" );
 		Rule( ".admin-content", "background-color: transparent;" );
-		Rule( ".palette, .dialog, .places", $"background-color: {t.Window[..7]}; {box}" );   // over a page: never see-through
+		Rule( ".palette, .dialog, .places, .pop, .admin-ctx", $"background-color: {t.Window[..7]}; {box}" );   // over a page: never see-through
 		Rule( ".dialog-head", $"background-color: {t.Header}; border-bottom: {edge};" );
 		Rule( ".sec, .section-title, .dialog-quote", $"background-color: {t.Cell};" );
-		Rule( ".list, .sheet, .chip, .spawnbar, .admin-map", $"background-color: {t.Cell}; {box}" );
+		Rule( ".list, .sheet, .card, .decision, .chip.search, .chip.click, .spawnbar, .admin-map", $"background-color: {t.Cell}; {box}" );
+		Rule( ".sheet.who", "background-image: none;" );
+		Rule( ".yours", $"background-color: {t.Cell}; {box}" );
+		Rule( ".list.bare", "background-color: transparent; border: 0px;" );   // a card frames it
+		Rule( ".split, .who-acts, .record-title", $"border-top: 1px solid {t.Border};" );
+		Rule( ".card-top, .placed, .table-row", $"border-bottom: 1px solid {t.Border};" );
+		Rule( ".rule", $"background-color: {t.Border};" );
+		Rule( ".avatar .avatar-letter, .avatar .avatar-pic, .rail-icon, .kbd, .tag, .btn", $"border-radius: {Num( t.Radius )}px;" );
+		Rule( ".avatar .avatar-state", $"border-color: {t.Cell[..7]};" );
 		Rule( ".tag", $"background-color: {t.Input}; color: {t.Muted};" );
 		Rule( ".tag.god, .tag.lit", $"color: {t.Accent};" );
 		Rule( ".tag.alive, .tag.good", "background-color: #2c4a1e; color: #b8f08a;" );   // the states keep their color in every theme
@@ -305,18 +318,22 @@ public static class PluginThemeSheet
 		Rule( ".now", $"background-color: {t.Cell}; border-color: {t.Accent};" );
 		Rule( ".sec-line", $"background-color: {t.Muted}; opacity: 0.4;" );
 		Rule( ".subtabs", $"border-color: {t.Border};" );
-		Rule( ".field, textentry, .toggle .toggle-box, .portrait, GameSettingsPanel .setting .number, .pl-search, .pl-sorts", $"background-color: {t.Input}; color: {t.Text};" );
+		Rule( ".field, textentry, .toggle .toggle-box, .portrait, GameSettingsPanel .setting .number, .pl-search, .pl-sorts, .segs", $"background-color: {t.Input}; color: {t.Text};" );
 		Rule( ".field, textentry, .setting .number, .pl-search", box );
 		Rule( ".pl-search .pl-entry", "background-color: transparent; border: 0px;" );
 		const string Buttons = ".btn{0}, .toggle{0}, .list-row{0}, .spot{0}, .subtab{0}, .rail-btn{0}, .hit{0}, button{0}, .level{0}, .pl-switch{0}, .setting .switch{0}, .resetall{0}, .cat{0}, .kit{0}";
 		Rule( Buttons.Replace( "{0}", "" ), $"background-color: {t.Button}; {box}" );
+		Rule( ".segs", $"border-radius: {Num( t.Radius )}px;" );
+		Rule( ".segs .btn, .filters .btn, .btn.ghost, .shows .toggle", "background-color: transparent; border: 0px;" );   // joined in one frame, or words alone
+		Rule( ".setting .choices", "background-color: transparent; padding: 0px;" );
+		Rule( ".cell, .admin-bin, .mini", $"border-radius: {Num( t.Radius )}px;" );
 		Rule( ".rail-btn", "border-right: 0px;" );
 		Rule( ".segmented button, .pl-sorts button, .pl-filters button", "border: 0px;" );   // joined in one frame, or chips
 		Rule( ".tile, .item, .loot", $"background-color: {t.Tile}; {box}" );
 
-		Rule( ".title, .chip label, .rail-btn label, .sec-title, .big, .status-text, .subtab label, .btn label, .tile-name, .toggle .toggle-text, .toggle .toggle-glyph, .lr-name, .lr-side, .l-who, .l-text, .pager label, .sheet-name, .who-name, .steam-id, .sheet-quote, .sheet-meta.bright, .lr-text, .vital-name, .vital-text, .dialog-title, .dialog-quote, .section-title, .spot label, .item-name, .hit-text, button, .setting .name, .setting .switch, .levels-title, .level, .mode-name, .resetall, .pl-name, .pl-switch, .cat label, .clock, .loot label", $"color: {t.Text};" );
-		Rule( ".rail-group, .crumb, .page-sub, .chip .kbd, .facts .sep, .youbar .you, .vitals .vk, .sec-note, .note, .empty, .status-line.old .status-text, .tile-note, .lr-sub, .l-time, .sheet-meta, .spot .spot-badge, .hit-kind, .hit-group, .toggle-note, .lr-goal, .detail-meta, .btn .count, .subtab .count, .placeholder, .heading, .mode-label, .mode-about, .setting-icon, .setting .help, .share, .unit, .custom, .pl-label, .pl-about, .pl-origin, .pl-heading", $"color: {t.Muted};" );
-		Rule( ".page-title, .now-goal, .chip.close label, .chip.primary label, .btn.primary label, .l-kind.k-join, .l-kind.k-admin, .status-line.tip .status-icon, button.primary, .reset i", $"color: {t.Accent};" );
+		Rule( ".title, .chip label, .rail-btn label, .sec-title, .big, .status-text, .subtab label, .btn label, .tile-name, .toggle .toggle-text, .lr-name, .lr-side, .l-who, .l-text, .pager label, .sheet-name, .who-name, .steam-id, .sheet-quote, .head, .strong, .table-row .name, .row-hp .lr-side, .pop label, .admin-menu-entry, .sheet-meta.bright, .lr-text, .vital-name, .vital-text, .dialog-title, .dialog-quote, .section-title, .spot label, .item-name, .hit-text, button, .setting .name, .setting .switch, .levels-title, .level, .mode-name, .resetall, .pl-name, .pl-switch, .cat label, .clock, .loot label", $"color: {t.Text};" );
+		Rule( ".group label, .fact label, .table-row .sub, .table-row .c-text, .table-row.names label, .chip.search label, .only-you label, .live label, .ctx-title, .kbd, .youbar .you, .vitals .vk, .sec-note, .note, .empty, .status-line.old .status-text, .tile-note, .lr-sub, .l-time, .sheet-meta, .spot .spot-badge, .hit-kind, .hit-group, .toggle-note, .lr-goal, .detail-meta, .btn .count, .subtab .count, .placeholder, .heading, .mode-label, .mode-about, .setting-icon, .setting .help, .share, .unit, .custom, .pl-label, .pl-about, .pl-origin, .pl-heading", $"color: {t.Muted};" );
+		Rule( ".page-title, .now-goal, .btn.primary label, .btn.primary i, .btn.tint label, .btn.tint i, .l-kind.k-join, .l-kind.k-admin, .status-line.tip .status-icon, button.primary, .reset i", $"color: {t.Accent};" );
 		Rule( ".changed-count, .setting .default, .tab-changed", $"color: {t.Accent};" );
 		Rule( ".setting.changed", $"border-left-color: {t.Accent};" );
 		Rule( ".spot.rad .spot-badge", "color: #dcc83c;" );
@@ -328,27 +345,39 @@ public static class PluginThemeSheet
 		Rule( ".list-row.static:hover", $"background-color: {t.Button};" );
 		Rule( ".field:focus, textentry:focus", $"border-color: {t.Accent};{(t.BorderWidth > 0f ? "" : $" background-color: {t.Hover};")}" );
 		Rule( ".chip.on, .btn.on, .tile.on, .toggle.on, .list-row.current, .cat.current, .spot.goal.on, .subtab.current, .rail-btn.current", chosen );
-		Rule( ".chip.on label, .btn.on label, .tile.on .tile-name, .toggle.on .toggle-text, .toggle.on .toggle-glyph, .list-row.current .lr-name, .cat.current label, .spot.goal.on label, .subtab.current label, .rail-btn.current label", $"color: {lit};" );
+		Rule( ".chip.on label, .btn.on label, .tile.on .tile-name, .toggle.on .toggle-text, .toggle.on i, .btn.on i, .chip.on i, .list-row.current .lr-name, .cat.current label, .spot.goal.on label, .subtab.current label, .rail-btn.current label", $"color: {lit};" );
 		// the accent and the small lines are too pale on a lit background
-		Rule( ".btn.primary:hover label, .chip.close:hover label, button.primary:hover, .tile:hover .tile-note, .list-row:hover .lr-sub, .spot:hover .spot-badge, .hit:hover .hit-kind, .hit.first .hit-kind", $"color: {t.Text};" );
+		Rule( ".btn.primary:hover label, .btn.primary:hover i, button.primary:hover, .tile:hover .tile-note, .list-row:hover .lr-sub, .spot:hover .spot-badge, .hit:hover .hit-kind, .hit.first .hit-kind", $"color: {t.Text};" );
 		if ( t.Selected != "" ) Rule( ".tile.on .tile-note, .list-row.current .lr-sub, .list-row.current .lr-side, .spot.goal.on .spot-badge", $"color: {t.Text};" );
 		if ( t.Action != t.Button )
 		{
 			Rule( ".btn.primary, button.primary, .btn.primary:hover, button.primary:hover", $"background-color: {t.Action}; color: {t.Text};" );   // not the color of a danger, which an accent may be
-			Rule( ".btn.primary label", $"color: {t.Text};" );
+			Rule( ".btn.primary label, .btn.primary i", $"color: {t.Text};" );
 			Rule( ".btn.primary:hover, button.primary:hover", "filter: brightness( 1.25 );" );
 		}
 		Rule( ".rail-btn.current", $"border-left: 3px solid {t.Accent};" );
-		Rule( ".toggle.on .toggle-box", $"border-color: {t.Accent};" );
+		Rule( ".rail-btn.current .rail-icon", $"background-color: {t.Accent};" );
+		Rule( ".rail-btn.current .rail-icon i", $"color: {t.Window[..7]};" );
+		Rule( ".toggle .toggle-knob", $"background-color: {t.Muted};" );
+		Rule( ".toggle.on .toggle-box", $"background-color: {t.Accent};" );
+		Rule( ".toggle.on .toggle-knob", $"background-color: {t.Window[..7]};" );
+		if ( t.Name == "legacy" )
+		{
+			// the square box and its lime mark, no switch
+			Rule( ".toggle .toggle-box", $"width: 20px; border-radius: 0px; border: {edge};" );
+			Rule( ".toggle.on .toggle-box", $"background-color: {t.Input}; border-color: {t.Accent};" );
+			Rule( ".toggle .toggle-knob", "display: none;" );
+			Rule( ".toggle .toggle-check", $"display: flex; width: 10px; height: 10px; background-color: {t.Accent};" );
+		}
 		Rule( ".goal-fill", $"background-color: {t.Accent}; opacity: 0.2;" );
 		// the game settings' green stays where a theme has no color of its own for what is on
 		Rule( ".setting .switch.on, .level.on, .pl-switch.on, .tabs button.on, .segmented button.on, .pl-sorts button.on", $"background-color: {(t.Selected == "" ? "#357541" : t.Selected)}; color: #ffffff;" );
 		Rule( ".segmented button.on .mode-name, .segmented button.on .mode-about", "color: #ffffff;" );
 		Rule( ".pl-filters button.on", $"background-color: {t.Text}; color: {t.Window[..7]};" );
 
-		Rule( ".btn.danger label, .tile.danger .tile-name, button.danger, .status-line.error .status-icon, .status-line.error .status-text, .spot.hot .spot-badge", $"color: {Danger};" );
+		Rule( ".btn.danger label, .btn.danger i, .chip.alert i, .mark-reported, .tile.danger .tile-name, button.danger, .status-line.error .status-icon, .status-line.error .status-text, .spot.hot .spot-badge", $"color: {Danger};" );
 		Rule( ".chip.alert, .btn.armed, .btn.danger.solid, .dialog.red .dialog-head, .tile.armed, .btn.danger:hover, .tile.danger:hover, button.danger:hover, .resetall.confirm", $"background-color: {DangerBack}; border-color: {Danger};" );
-		Rule( ".chip.alert label, .btn.armed label, .btn.danger.solid label, .dialog.red .dialog-head label, .tile.armed .tile-name, .tile.armed .tile-note, .btn.danger:hover label, .tile.danger:hover .tile-name, button.danger:hover, .resetall.confirm, .rail-btn .rail-badge", "color: #ffffff;" );
+		Rule( ".chip.alert label, .btn.armed label, .btn.danger.solid label, .dialog.red .dialog-head label, .tile.armed .tile-name, .tile.armed .tile-note, .btn.danger:hover label, .btn.danger:hover i, .btn.armed i, .btn.danger.solid i, .chip.alert:hover i, .tile.danger:hover .tile-name, button.danger:hover, .resetall.confirm, .rail-btn .rail-badge", "color: #ffffff;" );
 		Rule( "button.disabled", $"background-color: {t.Cell}; color: {t.Muted};" );
 		return css.ToString();
 	}

@@ -96,7 +96,7 @@ public class Meteor : RustPlugin
 	const float Scale = 2.2f;
 	const string Orange = "#ff8a2a";
 
-	public override string Description => "A meteor crosses the sky on fire and breaks up: mine it and its pieces before the others.";
+	public override string Description => /*lang*/ "A meteor crosses the sky on fire and breaks up: mine it and its pieces before the others.";
 
 	MeteorConfig _config;
 	float _next;
@@ -122,8 +122,8 @@ public class Meteor : RustPlugin
 		_config.Pieces = Math.Clamp( _config.Pieces, 0, 16 );
 		_config.FromBuildings = Math.Clamp( _config.FromBuildings, 0f, 200f );
 		Plan();
-		AddCommand( "meteor", OnCommand, "Send a meteor", true, "[here | stop]" );
-		AddTile( new PluginTile { Label = "Meteor", Command = "/meteor", Icon = "local_fire_department", AdminOnly = true, Description = "Send a meteor now" } );
+		AddCommand( "meteor", OnCommand, /*lang*/ "Send a meteor", true, "[here | stop]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Meteor", Command = "/meteor", Icon = "local_fire_department", AdminOnly = true, Description = /*lang*/ "Send a meteor now" } );
 		Every( 1f, Tick );
 	}
 
@@ -132,12 +132,12 @@ public class Meteor : RustPlugin
 	void OnCommand( ChatCommand cmd )
 	{
 		var p = cmd.Player;
-		if ( cmd.Arg( 0 ) == "stop" ) { Settle(); Stop(); ClearPieces(); Reply( p, "No meteor now." ); return; }
-		if ( _state != "" ) { Reply( p, $"There is already one in {MapCell( _spot )}. /meteor stop takes it away." ); return; }
+		if ( cmd.Arg( 0 ) == "stop" ) { Settle(); Stop(); ClearPieces(); Reply( p, /*lang*/ "No meteor now." ); return; }
+		if ( _state != "" ) { Reply( p, Lang.Msg( "There is already one in {0}. /meteor stop takes it away.", MapCell( _spot ) ) ); return; }
 		var spot = cmd.Arg( 0 ) == "here" ? FindSpot( p.WorldPosition, 80f, 25 ) : FindSpot();
-		if ( spot == null ) { Reply( p, $"No open ground {_config.FromBuildings:0} m away from every building was found. Try again." ); return; }
+		if ( spot == null ) { Reply( p, Lang.Msg( "No open ground {0} m away from every building was found. Try again.", $"{_config.FromBuildings:0}" ) ); return; }
 		Warn( spot.Value );
-		Reply( p, $"It lands {Meters( p.WorldPosition, _spot ):#,0} m {Compass( p.WorldPosition, _spot )} of you, in {MapCell( _spot )}." );
+		Reply( p, Lang.Msg( "It lands {0} m {1} of you, in {2}.", $"{Meters( p.WorldPosition, _spot ):#,0}", Lang.Phrase( Compass( p.WorldPosition, _spot ) ), MapCell( _spot ) ) );
 	}
 
 	// ------------------------------------------------------------------ where
@@ -145,10 +145,12 @@ public class Meteor : RustPlugin
 	/// <summary>Open ground around one of the towns, where players go, but not in it.</summary>
 	Vector3? FindSpot()
 	{
-		var towns = new string[] { "Big Rad Town", "Factory", "Small Rad Town", "Tanks", "Hangar" };
-		for ( var i = 0; i < 4; i++ )
+		var towns = new List<string>();
+		foreach ( var name in new string[] { "Big Rad Town", "Factory", "Small Rad Town", "Tanks", "Hangar" } ) if ( FindPlace( name ) != null ) towns.Add( name );
+		if ( towns.Count == 0 ) towns.AddRange( PlaceNames );   // a generated island draws its own
+		for ( var i = 0; i < 4 && towns.Count > 0; i++ )
 		{
-			var town = FindPlace( towns[Game.Random.Int( 0, towns.Length - 1 )] );
+			var town = FindPlace( towns[Game.Random.Int( 0, towns.Count - 1 )] );
 			if ( town == null ) continue;
 			var spot = FindSpot( town.Value, 900f, 200 );
 			if ( spot != null ) return spot;
@@ -186,7 +188,7 @@ public class Meteor : RustPlugin
 	public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 position )
 	{
 		if ( _state == "" || Meters( position, _spot ) > 20 ) return null;
-		Reply( player, "Too close to the meteor." );
+		Reply( player, /*lang*/ "Too close to the meteor." );
 		return false;
 	}
 
@@ -202,9 +204,10 @@ public class Meteor : RustPlugin
 		_round++;
 		var round = _round;
 		After( _config.WarnSeconds - _config.FallSeconds - 0.3f, () => { if ( _round == round && _state == "warning" ) Fall(); } );
-		NotifyAll( new PluginNotice { Style = "banner", Place = "top", Title = "Meteor", Text = $"It lands in {MapCell( spot )} in {_config.WarnSeconds:0} seconds", Icon = "local_fire_department", Color = Orange, Seconds = 8, Sound = "plugin_siren" } );
 		foreach ( var p in Players )
-			SetHud( p, "fall", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Row = true, Icon = "local_fire_department", IconSize = 20, Color = Orange, Text = $"Meteor in {MapCell( spot )}  <b>{{time}}</b>", Countdown = _config.WarnSeconds } );
+			if ( Playing( p ) == "" ) Notify( p, new PluginNotice { Style = "banner", Place = "top", Title = /*lang*/ "Meteor", Text = Lang.Msg( "It lands in {0} in {1} seconds", MapCell( spot ), $"{_config.WarnSeconds:0}" ), Icon = "local_fire_department", Color = Orange, Seconds = 8, Sound = "plugin_siren" } );
+		foreach ( var p in Players )
+			if ( Playing( p ) == "" ) SetHud( p, "fall", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Row = true, Icon = "local_fire_department", IconSize = 20, Color = Orange, Text = Lang.Msg( "Meteor in {0}  <b>{time}</b>", MapCell( spot ) ), Countdown = _config.WarnSeconds } );
 		Point();
 	}
 
@@ -235,6 +238,13 @@ public class Meteor : RustPlugin
 	{
 		foreach ( var p in Players )
 		{
+			if ( Playing( p ) != "" )   // in a game: their screen is its own
+			{
+				RemoveHud( p, "fall" );
+				RemoveMarker( p, "meteor" );
+				RemoveMapIcon( p, "meteor" );
+				continue;
+			}
 			var meters = Meters( p.WorldPosition, _spot );
 			if ( meters <= 150 && (meters > 15 || _state != "ground") )
 			{
@@ -250,7 +260,7 @@ public class Meteor : RustPlugin
 	}
 
 	/// <summary>Worth the walk now, or still to wait for.</summary>
-	string Title() => _state != "ground" ? "Meteor" : _hotUntil > 0f ? "Meteor, too hot" : "Meteor, ready to mine";
+	string Title() => _state != "ground" ? /*lang*/ "Meteor" : _hotUntil > 0f ? /*lang*/ "Meteor, too hot" : /*lang*/ "Meteor, ready to mine";
 
 	void Fall()
 	{
@@ -336,7 +346,7 @@ public class Meteor : RustPlugin
 			var left = piece.ColdAt - RealTime.Now;
 			if ( left > 0f )
 			{
-				if ( piece.Big ) SetPropText( piece.Rock, $"TOO HOT\n{Math.Ceiling( left ):0} s", "#ffb060", 12f, 1.1f, 12f );
+				if ( piece.Big ) SetPropText( piece.Rock, Lang.Msg( "TOO HOT\n{0} s", $"{Math.Ceiling( left ):0}" ), "#ffb060", 12f, 1.1f, 12f );
 				Burn( piece.Spot, 2f, _config.BurnDamage );
 			}
 			else if ( !piece.Cold )
@@ -372,10 +382,10 @@ public class Meteor : RustPlugin
 			var got = due - Give( attacker, piece.Ore, due );
 			piece.Given += got;
 			due -= got;
-			if ( got > 0 ) Notify( attacker, new PluginNotice { Style = "gain", Text = $"{got} x {piece.Ore}" } );
+			if ( got > 0 ) Notify( attacker, new PluginNotice { Style = "gain", Text = Lang.Msg( "{0} x {1}", got, Lang.Name( piece.Ore ) ) } );
 		}
 		if ( health > 0f ) return;
-		if ( due > 0 ) Give( SpawnLootBag( piece.Spot + Vector3.Up * 20f, "Meteor", Orange, 600f, 4 ), piece.Ore, due );
+		if ( due > 0 ) Give( SpawnLootBag( piece.Spot + Vector3.Up * 20f, /*lang*/ "Meteor", Orange, 600f, 4 ), piece.Ore, due );
 		_pieces.Remove( piece );
 		Crack( piece.Spot );
 	}
@@ -441,10 +451,10 @@ public class Meteor : RustPlugin
 		SetLight( _rock, Orange, 18f );
 		ShowHealth();
 		foreach ( var p in Players )
-			if ( RoomOf( p ) == null && Meters( p.WorldPosition, _spot ) <= 150 ) Notify( p, new PluginNotice { Title = "The meteor can be mined", Text = "It still burns who stands by it", Icon = "local_fire_department", Color = Orange, Seconds = 6, Sound = "plugin_start" } );
+			if ( RoomOf( p ) == null && Meters( p.WorldPosition, _spot ) <= 150 ) Notify( p, new PluginNotice { Title = /*lang*/ "The meteor can be mined", Text = /*lang*/ "It still burns who stands by it", Icon = "local_fire_department", Color = Orange, Seconds = 6, Sound = "plugin_start" } );
 	}
 
-	void ShowHealth() => SetPropText( _rock, _hotUntil > 0f ? $"TOO HOT\n{Math.Ceiling( Math.Max( 0f, _hotUntil - RealTime.Now ) ):0} s" : $"Still burning\n{Math.Max( 0f, _health ):#,0} / {_config.Health:#,0}", "#ffb060", 24f, 3.2f, 40f );
+	void ShowHealth() => SetPropText( _rock, _hotUntil > 0f ? Lang.Msg( "TOO HOT\n{0} s", $"{Math.Ceiling( Math.Max( 0f, _hotUntil - RealTime.Now ) ):0}" ) : Lang.Msg( "Still burning\n{0} / {1}", $"{Math.Max( 0f, _health ):#,0}", $"{_config.Health:#,0}" ), "#ffb060", 24f, 3.2f, 40f );
 
 	// ------------------------------------------------------------------ rewards
 
@@ -480,7 +490,7 @@ public class Meteor : RustPlugin
 		else ShowHealth();
 	}
 
-	void TooHot( RustPlayer p ) => Notify( p, new PluginNotice { Id = "hot", Text = "Too hot to mine", Icon = "local_fire_department", Color = Orange, Seconds = 2 } );
+	void TooHot( RustPlayer p ) => Notify( p, new PluginNotice { Id = "hot", Text = /*lang*/ "Too hot to mine", Icon = "local_fire_department", Color = Orange, Seconds = 2 } );
 
 	/// <summary>Gives a player what their damage is worth and they do not have yet. What does not fit stays due.</summary>
 	void Pay( MeteorShare share )
@@ -493,7 +503,7 @@ public class Meteor : RustPlugin
 			if ( due <= 0 ) continue;
 			var got = due - Give( share.Player, _config.Rewards[i].Item, due );
 			share.Given[i] += got;
-			if ( got > 0 ) Notify( share.Player, new PluginNotice { Style = "gain", Text = $"{got} x {_config.Rewards[i].Item}" } );
+			if ( got > 0 ) Notify( share.Player, new PluginNotice { Style = "gain", Text = Lang.Msg( "{0} x {1}", got, Lang.Name( _config.Rewards[i].Item ) ) } );
 		}
 	}
 
@@ -507,7 +517,7 @@ public class Meteor : RustPlugin
 	{
 		var best = Settle();
 		PlaySound( "rock_break", _spot );
-		if ( best != null ) Broadcast( $"The meteor is broken. <color={Orange}>{best.Name}</color> got the most of it." );
+		if ( best != null ) Broadcast( Lang.Msg( "The meteor is broken. <color={0}>{1}</color> got the most of it.", Orange, best.Name ) );
 		Stop();
 	}
 
@@ -525,7 +535,7 @@ public class Meteor : RustPlugin
 			{
 				var due = Due( share, i );
 				if ( due <= 0 ) continue;
-				if ( bag == null ) bag = SpawnLootBag( _spot + Vector3.Up * 20f, "Meteor", Orange, 600f, 24 );
+				if ( bag == null ) bag = SpawnLootBag( _spot + Vector3.Up * 20f, /*lang*/ "Meteor", Orange, 600f, 24 );
 				Give( bag, _config.Rewards[i].Item, due );
 			}
 		}

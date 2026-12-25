@@ -114,11 +114,15 @@ public sealed partial class PluginHost : GameObjectSystem
 			UnloadAll();
 			_scene = Scene;
 			_scanned = false;
+			// everything was just unloaded: the first pass takes the full path, which also clears what the plugins of the host before
+			// left on the players (a lobby whose host changed), even with no plugin here
+			_reloadAll = true;
 			_lobby = !Application.IsDedicatedServer && ServerSession.LobbyRequested;
 			_chosen = _lobby ? WorldSave.ReadPlugins( ServerSession.LobbySlot ) : null;
 			_enabledText = null;
 			_publishedPlugins = _publishedModified = null;   // a new lobby knows nothing yet
 		}
+		TellMoves();
 		RunTimers();
 		// the list of admin-only plugins changed: restart, they put their buttons and menus back according to the new list
 		if ( _adminOnlySeen != AdminOnlyPlugins ) { _reloadAll |= _adminOnlySeen is not null; _adminOnlySeen = AdminOnlyPlugins; }
@@ -184,11 +188,7 @@ public sealed partial class PluginHost : GameObjectSystem
 				lines.Add( WhisperCommand.ToSync( PluginGames.Command, "", /*lang*/ "The mini-games: join, watch or create one" ) );
 				lines.Add( WhisperCommand.ToSync( PluginGames.CancelCommand, "", /*lang*/ "Out of the game that is about to start" ) );
 			}
-			if ( !lines.SequenceEqual( player.PluginCommands ) )
-			{
-				player.PluginCommands.Clear();
-				foreach ( var line in lines ) player.PluginCommands.Add( line );
-			}
+			if ( !lines.SequenceEqual( player.PluginCommands ) ) player.SendPluginCommands( lines );
 			Write( player.PluginThemes, themes );
 			SyncTiles( player );
 			player.SendChannels();
@@ -298,10 +298,16 @@ public sealed partial class PluginHost : GameObjectSystem
 		{
 			if ( _chosen is not null && !_chosen.Contains( name ) ) continue;
 			try { folder[name] = FileSystem.Data.ReadAllText( $"{Folder}/{name}.cs" ); }
-			catch ( Exception e ) { Log.Warning( $"[Plugins] {name}.cs: {e.Message}" ); }
+			catch ( Exception e )
+			{
+				Log.Warning( $"[Plugins] {name}.cs: {e.Message}" );
+				// held by another program (an upload, an editor): what runs keeps running, it is not a file taken away
+				if ( _sources.TryGetValue( name, out var last ) ) folder[name] = last;
+			}
 		}
 		var addonTypes = AddonTypes();
-		var picked = PluginSources.Pick( folder.Keys, BundledPlugins.Sources.Keys.Where( n => ServerConfig.DevFeatures || !PluginCatalog.IsUnreleased( n ) ), addonTypes.Keys, _chosen );
+		var picked = PluginSources.Pick( folder.Keys, BundledPlugins.Sources.Keys.Where( n => IsOpenHere( n ) ), addonTypes.Keys, _chosen );
+		AddOwn( picked );
 		var files = new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase );
 		var addons = new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase );
 		foreach ( var (name, origin) in picked )
@@ -427,8 +433,11 @@ public sealed partial class PluginHost : GameObjectSystem
 		? FileSystem.Data.FindFile( Folder, "*.cs" ).Select( System.IO.Path.GetFileNameWithoutExtension )
 		: Enumerable.Empty<string>();
 
+	/// <summary>A plugin of the game that may run here (<see cref="PluginCatalog"/>).</summary>
+	public static bool IsOpenHere( string name ) => PluginCatalog.IsEditorOnly( name ) ? ServerConfig.EditorFeatures : ServerConfig.DevFeatures || !PluginCatalog.IsUnreleased( name );
+
 	/// <summary>Plugins a lobby save can tick: the bundled ones, then the other files of the folder, then the addons' plugins.</summary>
-	public static IEnumerable<string> Choices() => PluginCatalog.Known.Select( k => k.Name ).Where( n => ServerConfig.DevFeatures || !PluginCatalog.IsUnreleased( n ) )
+	public static IEnumerable<string> Choices() => PluginCatalog.Known.Select( k => k.Name ).Where( n => IsOpenHere( n ) )
 		.Concat( FolderNames().Order( StringComparer.OrdinalIgnoreCase ) )
 		.Concat( AddonNames().Order( StringComparer.OrdinalIgnoreCase ) ).Distinct( StringComparer.OrdinalIgnoreCase );
 
@@ -505,12 +514,15 @@ public sealed partial class PluginHost : GameObjectSystem
 		catch ( Exception e ) { Log.Warning( $"[Plugins] {name}: {e.Message}" ); return; }
 		plugin.Name = name;
 		plugin.Scene = _scene;
+		plugin.HearsMoves = type.GetMethod( nameof( RustPlugin.OnPlayerMove ) ) is { } hook && hook.DeclaringType?.TargetType != typeof( RustPlugin );
 		TakeOldFiles( name );
 		_running[name] = plugin;
+		var whole = false;
 		_changing = true;
-		Call( plugin, "OnLoaded", p => p.OnLoaded() );
+		Call( plugin, "OnLoaded", p => { p.OnLoaded(); whole = true; } );
 		_changing = false;
-		Log.Info( $"[Plugins] {name} loaded" );
+		plugin.LoadFailed = !whole;
+		Log.Info( $"[Plugins] {name} {(plugin.LoadFailed ? "started with an error" : "loaded")}" );
 	}
 
 	/// <summary>The plugin that runs under this name, or under the one it has now: a server's settings and its own plugins may still say the old one.</summary>
@@ -555,6 +567,9 @@ public sealed partial class PluginHost : GameObjectSystem
 		_commands.Clear();
 		_timers.Clear();
 		_themes.Clear();
+		// a flight is the staff's too: only the ones the plugins gave end here, and the waits they put on an item
+		foreach ( var (key, held) in _held.Where( h => h.Key.State == Flight || h.Key.State.StartsWith( Wait ) ).ToList() )
+			if ( key.Player.IsValid() ) held.Undo();
 		_held.Clear();   // everything is reset below
 		PluginEmojis.Forget();
 		ClearTiles();
@@ -698,13 +713,28 @@ public sealed partial class PluginHost : GameObjectSystem
 	/// <summary>Their loading screen just went (<see cref="RustPlayer.RequestReady"/>).</summary>
 	internal static void PlayerReady( RustPlayer player ) => _ready.Add( player );
 
+	static PluginConnection Asking( Connection connection ) => new() { SteamId = connection.SteamId.ToString(), Name = PlayerNames.Of( connection ),
+		IsAdmin = AdminMenu.IsOwnerAdmin( connection ) || AdminMenu.IsServerAdmin( connection ) };
+
+	/// <summary>The server is full and someone goes in line: a plugin puts them before the others (<see cref="ServerQueue"/>).</summary>
+	public static bool GoesFirstInQueue( Connection connection )
+	{
+		var c = Asking( connection );
+		foreach ( var plugin in All.ToList() )
+		{
+			try { if ( plugin.GoesFirstInQueue( c ) ) return true; }
+			catch ( Exception e ) { Failed( plugin, "GoesFirstInQueue", e ); }
+		}
+		return false;
+	}
+
 	/// <summary>Someone asks to join: the first plugin that answers a text refuses them with it (reserved slots, whitelist).</summary>
 	public static string CanConnect( Connection connection )
 	{
-		var c = new PluginConnection { SteamId = connection.SteamId.ToString(), Name = PlayerNames.Of( connection ), IsAdmin = AdminMenu.IsOwnerAdmin( connection ) || AdminMenu.IsServerAdmin( connection ) };
+		var c = Asking( connection );
 		foreach ( var plugin in All.ToList() )
 		{
-			try { if ( plugin.CanConnect( c ) is { Length: > 0 } refusal ) return refusal; }
+			try { if ( plugin.CanConnect( c ) is { Length: > 0 } refusal ) return Lang.Plain( refusal ); }   // the engine shows it, before the game runs there
 			catch ( Exception e ) { Failed( plugin, "CanConnect", e ); }
 		}
 		return null;
@@ -715,8 +745,8 @@ public sealed partial class PluginHost : GameObjectSystem
 		foreach ( var key in _held.Keys.Where( k => k.Player == player ).ToList() ) _held.Remove( key );
 	}
 	public static bool? CanTakeDamage( RustPlayer victim, DamageInfo info ) => FirstOrNull( "CanTakeDamage", Rooms.Of( victim.GameObject ) ?? 0, p => p.CanTakeDamage( victim, info ) )
-		?? (info.Attacker.IsValid() && info.Attacker.Root != victim.GameObject.Root
-			&& InZone( Rooms.Of( victim.GameObject ) ?? 0, z => z.NoDamage && (z.Contains( victim.WorldPosition ) || z.Contains( info.Attacker.WorldPosition )) ) ? false : null);
+		?? ((info.Attacker.IsValid() ? info.Attacker.Root != victim.GameObject.Root : info.BlastOfAnother( victim.SteamId ))
+			&& InZone( Rooms.Of( victim.GameObject ) ?? 0, z => z.NoDamage && (z.Contains( victim.WorldPosition ) || info.Attacker.IsValid() && z.Contains( info.Attacker.WorldPosition )) ) ? false : null);
 	/// <summary>A rule of the plugins' zones (<see cref="PluginZone.NoDamage"/>...), after their hooks.</summary>
 	internal static bool NoDamageAt( GameObject go ) => InZone( Rooms.Of( go ) ?? 0, z => z.NoDamage && z.Contains( go.WorldPosition ) );
 	static bool InZone( int room, Func<PluginZone, bool> rule ) => _scene.IsValid() && _scene.GetAllComponents<PluginZone>().Any( z => rule( z ) && !Rooms.Apart( room, z.GameObject ) );
@@ -737,6 +767,35 @@ public sealed partial class PluginHost : GameObjectSystem
 		if ( entered ) Call( owner, "OnZoneEnter", p => p.OnZoneEnter( player, zone ) );
 		else Call( owner, "OnZoneExit", p => p.OnZoneExit( player, zone ) );
 	}
+	static bool _hearMoves;
+	static readonly List<PlayerMove> _moves = new();
+
+	/// <summary>Host, once a frame: each position received since the last one (<see cref="RustPlayer.ListenToMoves"/>), to the plugins that have the
+	/// hook. Without any, nothing is listened to.</summary>
+	void TellMoves()
+	{
+		var hears = _running.Values.Any( p => p is { HearsMoves: true } );
+		if ( !hears && !_hearMoves ) return;
+		_hearMoves = hears;
+		foreach ( var player in Scene.GetAllComponents<RustPlayer>().ToList() )
+		{
+			if ( !player.IsValid() ) continue;   // a plugin just kicked them
+			player.ListenToMoves( hears );
+			if ( !hears ) continue;
+			_moves.Clear();
+			player.TakeMoves( _moves );
+			if ( _moves.Count == 0 ) continue;
+			var plugins = Hearing( Rooms.Of( player.GameObject ) ?? 0 );
+			foreach ( var move in _moves )
+				foreach ( var plugin in plugins )
+				{
+					if ( !plugin.HearsMoves || !player.IsValid() ) continue;
+					try { plugin.OnPlayerMove( player, move ); }
+					catch ( Exception e ) { Failed( plugin, "OnPlayerMove", e ); }
+				}
+		}
+	}
+
 	public static void Airdrop( SupplyCrate crate ) => Each( "OnAirdrop", Rooms.Scoped, p => p.OnAirdrop( crate ) );
 	public static bool? CanSpawnAnimal( AnimalSpecies species, Vector3 position ) =>
 		FirstOrNull( "CanSpawnAnimal", Rooms.Scoped, p => p.CanSpawnAnimal( species.Kind, species.Name, position ) ) ?? (InZone( Rooms.Scoped, z => z.NoMobs && z.Contains( position ) ) ? false : null);
@@ -1119,6 +1178,7 @@ public sealed partial class PluginHost : GameObjectSystem
 	/// <summary>Through a whole <c>.new</c> copy, like the world: a server killed during the write leaves one complete file.</summary>
 	internal static void WriteJson<T>( string path, T value )
 	{
+		if ( value is null ) { Log.Warning( $"[Plugins] {path}: nothing to save, the file stays as it is" ); return; }   // written, it would empty the file
 		FileSystem.Data.CreateDirectory( System.IO.Path.GetDirectoryName( path ).Replace( '\\', '/' ) );
 		WorldSave.WriteWorld( path, Json.Serialize( value ) );
 	}

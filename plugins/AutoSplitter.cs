@@ -31,16 +31,16 @@ public class AutoSplitter : RustPlugin
 	AutoSplitterConfig _config;
 	AutoSplitterData _data;
 
-	public override string Description => "Wood and ore put in a furnace spread over its slots. /autosplitter";
+	public override string Description => /*lang*/ "Wood and ore put in a furnace spread over its slots. /autosplitter";
 
-	public override string TileNote( RustPlayer player ) => On( player.SteamId ) ? "On" : "Off";
+	public override string TileNote( RustPlayer player ) => On( player.SteamId ) ? /*lang*/ "On" : /*lang*/ "Off";
 
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<AutoSplitterConfig>();
 		_data = LoadData<AutoSplitterData>();
-		AddCommand( "autosplitter", OnCommand, "Wood and ore spread over the slots of your furnaces", false, "[on | off]" );
-		AddTile( new PluginTile { Label = "Furnace splitter", Command = "/autosplitter", Icon = "call_split", Category = "Bases and friends", Description = "Wood and ore spread over the slots of a furnace" } );
+		AddCommand( "autosplitter", OnCommand, /*lang*/ "Wood and ore spread over the slots of your furnaces", false, "[on | off]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Furnace splitter", Command = "/autosplitter", Icon = "call_split", Category = "Bases and friends", Description = /*lang*/ "Wood and ore spread over the slots of a furnace" } );
 	}
 
 	bool On( string steamId ) => _data.On.ContainsKey( steamId ) ? _data.On[steamId] : _config.OnByDefault;
@@ -133,10 +133,12 @@ public class AutoSplitter : RustPlugin
 			SaveData( _data );
 		}
 		var on = On( p.SteamId );
-		var menu = new PluginMenu { Title = "Furnace splitter", Icon = "call_split", Color = Accent, KeepOpen = true,
-			Text = $"{string.Join( ", ", _config.Items )}: what you put in a furnace spreads over its slots. Some stay free for what comes out, and it cooks at the same speed." };
-		menu.Stats.Add( new PluginMenuStat { Label = "Your furnaces", Value = on ? "On" : "Off", Icon = on ? "check_circle" : "cancel", Color = on ? "#9be15d" : "#ff5a4d" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = on ? "Turn off" : "Turn on", Icon = on ? "close" : "check", Command = on ? "/autosplitter off" : "/autosplitter on" } );
+		var items = new List<string>();
+		foreach ( var name in _config.Items ) items.Add( Lang.Name( name ) );
+		var menu = new PluginMenu { Title = /*lang*/ "Furnace splitter", Icon = "call_split", Color = Accent, KeepOpen = true,
+			Text = Lang.Msg( "{0}: what you put in a furnace spreads over its slots. Some stay free for what comes out, and it cooks at the same speed.", Lang.List( items ) ) };
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Your furnaces", Value = on ? /*lang*/ "On" : /*lang*/ "Off", Icon = on ? "check_circle" : "cancel", Color = on ? "#9be15d" : "#ff5a4d" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = on ? /*lang*/ "Turn off" : /*lang*/ "Turn on", Icon = on ? "close" : "check", Command = on ? "/autosplitter off" : "/autosplitter on" } );
 		ShowMenu( p, menu );
 	}
 }

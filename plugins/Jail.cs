@@ -57,15 +57,15 @@ public class Jail : RustPlugin
 	/// <summary>SteamID → RealTime until which nothing hurts them: they may have been taken in the air.</summary>
 	readonly Dictionary<string, float> _safeUntil = new Dictionary<string, float>();
 
-	public override string Description => "Admins send a player to jail for some minutes. /jail";
+	public override string Description => /*lang*/ "Admins send a player to jail for some minutes. /jail";
 
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<JailConfig>();
 		_data = LoadData<JailData>();
-		AddCommand( "jail", OnCommand, "Jail a player (prisoners: your time left)", false, "" );
-		AddTile( new PluginTile { Label = "Jail", Command = "/jail", Icon = "lock", AdminOnly = true } );
-		AddPlayerAction( "Jail", "/jail pick {id}", "lock", true );
+		AddCommand( "jail", OnCommand, /*lang*/ "Jail a player (prisoners: your time left)", false, "" );
+		AddTile( new PluginTile { Label = /*lang*/ "Jail", Command = "/jail", Icon = "lock", AdminOnly = true } );
+		AddPlayerAction( /*lang*/ "Jail", "/jail pick {id}", "lock", true );
 		if ( _data.Placed ) PlaceWall();
 		_lastTick = RealTime.Now;
 		// a reload: who respawned while the plugin was away gets their things now
@@ -114,7 +114,7 @@ public class Jail : RustPlugin
 	{
 		var s = (int)seconds;
 		if ( s >= 3600 ) return $"{s / 3600} h {s % 3600 / 60:00}";
-		return s >= 60 ? $"{(s + 59) / 60} min" : $"{s / 10 * 10 + 10} s";
+		return s >= 60 ? Lang.Msg( "{0} min", (s + 59) / 60 ) : Lang.Msg( "{0} s", s / 10 * 10 + 10 );
 	}
 
 	/// <summary>No tags in the windows and the chat.</summary>
@@ -167,7 +167,7 @@ public class Jail : RustPlugin
 			if ( p.IsDead ) continue;   // they respawn in the jail first
 			if ( term.Seconds <= 0f ) { Free( p ); continue; }
 			if ( zone != null && !zone.Contains( p.WorldPosition ) ) LockUp( p );   // just connected, the jail moved, or they found a way out
-			var text = $"JAIL {Span( term.Seconds )}";
+			var text = Lang.Msg( "JAIL {0}", Lang.Phrase( Span( term.Seconds ) ) );
 			if ( _plaque.ContainsKey( p.SteamId ) && _plaque[p.SteamId] == text ) continue;
 			_plaque[p.SteamId] = text;
 			SetStatus( p, "jail", text, Accent, "lock" );
@@ -187,7 +187,7 @@ public class Jail : RustPlugin
 		// taken from inside the jail's own wall: they may walk out
 		var zone = FindZone( "jail" );
 		if ( zone != null && zone.Contains( back ) ) zone.Allow( p, true );
-		Notify( p, new PluginNotice { Id = "jail", Title = "You are free", Icon = "lock_open", Color = Green, Seconds = 6, Sound = "plugin_unlock" } );
+		Notify( p, new PluginNotice { Id = "jail", Title = /*lang*/ "You are free", Icon = "lock_open", Color = Green, Seconds = 6, Sound = "plugin_unlock" } );
 	}
 
 	/// <summary>Gives back what they carried when they died in jail, once.</summary>
@@ -201,19 +201,19 @@ public class Jail : RustPlugin
 
 	void Sentence( RustPlayer admin, RustPlayer p, int minutes, string reason )
 	{
-		if ( p != admin && IsAdmin( p ) && !AdminMenu.IsOwnerConnection( admin.Network.Owner ) ) { Reply( admin, "Admins are out of reach." ); return; }
+		if ( p != admin && IsAdmin( p ) && !AdminMenu.IsOwnerConnection( admin.Network.Owner ) ) { Reply( admin, /*lang*/ "Admins are out of reach." ); return; }
 		var term = InJail( p ) ? _data.Prisoners[p.SteamId] : new JailTerm { Return = p.WorldPosition, Wipe = Wipe() };   // a second sentence keeps the way back
 		term.Name = Plain( p.DisplayName );
 		term.Seconds = minutes * 60f;
-		term.Reason = reason == "" ? "No reason given" : reason;
+		term.Reason = reason == "" ? /*lang*/ "No reason given" : reason;
 		term.By = Plain( admin.DisplayName );
 		_data.Prisoners[p.SteamId] = term;
 		SaveData( _data );
-		Puts( $"{term.Name} ({p.SteamId}) jailed {minutes} min by {term.By}: {term.Reason}" );
+		Puts( $"{term.Name} ({p.SteamId}) jailed {minutes} min by {term.By}: {Lang.Plain( term.Reason )}" );
 		CloseBox( p );
 		if ( !p.IsDead ) LockUp( p );
-		Notify( p, new PluginNotice { Id = "jail", Title = $"Jailed for {minutes} min", Text = $"{term.Reason}. Only time online counts.", Icon = "lock", Color = Red, Seconds = 12, Sound = "plugin_slam" } );
-		Broadcast( $"<b>{term.Name}</b> is in jail for {minutes} min: {term.Reason}" );
+		Notify( p, new PluginNotice { Id = "jail", Title = Lang.Msg( "Jailed for {0} min", minutes ), Text = Lang.Msg( "{0}. Only time online counts.", Lang.Phrase( term.Reason ) ), Icon = "lock", Color = Red, Seconds = 12, Sound = "plugin_slam" } );
+		Broadcast( Lang.Msg( "<b>{0}</b> is in jail for {1} min: {2}", term.Name, minutes, Lang.Phrase( term.Reason ) ) );
 	}
 
 	public override void OnPlayerConnected( RustPlayer player )
@@ -275,14 +275,14 @@ public class Jail : RustPlugin
 	{
 		if ( InJail( player ) ) return false;
 		if ( !_data.Placed || IsAdmin( player ) || Meters( position, _data.Spot ) > _config.Radius + 5f ) return null;
-		Reply( player, "No building next to the jail." );
+		Reply( player, /*lang*/ "No building next to the jail." );
 		return false;
 	}
 
 	public override string CanRunCommand( RustPlayer player, string command, string[] args )
 	{
 		if ( !InJail( player ) || command == "jail" || _config.AllowedCommands.Contains( command ) ) return null;
-		return $"<color={Accent}>Jail</color>: no /{command} for {Span( _data.Prisoners[player.SteamId].Seconds )}.";
+		return Lang.Msg( "<color={0}>Jail</color>: no /{1} for {2}.", Accent, command, Lang.Phrase( Span( _data.Prisoners[player.SteamId].Seconds ) ) );
 	}
 
 	/// <summary>"jailed", SteamID: "yes", for a plugin that moves players.</summary>
@@ -295,8 +295,8 @@ public class Jail : RustPlugin
 		var p = cmd.Player;
 		if ( !IsAdmin( p ) )
 		{
-			if ( InJail( p ) ) Reply( p, $"{Span( _data.Prisoners[p.SteamId].Seconds )} left: {_data.Prisoners[p.SteamId].Reason}" );
-			else Reply( p, "Admins only." );
+			if ( InJail( p ) ) Reply( p, Lang.Msg( "{0} left: {1}", Lang.Phrase( Span( _data.Prisoners[p.SteamId].Seconds ) ), Lang.Phrase( _data.Prisoners[p.SteamId].Reason ) ) );
+			else Reply( p, /*lang*/ "Admins only." );
 			return;
 		}
 		var what = cmd.Arg( 0 );
@@ -310,27 +310,27 @@ public class Jail : RustPlugin
 
 	void PlaceHere( RustPlayer p )
 	{
-		if ( InJail( p ) ) { Reply( p, "You are in jail: release yourself first." ); return; }
+		if ( InJail( p ) ) { Reply( p, /*lang*/ "You are in jail: release yourself first." ); return; }
 		_data.Spot = p.WorldPosition;
 		_data.Placed = true;
 		SaveData( _data );
 		// a new zone rather than a moved one: whoever stands here now may walk out. A moment later: the old one is gone by then
 		RemoveZone( "jail" );
 		After( 0.2f, PlaceWall );
-		Reply( p, $"The jail is here ({MapCell( _data.Spot )}), {_config.Radius:0} m around you. You can walk out. <b>/jail</b> to fill it." );
+		Reply( p, Lang.Msg( "The jail is here ({0}), {1} m around you. You can walk out. <b>/jail</b> to fill it.", MapCell( _data.Spot ), _config.Radius.ToString( "0" ) ) );
 	}
 
 	/// <summary>/jail Bob 30 toxic chat, also what the window's button sends.</summary>
 	void JailPlayer( ChatCommand cmd )
 	{
 		var p = cmd.Player;
-		if ( !_data.Placed ) { Reply( p, "No jail yet: stand where it should be and type <b>/jail here</b>." ); return; }
+		if ( !_data.Placed ) { Reply( p, /*lang*/ "No jail yet: stand where it should be and type <b>/jail here</b>." ); return; }
 		var target = FindPlayer( cmd.Args[0] );
-		if ( target == null ) { Reply( p, $"No player called {Plain( cmd.Args[0] )} online." ); return; }
-		if ( Playing( target ) != "" ) { Reply( p, $"{Plain( target.DisplayName )} is in a mini-game ({Playing( target )}): wait for its end." ); return; }
-		if ( RoomOf( target ) != null ) { Reply( p, $"{Plain( target.DisplayName )} is in {RoomOf( target ).Title}: wait for their return." ); return; }
+		if ( target == null ) { Reply( p, Lang.Msg( "No player called {0} online.", Plain( cmd.Args[0] ) ) ); return; }
+		if ( Playing( target ) != "" ) { Reply( p, Lang.Msg( "{0} is in a mini-game ({1}): wait for its end.", Plain( target.DisplayName ), Lang.Phrase( Playing( target ) ) ) ); return; }
+		if ( RoomOf( target ) != null ) { Reply( p, Lang.Msg( "{0} is in {1}: wait for their return.", Plain( target.DisplayName ), Lang.Phrase( RoomOf( target ).Title ) ) ); return; }
 		var minutes = 0;
-		if ( !int.TryParse( cmd.Arg( 1 ), out minutes ) || minutes < 1 || minutes > _config.MaxMinutes ) { Reply( p, $"/jail player minutes reason, 1 to {_config.MaxMinutes} minutes" ); return; }
+		if ( !int.TryParse( cmd.Arg( 1 ), out minutes ) || minutes < 1 || minutes > _config.MaxMinutes ) { Reply( p, Lang.Msg( "/jail player minutes reason, 1 to {0} minutes", _config.MaxMinutes ) ); return; }
 		var reason = "";
 		for ( var i = 2; i < cmd.Args.Length; i++ ) reason += (i > 2 ? " " : "") + cmd.Args[i];
 		Sentence( p, target, minutes, Plain( reason ) );
@@ -342,12 +342,12 @@ public class Jail : RustPlugin
 		var id = "";
 		foreach ( var key in _data.Prisoners.Keys )
 			if ( who != "" && (key == who || string.Equals( _data.Prisoners[key].Name, who, StringComparison.OrdinalIgnoreCase )) ) id = key;
-		if ( id == "" ) { Reply( p, "No such prisoner." ); ListMenu( p ); return; }
+		if ( id == "" ) { Reply( p, /*lang*/ "No such prisoner." ); ListMenu( p ); return; }
 		var name = _data.Prisoners[id].Name;
 		_data.Prisoners[id].Seconds = 0f;   // offline or dead: sent back when they are there
 		SaveData( _data );
 		foreach ( var other in Players.ToList() ) if ( other.SteamId == id && !other.IsDead ) Free( other );
-		Reply( p, $"<b>{name}</b> is free." );
+		Reply( p, Lang.Msg( "<b>{0}</b> is free.", name ) );
 		ListMenu( p );
 	}
 
@@ -355,10 +355,10 @@ public class Jail : RustPlugin
 	{
 		var held = 0;
 		foreach ( var key in _data.Prisoners.Keys ) if ( _data.Prisoners[key].Seconds > 0f ) held++;
-		var menu = new PluginMenu { Title = "Jail", Icon = "lock", Color = Accent, KeepOpen = true };
-		menu.Tabs.Add( new PluginMenuButton { Label = "Jail a player", Icon = "gavel", Command = "/jail", Selected = tab == "new" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = $"Prisoners ({held})", Icon = "group", Command = "/jail list", Selected = tab == "list" } );
-		menu.Footer = _data.Placed ? $"The jail is in {MapCell( _data.Spot )}. /jail here moves it where you stand." : "No jail yet: stand where it should be and type /jail here.";
+		var menu = new PluginMenu { Title = /*lang*/ "Jail", Icon = "lock", Color = Accent, KeepOpen = true };
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Jail a player", Icon = "gavel", Command = "/jail", Selected = tab == "new" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = Lang.Msg( "Prisoners ({0})", held ), Icon = "group", Command = "/jail list", Selected = tab == "list" } );
+		menu.Footer = _data.Placed ? Lang.Msg( "The jail is in {0}. /jail here moves it where you stand.", MapCell( _data.Spot ) ) : /*lang*/ "No jail yet: stand where it should be and type /jail here.";
 		return menu;
 	}
 
@@ -368,17 +368,17 @@ public class Jail : RustPlugin
 		var menu = Window( "new" );
 		if ( !_data.Placed )
 		{
-			menu.Buttons.Add( new PluginMenuButton { Label = "Put the jail here", Description = $"{_config.Radius:0} m around where you stand", Icon = "my_location", Command = "/jail here" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Put the jail here", Description = Lang.Msg( "{0} m around where you stand", _config.Radius.ToString( "0" ) ), Icon = "my_location", Command = "/jail here" } );
 			menu.KeepOpen = false;
 			ShowMenu( p, menu );
 			return;
 		}
 		menu.Search = true;
-		menu.Fields.Add( new PluginMenuField { Id = "minutes", Label = "Minutes", Hint = "Online time", Type = "slider", Min = 5, Max = Math.Max( 5, Math.Min( 240, _config.MaxMinutes ) ), Step = 5, Value = "15" } );
-		menu.Fields.Add( new PluginMenuField { Id = "reason", Label = "Reason", Placeholder = "Toxic chat" } );
-		if ( picked != null ) menu.Buttons.Add( new PluginMenuButton { Label = $"Jail <b>{Plain( picked.DisplayName )}</b>", Icon = "lock", Color = Red, Group = "Ready", Command = "/jail " + picked.SteamId + " {minutes} {reason}" } );
+		menu.Fields.Add( new PluginMenuField { Id = "minutes", Label = /*lang*/ "Minutes", Hint = /*lang*/ "Online time", Type = "slider", Min = 5, Max = Math.Max( 5, Math.Min( 240, _config.MaxMinutes ) ), Step = 5, Value = "15" } );
+		menu.Fields.Add( new PluginMenuField { Id = "reason", Label = /*lang*/ "Reason", Placeholder = /*lang*/ "Toxic chat" } );
+		if ( picked != null ) menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "Jail <b>{0}</b>", Plain( picked.DisplayName ) ), Icon = "lock", Color = Red, Group = /*lang*/ "Ready", Command = "/jail " + picked.SteamId + " {minutes} {reason}" } );
 		foreach ( var other in Players )
-			menu.Buttons.Add( new PluginMenuButton { Label = Plain( other.DisplayName ), Icon = InJail( other ) ? "lock" : "person", Group = "Player", Command = $"/jail pick {other.SteamId}", Selected = other == picked } );
+			menu.Buttons.Add( new PluginMenuButton { Label = Plain( other.DisplayName ), Icon = InJail( other ) ? "lock" : "person", Group = /*lang*/ "Player", Command = $"/jail pick {other.SteamId}", Selected = other == picked } );
 		ShowMenu( p, menu );
 	}
 
@@ -391,11 +391,11 @@ public class Jail : RustPlugin
 		{
 			var term = _data.Prisoners[id];
 			if ( term.Seconds <= 0f ) continue;
-			var away = online.Contains( id ) ? "" : "  <color=#888888>offline</color>";
-			menu.Buttons.Add( new PluginMenuButton { Label = $"<b>{term.Name}</b>{away}", Description = $"{term.Reason}, by {term.By}", Icon = "person", Note = $"{Span( term.Seconds )} left" } );
-			menu.Buttons.Add( new PluginMenuButton { Label = $"Release {term.Name}", Icon = "lock_open", Color = Green, Command = $"/jail release {id}" } );
+			var away = online.Contains( id ) ? "" : /*lang*/ "  <color=#888888>offline</color>";
+			menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "<b>{0}</b>{1}", term.Name, Lang.Phrase( away ) ), Description = Lang.Msg( "{0}, by {1}", Lang.Phrase( term.Reason ), term.By ), Icon = "person", Note = Lang.Msg( "{0} left", Lang.Phrase( Span( term.Seconds ) ) ) } );
+			menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "Release {0}", term.Name ), Icon = "lock_open", Color = Green, Command = $"/jail release {id}" } );
 		}
-		if ( menu.Buttons.Count == 0 ) menu.Text = "Nobody is in jail.";
+		if ( menu.Buttons.Count == 0 ) menu.Text = /*lang*/ "Nobody is in jail.";
 		ShowMenu( p, menu );
 	}
 }

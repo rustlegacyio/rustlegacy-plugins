@@ -27,7 +27,7 @@ public class VotesConfig
 	public int KickMinPlayers { get; set; } = 6;
 	public int KickedMinutes { get; set; } = 10;
 	/// <summary>Letters, digits and spaces only.</summary>
-	public List<string> KickReasons { get; set; } = new List<string> { "Cheating", "Toxic chat", "Griefing", "Spam" };
+	public List<string> KickReasons { get; set; } = new List<string> { /*lang*/ "Cheating", /*lang*/ "Toxic chat", /*lang*/ "Griefing", /*lang*/ "Spam" };
 	/// <summary>Minutes between two votes, whoever asks.</summary>
 	public float BreakMinutes { get; set; } = 2f;
 	/// <summary>Minutes before the same player can start another vote, then another kick vote.</summary>
@@ -69,9 +69,9 @@ public class Votes : RustPlugin
 	/// <summary>SteamID → RealTime they may come back.</summary>
 	readonly Dictionary<string, float> _kicked = new Dictionary<string, float>();
 
-	public override string Description => "Vote to skip the night, stop the rain or kick a player. /vote";
+	public override string Description => /*lang*/ "Vote to skip the night, stop the rain or kick a player. /vote";
 
-	public override string TileNote( RustPlayer player ) => _poll != null ? "Vote now" : "";
+	public override string TileNote( RustPlayer player ) => _poll != null ? /*lang*/ "Vote now" : "";
 
 	public override void OnLoaded()
 	{
@@ -79,8 +79,8 @@ public class Votes : RustPlugin
 		_config.Seconds = Math.Max( 15, Math.Min( 300, _config.Seconds ) );
 		_config.MorningHour = Math.Max( 6f, Math.Min( 17f, _config.MorningHour ) );
 		_wasNight = IsNight();
-		AddCommand( "vote", OnCommand, "Vote, or start a vote", false, "1-4 | night | rain | kick" );
-		AddTile( new PluginTile { Label = "Votes", Command = "/vote", Icon = "how_to_vote", Category = "Bases and friends", Description = "Skip the night, stop the rain, kick" } );
+		AddCommand( "vote", OnCommand, /*lang*/ "Vote, or start a vote", false, "1-4 | night | rain | kick" );
+		AddTile( new PluginTile { Label = /*lang*/ "Votes", Command = "/vote", Icon = "how_to_vote", Category = "Bases and friends", Description = /*lang*/ "Skip the night, stop the rain, kick" } );
 		Every( 2f, Tick );
 	}
 
@@ -95,7 +95,7 @@ public class Votes : RustPlugin
 	{
 		if ( c.IsAdmin || !_kicked.ContainsKey( c.SteamId ) ) return null;
 		var left = _kicked[c.SteamId] - RealTime.Now;
-		if ( left > 0f ) return $"Kicked by a vote. Come back in {(int)(left / 60f) + 1} min.";
+		if ( left > 0f ) return Lang.Msg( "Kicked by a vote. Come back in {0} min.", (int)(left / 60f) + 1 );
 		_kicked.Remove( c.SteamId );
 		return null;
 	}
@@ -127,19 +127,19 @@ public class Votes : RustPlugin
 	{
 		if ( poll.Answers.Count == 0 )
 		{
-			poll.Answers.Add( "Yes" );
-			poll.Answers.Add( "No" );
+			poll.Answers.Add( /*lang*/ "Yes" );
+			poll.Answers.Add( /*lang*/ "No" );
 			if ( by != null ) poll.Ballots[by.SteamId] = 0;   // who asks wants it
 		}
 		poll.Ends = RealTime.Now + _config.Seconds;
 		_poll = poll;
 		Hurry();
 		Cards();
-		var asked = by != null ? $"Asked by {Plain( by.DisplayName, 32 )}" : "";
+		var asked = by != null ? Lang.Msg( "Asked by {0}", Plain( by.DisplayName, 32 ) ) : "";
 		foreach ( var p in Players )
 		{
 			var notice = new PluginNotice { Id = "vote", Title = poll.Question, Icon = poll.Icon, Color = Accent, Seconds = 6, Sound = "plugin_gong" };
-			if ( poll.Ballots.ContainsKey( p.SteamId ) ) notice.Text = "You voted " + poll.Answers[poll.Ballots[p.SteamId]];
+			if ( poll.Ballots.ContainsKey( p.SteamId ) ) notice.Text = Lang.Msg( "You voted {0}", Lang.Phrase( poll.Answers[poll.Ballots[p.SteamId]] ) );
 			else if ( poll.Answers.Count == 2 )
 			{
 				notice.Text = asked;
@@ -149,7 +149,7 @@ public class Votes : RustPlugin
 				notice.Refuse = "/vote 2";
 				notice.RefuseText = poll.Answers[1];
 			}
-			else notice.Text = "<b>/vote</b> to answer";
+			else notice.Text = /*lang*/ "<b>/vote</b> to answer";
 			Notify( p, notice );
 		}
 	}
@@ -175,12 +175,12 @@ public class Votes : RustPlugin
 		var rows = new List<string>();
 		for ( var i = 0; i < _poll.Answers.Count; i++ )
 		{
-			var row = $"/vote {i + 1}  {_poll.Answers[i]}";
-			rows.Add( (mine == i ? $"<color={Accent}><b>{row}</b></color>" : row) + $"|<b>{counts[i]}</b>" );
+			var row = Lang.Msg( "{0}  {1}", $"/vote {i + 1}", Lang.Phrase( _poll.Answers[i] ) );
+			rows.Add( $"{(mine == i ? Lang.Msg( "<color={0}><b>{1}</b></color>", Accent, row ) : row)}|<b>{counts[i]}</b>" );
 		}
-		if ( needed > 0 ) rows.Add( $"<color=#aaaaaa>Yes needed</color>|<color=#aaaaaa>{needed}</color>" );
+		if ( needed > 0 ) rows.Add( $"{Lang.Msg( "<color=#aaaaaa>Yes needed</color>" )}|<color=#aaaaaa>{needed}</color>" );
 		SetHud( p, "vote", new PluginHudBlock { X = 100, Y = 38, Look = "card", Row = true, Icon = _poll.Icon, IconSize = 22, Color = Accent,
-			Text = "<b>" + _poll.Question + "</b>  {time}", Rows = rows, Countdown = Math.Max( 1f, _poll.Ends - RealTime.Now ) } );
+			Text = Lang.Msg( "<b>{0}</b>  {time}", Lang.Phrase( _poll.Question ) ), Rows = rows, Countdown = Math.Max( 1f, _poll.Ends - RealTime.Now ) } );
 	}
 
 	void Tick()
@@ -202,22 +202,26 @@ public class Votes : RustPlugin
 		var passed = true;
 		if ( poll.Kind == "ask" )
 		{
-			for ( var i = 0; i < poll.Answers.Count; i++ ) result += (i > 0 ? ", " : "") + $"{poll.Answers[i]} <b>{counts[i]}</b>";
+			for ( var i = 0; i < poll.Answers.Count; i++ )
+			{
+				var line = Lang.Msg( "{0} <b>{1}</b>", Lang.Phrase( poll.Answers[i] ), counts[i] );
+				result = i > 0 ? Lang.Msg( "{0}, {1}", result, line ) : line;
+			}
 		}
 		else
 		{
 			passed = counts[0] > counts[1] && counts[0] >= needed;
-			result = $"{(passed ? "Passed" : "Refused")}: <b>{counts[0]}</b> Yes, <b>{counts[1]}</b> No";
-			if ( !passed && counts[0] > counts[1] ) result += $", {needed} Yes needed";
+			result = passed ? Lang.Msg( "Passed: <b>{0}</b> Yes, <b>{1}</b> No", counts[0], counts[1] ) : Lang.Msg( "Refused: <b>{0}</b> Yes, <b>{1}</b> No", counts[0], counts[1] );
+			if ( !passed && counts[0] > counts[1] ) result = Lang.Msg( "{0}, {1} Yes needed", Lang.Phrase( result ), needed );
 		}
 		Stop();
 		if ( passed )
 		{
 			var off = Apply( poll );
-			if ( off != "" ) { Broadcast( $"{poll.Question} {off}" ); return; }
+			if ( off != "" ) { Broadcast( Lang.Msg( "{0} {1}", Lang.Phrase( poll.Question ), Lang.Phrase( off ) ) ); return; }
 		}
 		NotifyAll( new PluginNotice { Id = "vote", Title = poll.Question, Text = result, Icon = poll.Icon, Color = passed ? Green : Red, Seconds = 8, Sound = passed ? "plugin_win" : "plugin_lose" } );
-		Broadcast( $"{poll.Question} {result}" );
+		Broadcast( Lang.Msg( "{0} {1}", Lang.Phrase( poll.Question ), Lang.Phrase( result ) ) );
 	}
 
 	void Stop()
@@ -232,22 +236,22 @@ public class Votes : RustPlugin
 	{
 		if ( poll.Kind == "night" )
 		{
-			if ( !IsNight() ) return "No need any more.";   // the sun rose meanwhile: never back in time
+			if ( !IsNight() ) return /*lang*/ "No need any more.";   // the sun rose meanwhile: never back in time
 			SetHour( _config.MorningHour );
 		}
 		else if ( poll.Kind == "rain" )
 		{
-			if ( Weather == "clear" ) return "No need any more.";
+			if ( Weather == "clear" ) return /*lang*/ "No need any more.";
 			SetWeather( "clear" );
 		}
 		else if ( poll.Kind == "kick" )
 		{
 			// the raid may have started during the vote: kicking the defender would win it
 			var raid = CallPlugin( "RaidBlock", "blocked", poll.TargetId );
-			if ( raid != null && raid != "0" ) return "Not kicked: a raid is going on around them.";
+			if ( raid != null && raid != "0" ) return /*lang*/ "Not kicked: a raid is going on around them.";
 			RustPlayer target = null;
 			foreach ( var p in Players ) if ( p.SteamId == poll.TargetId ) target = p;
-			if ( target != null && !Kick( target, $"Kicked by a vote: {poll.Reason}. Come back in {_config.KickedMinutes} min." ) ) return "Not kicked: they are an admin.";   // made an admin meanwhile
+			if ( target != null && !Kick( target, Lang.Msg( "Kicked by a vote: {0}. Come back in {1} min.", Lang.Phrase( poll.Reason ), _config.KickedMinutes ) ) ) return /*lang*/ "Not kicked: they are an admin.";   // made an admin meanwhile
 			_kicked[poll.TargetId] = RealTime.Now + _config.KickedMinutes * 60f;
 			Puts( $"{poll.TargetName} ({poll.TargetId}) kicked by a vote: {poll.Reason}" );
 		}
@@ -265,7 +269,7 @@ public class Votes : RustPlugin
 		else if ( what == "cancel" && IsAdmin( p ) )
 		{
 			if ( _poll == null ) return;
-			Broadcast( $"{_poll.Question} Cancelled." );
+			Broadcast( Lang.Msg( "{0} Cancelled.", Lang.Phrase( _poll.Question ) ) );
 			Stop();
 			CloseMenu( p );
 		}
@@ -274,26 +278,26 @@ public class Votes : RustPlugin
 		else if ( what == "night" || what == "rain" || what == "kick" )
 		{
 			var closed = Closed( what );
-			if ( closed != "" ) Reply( p, closed + "." );
+			if ( closed != "" ) Reply( p, Lang.Msg( "{0}.", Lang.Phrase( closed ) ) );
 			else if ( what == "kick" ) AskKick( cmd );
 			else if ( !Ready( p, what, what ) ) return;
-			else Start( what == "night" ? NightPoll() : new VotesPoll { Kind = "rain", Question = "Stop the rain?", Icon = "umbrella" }, p );
+			else Start( what == "night" ? NightPoll() : new VotesPoll { Kind = "rain", Question = /*lang*/ "Stop the rain?", Icon = "umbrella" }, p );
 		}
 		else Menu( p );
 	}
 
-	VotesPoll NightPoll() => new VotesPoll { Kind = "night", Question = "Skip the night?", Icon = "wb_sunny" };
+	VotesPoll NightPoll() => new VotesPoll { Kind = "night", Question = /*lang*/ "Skip the night?", Icon = "wb_sunny" };
 
 	void Ballot( RustPlayer p, int answer )
 	{
-		if ( _poll == null ) { Reply( p, "No vote now. <b>/vote</b> starts one." ); return; }
+		if ( _poll == null ) { Reply( p, /*lang*/ "No vote now. <b>/vote</b> starts one." ); return; }
 		if ( answer < 0 || answer >= _poll.Answers.Count ) { Reply( p, $"/vote 1 to {_poll.Answers.Count}" ); return; }
 		if ( !_poll.Ballots.ContainsKey( p.SteamId ) || _poll.Ballots[p.SteamId] != answer )
 		{
 			_poll.Ballots[p.SteamId] = answer;
 			_changed = true;
 			Hurry();
-			Reply( p, $"You voted <b>{_poll.Answers[answer]}</b>." );
+			Reply( p, Lang.Msg( "You voted <b>{0}</b>.", Lang.Phrase( _poll.Answers[answer] ) ) );
 		}
 		PollMenu( p, true );   // typed in the chat: no window in their face
 	}
@@ -301,10 +305,10 @@ public class Votes : RustPlugin
 	/// <summary>Why this vote cannot start now, "" when it can (waits aside).</summary>
 	string Closed( string kind )
 	{
-		if ( kind == "night" ) return !_config.NightVote ? "Off on this server" : IsNight() ? "" : "It is day";
-		if ( kind == "rain" ) return !_config.RainVote ? "Off on this server" : Weather != "clear" ? "" : "The sky is clear";
-		if ( !_config.KickVote ) return "Off on this server";
-		return PlayerCount >= _config.KickMinPlayers ? "" : $"{_config.KickMinPlayers} players online needed";
+		if ( kind == "night" ) return !_config.NightVote ? /*lang*/ "Off on this server" : IsNight() ? "" : /*lang*/ "It is day";
+		if ( kind == "rain" ) return !_config.RainVote ? /*lang*/ "Off on this server" : Weather != "clear" ? "" : /*lang*/ "The sky is clear";
+		if ( !_config.KickVote ) return /*lang*/ "Off on this server";
+		return PlayerCount >= _config.KickMinPlayers ? "" : Lang.Msg( "{0} players online needed", _config.KickMinPlayers );
 	}
 
 	/// <summary>Seconds before this can start again, 0: now.</summary>
@@ -322,7 +326,7 @@ public class Votes : RustPlugin
 	bool Ready( RustPlayer p, string kind, string same )
 	{
 		var wait = WaitFor( p, kind, same );
-		if ( wait > 0f ) { Reply( p, $"You can ask that in {(int)(wait / 60f) + 1} min." ); return false; }
+		if ( wait > 0f ) { Reply( p, Lang.Msg( "You can ask that in {0} min.", (int)(wait / 60f) + 1 ) ); return false; }
 		_wait[p.SteamId] = RealTime.Now + _config.CooldownMinutes * 60f;
 		if ( kind == "kick" ) _wait["kicks by " + p.SteamId] = RealTime.Now + _config.KickCooldownMinutes * 60f;
 		_wait[same] = RealTime.Now + _config.SameVoteMinutes * 60f;
@@ -334,19 +338,19 @@ public class Votes : RustPlugin
 	{
 		var p = cmd.Player;
 		var target = cmd.Arg( 1 ) != "" ? FindPlayer( cmd.Args[1] ) : null;
-		if ( cmd.Arg( 1 ) != "" && target == null ) Reply( p, "No such player." );
+		if ( cmd.Arg( 1 ) != "" && target == null ) Reply( p, /*lang*/ "No such player." );
 		var typed = "";
 		for ( var i = 2; i < cmd.Args.Length; i++ ) typed += (i > 2 ? " " : "") + cmd.Args[i];
 		var reason = "";
 		foreach ( var r in _config.KickReasons ) if ( string.Equals( r, typed, StringComparison.OrdinalIgnoreCase ) ) reason = r;
 		if ( target == null || reason == "" ) { KickMenu( p, target ); return; }
-		if ( target == p ) { Reply( p, "Not yourself." ); return; }
-		if ( IsAdmin( target ) ) { Reply( p, "Admins cannot be kicked." ); return; }
+		if ( target == p ) { Reply( p, /*lang*/ "Not yourself." ); return; }
+		if ( IsAdmin( target ) ) { Reply( p, /*lang*/ "Admins cannot be kicked." ); return; }
 		var raid = CallPlugin( "RaidBlock", "blocked", target.SteamId );
-		if ( raid != null && raid != "0" ) { Reply( p, "Not now: there is a raid around that player." ); return; }
+		if ( raid != null && raid != "0" ) { Reply( p, /*lang*/ "Not now: there is a raid around that player." ); return; }
 		if ( !Ready( p, "kick", "kick " + target.SteamId ) ) return;
 		var name = Plain( target.DisplayName, 24 );
-		Start( new VotesPoll { Kind = "kick", Question = $"Kick {name}? ({reason})", Icon = "gavel", TargetId = target.SteamId, TargetName = name, Reason = reason }, p );
+		Start( new VotesPoll { Kind = "kick", Question = Lang.Msg( "Kick {0}? ({1})", name, Lang.Phrase( reason ) ), Icon = "gavel", TargetId = target.SteamId, TargetName = name, Reason = reason }, p );
 	}
 
 	/// <summary>/vote ask: the form; its button sends the question and the four answers, the last two maybe empty.</summary>
@@ -361,7 +365,7 @@ public class Votes : RustPlugin
 		}
 		if ( question == "" || poll.Answers.Count < 2 )
 		{
-			if ( cmd.Args.Length > 1 ) Reply( cmd.Player, "A question and at least two answers." );
+			if ( cmd.Args.Length > 1 ) Reply( cmd.Player, /*lang*/ "A question and at least two answers." );
 			QuestionMenu( cmd.Player );
 			return;
 		}
@@ -380,11 +384,11 @@ public class Votes : RustPlugin
 
 	void Menu( RustPlayer p )
 	{
-		var menu = new PluginMenu { Title = "Votes", Icon = "how_to_vote", Color = Accent, Text = $"A vote lasts {_config.Seconds} seconds, less once everyone has voted." };
-		if ( _config.NightVote ) menu.Buttons.Add( Choice( p, "night", "Skip the night", "The sun comes up at once", "wb_sunny" ) );
-		if ( _config.RainVote ) menu.Buttons.Add( Choice( p, "rain", "Stop the rain", "The sky clears in two minutes", "umbrella" ) );
-		if ( _config.KickVote ) menu.Buttons.Add( Choice( p, "kick", "Kick a player", $"Out for {_config.KickedMinutes} minutes", "gavel" ) );
-		if ( IsAdmin( p ) ) menu.Buttons.Add( new PluginMenuButton { Label = "Ask a question", Description = "Your own, with 2 to 4 answers", Icon = "edit", Command = "/vote ask", Note = "Admin" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Votes", Icon = "how_to_vote", Color = Accent, Text = Lang.Msg( "A vote lasts {0} seconds, less once everyone has voted.", _config.Seconds ) };
+		if ( _config.NightVote ) menu.Buttons.Add( Choice( p, "night", /*lang*/ "Skip the night", /*lang*/ "The sun comes up at once", "wb_sunny" ) );
+		if ( _config.RainVote ) menu.Buttons.Add( Choice( p, "rain", /*lang*/ "Stop the rain", /*lang*/ "The sky clears in two minutes", "umbrella" ) );
+		if ( _config.KickVote ) menu.Buttons.Add( Choice( p, "kick", /*lang*/ "Kick a player", Lang.Msg( "Out for {0} minutes", _config.KickedMinutes ), "gavel" ) );
+		if ( IsAdmin( p ) ) menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Ask a question", Description = /*lang*/ "Your own, with 2 to 4 answers", Icon = "edit", Command = "/vote ask", Note = /*lang*/ "Admin" } );
 		ShowMenu( p, menu );
 	}
 
@@ -402,45 +406,45 @@ public class Votes : RustPlugin
 		var counts = Counts();
 		var total = 0;
 		foreach ( var count in counts ) total += count;
-		var menu = new PluginMenu { Title = "Vote", Icon = _poll.Icon, Color = Accent, Text = $"<b>{_poll.Question}</b>", KeepOpen = true, Refresh = refresh };
-		menu.Stats.Add( new PluginMenuStat { Label = "Time left", Value = $"{(int)Math.Max( 0f, _poll.Ends - RealTime.Now )} s", Icon = "timer" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Votes", Value = $"{total} / {PlayerCount}", Icon = "group" } );
-		if ( Needed() > 0 ) menu.Stats.Add( new PluginMenuStat { Label = "Yes needed", Value = Needed().ToString(), Icon = "flag" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Vote", Icon = _poll.Icon, Color = Accent, Text = Lang.Msg( "<b>{0}</b>", Lang.Phrase( _poll.Question ) ), KeepOpen = true, Refresh = refresh };
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Time left", Value = $"{(int)Math.Max( 0f, _poll.Ends - RealTime.Now )} s", Icon = "timer" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Votes", Value = $"{total} / {PlayerCount}", Icon = "group" } );
+		if ( Needed() > 0 ) menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Yes needed", Value = Needed().ToString(), Icon = "flag" } );
 		for ( var i = 0; i < _poll.Answers.Count; i++ )
 		{
 			var mine = _poll.Ballots.ContainsKey( p.SteamId ) && _poll.Ballots[p.SteamId] == i;
 			var share = total > 0 ? (float)counts[i] / total : 0f;
-			menu.Buttons.Add( new PluginMenuButton { Label = _poll.Answers[i], Description = mine ? "Your vote" : "Click to vote", Command = $"/vote {i + 1}", Selected = mine,
+			menu.Buttons.Add( new PluginMenuButton { Label = _poll.Answers[i], Description = mine ? /*lang*/ "Your vote" : /*lang*/ "Click to vote", Command = $"/vote {i + 1}", Selected = mine,
 				Bar = share, Note = $"{counts[i]} · {(int)(share * 100f + 0.5f)}%" } );
 		}
-		menu.Buttons.Add( new PluginMenuButton { Label = "Refresh", Icon = "refresh", Command = "/vote" } );
-		if ( IsAdmin( p ) ) menu.Buttons.Add( new PluginMenuButton { Label = "Cancel the vote", Icon = "close", Command = "/vote cancel" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Refresh", Icon = "refresh", Command = "/vote" } );
+		if ( IsAdmin( p ) ) menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Cancel the vote", Icon = "close", Command = "/vote cancel" } );
 		ShowMenu( p, menu );
 	}
 
 	/// <summary>The reason, the player, then the button that names them.</summary>
 	void KickMenu( RustPlayer p, RustPlayer picked )
 	{
-		var menu = new PluginMenu { Title = "Kick vote", Icon = "gavel", Color = Red, KeepOpen = true, Search = true, Text = $"Needs {KickNeeded()} Yes. Out for {_config.KickedMinutes} minutes." };
-		menu.Fields.Add( new PluginMenuField { Id = "reason", Label = "Reason", Type = "choice", Options = _config.KickReasons, Value = _config.KickReasons.Count > 0 ? _config.KickReasons[0] : "" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Kick vote", Icon = "gavel", Color = Red, KeepOpen = true, Search = true, Text = Lang.Msg( "Needs {0} Yes. Out for {1} minutes.", KickNeeded(), _config.KickedMinutes ) };
+		menu.Fields.Add( new PluginMenuField { Id = "reason", Label = /*lang*/ "Reason", Type = "choice", Options = _config.KickReasons, Value = _config.KickReasons.Count > 0 ? _config.KickReasons[0] : "" } );
 		if ( picked != null && picked != p && !IsAdmin( picked ) )
-			menu.Buttons.Add( new PluginMenuButton { Label = $"Start the vote against <b>{Plain( picked.DisplayName, 32 )}</b>", Icon = "how_to_vote", Color = Red, Group = "Ready",
+			menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "Start the vote against <b>{0}</b>", Plain( picked.DisplayName, 32 ) ), Icon = "how_to_vote", Color = Red, Group = /*lang*/ "Ready",
 				Command = "/vote kick " + picked.SteamId + " {reason}" } );
 		foreach ( var other in Players )
 		{
 			if ( other == p || IsAdmin( other ) ) continue;
-			menu.Buttons.Add( new PluginMenuButton { Label = Plain( other.DisplayName, 32 ), Icon = "person", Group = "Player", Command = $"/vote kick {other.SteamId}", Selected = other == picked } );
+			menu.Buttons.Add( new PluginMenuButton { Label = Plain( other.DisplayName, 32 ), Icon = "person", Group = /*lang*/ "Player", Command = $"/vote kick {other.SteamId}", Selected = other == picked } );
 		}
 		ShowMenu( p, menu );
 	}
 
 	void QuestionMenu( RustPlayer p )
 	{
-		var menu = new PluginMenu { Title = "New question", Icon = "edit", Color = Accent };
-		menu.Fields.Add( new PluginMenuField { Id = "question", Label = "Question", Hint = "48 letters, the ? is added", Placeholder = "Wipe on Friday" } );
+		var menu = new PluginMenu { Title = /*lang*/ "New question", Icon = "edit", Color = Accent };
+		menu.Fields.Add( new PluginMenuField { Id = "question", Label = /*lang*/ "Question", Hint = /*lang*/ "48 letters, the ? is added", Placeholder = /*lang*/ "Wipe on Friday" } );
 		for ( var i = 1; i <= 4; i++ )
-			menu.Fields.Add( new PluginMenuField { Id = $"a{i}", Label = $"Answer {i}", Hint = i > 2 ? "Optional" : "", Value = i == 1 ? "Yes" : i == 2 ? "No" : "" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Start the vote", Icon = "how_to_vote", Command = "/vote ask {question} {a1} {a2} {a3} {a4}" } );
+			menu.Fields.Add( new PluginMenuField { Id = $"a{i}", Label = Lang.Msg( "Answer {0}", i ), Hint = i > 2 ? /*lang*/ "Optional" : "", Value = i == 1 ? "Yes" : i == 2 ? "No" : "" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Start the vote", Icon = "how_to_vote", Command = "/vote ask {question} {a1} {a2} {a3} {a4}" } );
 		ShowMenu( p, menu );
 	}
 }

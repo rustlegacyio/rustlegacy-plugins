@@ -53,6 +53,9 @@ public static class PluginRecipes
 	/// players (Archipelago) leaves the bots theirs.</summary>
 	public static bool GameKnows( int blueprintId ) => ItemDatabase.GameBlueprints.Any( b => b.BlueprintId == blueprintId && b.KnownByDefault );
 
+	/// <summary>A plugin wrote the recipe of this item.</summary>
+	public static bool Defines( ItemDefinition def ) => def is not null && _byId.Values.Any( b => b.Result == def );
+
 	public static void Define( PluginRecipe r )
 	{
 		if ( r is null ) return;

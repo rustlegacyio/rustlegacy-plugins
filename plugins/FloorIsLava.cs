@@ -59,14 +59,14 @@ public class LavaConfig
 	public int CratesPerRise { get; set; } = 5;
 	public List<LavaCrate> Loot { get; set; } = new List<LavaCrate>
 	{
-		new LavaCrate { Title = "MP5A4 crate", Model = "weaponlootbox", Weight = 2, Items = new List<LavaItem> { new LavaItem { Item = "MP5A4" }, new LavaItem { Item = "9mm Ammo", Amount = 40 } } },
-		new LavaCrate { Title = "Shotgun crate", Model = "weaponlootbox", Weight = 3, Items = new List<LavaItem> { new LavaItem { Item = "Shotgun" }, new LavaItem { Item = "Shotgun Shells", Amount = 16 } } },
-		new LavaCrate { Title = "P250 crate", Model = "weaponlootbox", Weight = 4, Items = new List<LavaItem> { new LavaItem { Item = "P250" }, new LavaItem { Item = "9mm Ammo", Amount = 30 } } },
-		new LavaCrate { Title = "Hunter's box", Model = "boxloot", Weight = 5, Items = new List<LavaItem> { new LavaItem { Item = "Hunting Bow" }, new LavaItem { Item = "Arrow", Amount = 15 }, new LavaItem { Item = "Bandage", Amount = 2 } } },
-		new LavaCrate { Title = "Ammo box", Model = "ammolootbox", Weight = 2, Items = new List<LavaItem> { new LavaItem { Item = "9mm Ammo", Amount = 40 }, new LavaItem { Item = "Shotgun Shells", Amount = 16 }, new LavaItem { Item = "F1 Grenade", Amount = 2 } } },
-		new LavaCrate { Title = "Medical box", Model = "medicallootbox", Weight = 5, Items = new List<LavaItem> { new LavaItem { Item = "Large Medkit" }, new LavaItem { Item = "Bandage", Amount = 3 } } },
-		new LavaCrate { Title = "Kevlar box", Model = "boxloot", Weight = 1, Items = new List<LavaItem> { new LavaItem { Item = "Kevlar Helmet" }, new LavaItem { Item = "Kevlar Vest" } } },
-		new LavaCrate { Title = "Leather box", Model = "boxloot", Weight = 3, Items = new List<LavaItem> { new LavaItem { Item = "Leather Helmet" }, new LavaItem { Item = "Leather Vest" }, new LavaItem { Item = "Leather Pants" }, new LavaItem { Item = "Leather Boots" } } },
+		new LavaCrate { Title = /*lang*/ "MP5A4 crate", Model = "weaponlootbox", Weight = 2, Items = new List<LavaItem> { new LavaItem { Item = "MP5A4" }, new LavaItem { Item = "9mm Ammo", Amount = 40 } } },
+		new LavaCrate { Title = /*lang*/ "Shotgun crate", Model = "weaponlootbox", Weight = 3, Items = new List<LavaItem> { new LavaItem { Item = "Shotgun" }, new LavaItem { Item = "Shotgun Shells", Amount = 16 } } },
+		new LavaCrate { Title = /*lang*/ "P250 crate", Model = "weaponlootbox", Weight = 4, Items = new List<LavaItem> { new LavaItem { Item = "P250" }, new LavaItem { Item = "9mm Ammo", Amount = 30 } } },
+		new LavaCrate { Title = /*lang*/ "Hunter's box", Model = "boxloot", Weight = 5, Items = new List<LavaItem> { new LavaItem { Item = "Hunting Bow" }, new LavaItem { Item = "Arrow", Amount = 15 }, new LavaItem { Item = "Bandage", Amount = 2 } } },
+		new LavaCrate { Title = /*lang*/ "Ammo box", Model = "ammolootbox", Weight = 2, Items = new List<LavaItem> { new LavaItem { Item = "9mm Ammo", Amount = 40 }, new LavaItem { Item = "Shotgun Shells", Amount = 16 }, new LavaItem { Item = "F1 Grenade", Amount = 2 } } },
+		new LavaCrate { Title = /*lang*/ "Medical box", Model = "medicallootbox", Weight = 5, Items = new List<LavaItem> { new LavaItem { Item = "Large Medkit" }, new LavaItem { Item = "Bandage", Amount = 3 } } },
+		new LavaCrate { Title = /*lang*/ "Kevlar box", Model = "boxloot", Weight = 1, Items = new List<LavaItem> { new LavaItem { Item = "Kevlar Helmet" }, new LavaItem { Item = "Kevlar Vest" } } },
+		new LavaCrate { Title = /*lang*/ "Leather box", Model = "boxloot", Weight = 3, Items = new List<LavaItem> { new LavaItem { Item = "Leather Helmet" }, new LavaItem { Item = "Leather Vest" }, new LavaItem { Item = "Leather Pants" }, new LavaItem { Item = "Leather Boots" } } },
 	};
 }
 
@@ -136,7 +136,7 @@ public class FloorIsLava : RustPlugin
 {
 	const string Accent = "#ff8a2a";
 	const string Danger = "#ff4b3a";
-	const string HillPlace = "Hill";
+	const string HillPlace = /*lang*/ "Hill";
 	/// <summary>Ground looked at in the field: it decides how far each rise goes.</summary>
 	const int Survey = 200;
 	/// <summary>Spots this near are tried for a way from one to the other.</summary>
@@ -149,7 +149,7 @@ public class FloorIsLava : RustPlugin
 	const int CratesShown = 5;
 	const float CrateMeters = 80f;
 
-	public override string Description => "Lava rises over the island and kills: climb, find crates on the way, the last one alive wins. /lava";
+	public override string Description => /*lang*/ "Lava rises over the island and kills: climb, find crates on the way, the last one alive wins. /lava";
 
 	LavaConfig _config;
 	readonly List<LavaMatch> _matches = new List<LavaMatch>();
@@ -172,7 +172,7 @@ public class FloorIsLava : RustPlugin
 			standing += Standing( m ).Count;
 			waiting += m.Queue.Count;
 		}
-		return waiting > 0 ? $"{waiting} waiting" : standing > 0 ? $"{standing} alive" : "";
+		return waiting > 0 ? Lang.Msg( "{0} waiting", waiting ) : standing > 0 ? Lang.Msg( "{0} alive", standing ) : "";
 	}
 
 	public override void OnLoaded()
@@ -184,15 +184,15 @@ public class FloorIsLava : RustPlugin
 		_config.Radius = Math.Clamp( _config.Radius, 40f, 400f );
 		_config.CalmSeconds = Math.Clamp( _config.CalmSeconds, WarningSeconds + 2f, 600f );
 		_config.RiseSeconds = Math.Clamp( _config.RiseSeconds, 5f, 600f );
-		AddCommand( "lava", OnCommand, "The Floor is Lava: climb, the last one alive wins", false, "join | leave" );
-		AddTile( new PluginTile { Label = "The Floor is Lava", Command = "/lava", Icon = "volcano", Category = "Play", Description = "The lava rises, the last one alive wins" } );
+		AddCommand( "lava", OnCommand, /*lang*/ "The Floor is Lava: climb, the last one alive wins", false, "join | leave" );
+		AddTile( new PluginTile { Label = /*lang*/ "The Floor is Lava", Command = "/lava", Icon = "volcano", Category = "Play", Description = /*lang*/ "The lava rises, the last one alive wins" } );
 		var fields = new List<PluginMenuField>();
 		fields.Add( PlaceField( Places(), "Random", false ) );
-		fields.Add( new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many fighters", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } );
+		fields.Add( new PluginMenuField { Id = "bots", Label = /*lang*/ "Bots", Hint = /*lang*/ "They join until there are this many fighters", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } );
 		fields.AddRange( SkyFields() );
 		ListGame( new PluginGameInfo
 		{
-			Title = "The Floor is Lava", Command = "lava", Icon = "volcano", Color = Accent, Description = "The lava rises step by step and kills. Climb, find weapons on the way, be the last one alive. You lose nothing.",
+			Title = /*lang*/ "The Floor is Lava", Command = "lava", Icon = "volcano", Color = Accent, Description = /*lang*/ "The lava rises step by step and kills. Climb, find weapons on the way, be the last one alive. You lose nothing.",
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = _config.Bots > 1 ? 1 : 2, MaxPlayers = _config.MaxPlayers,
 		} );
 		Every( 1f, Tick );
@@ -200,7 +200,7 @@ public class FloorIsLava : RustPlugin
 
 	float High( Vector3 at ) => at.z / 39.37f;
 	float Flat( Vector3 a, Vector3 b ) => a.WithZ( 0f ).Distance( b.WithZ( 0f ) ) / 39.37f;
-	string KillsOf( LavaPlayer f ) => f.Kills == 1 ? "1 kill" : $"{f.Kills} kills";
+	string KillsOf( LavaPlayer f ) => f.Kills == 1 ? /*lang*/ "1 kill" : Lang.Msg( "{0} kills", f.Kills );
 	/// <summary>Friends start with two; the server's number is for strangers.</summary>
 	int Needed( LavaMatch m ) => m.Fill > 1 ? 1 : m.Private ? 2 : _config.MinPlayers;
 	/// <summary>Players and bots.</summary>
@@ -274,8 +274,8 @@ public class FloorIsLava : RustPlugin
 		foreach ( var m in _matches )
 		{
 			var waits = m.Room == null;
-			list.Add( new PluginMatch { Id = m.Id, Mode = $"{_config.Steps} rises", Place = waits ? m.Place : $"{m.Place}, {MapCell( m.Center )}",
-				State = waits ? $"waiting {m.Queue.Count} / {Needed( m )}" : $"{Left( m )} / {m.Started} alive", Players = waits ? m.Queue.Count : m.In.Count, MaxPlayers = _config.MaxPlayers,
+			list.Add( new PluginMatch { Id = m.Id, Mode = Lang.Msg( "{0} rises", _config.Steps ), Place = waits ? m.Place : Lang.Msg( "{0}, {1}", Lang.Phrase( m.Place ), MapCell( m.Center ) ),
+				State = waits ? Lang.Msg( "waiting {0} / {1}", m.Queue.Count, Needed( m ) ) : Lang.Msg( "{0} / {1} alive", Left( m ), m.Started ), Players = waits ? m.Queue.Count : m.In.Count, MaxPlayers = _config.MaxPlayers,
 				Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Queue[0] == player.SteamId, Inside = MatchOf( player ) == m || m.Queue.Contains( player.SteamId ), Room = m.Room } );
 		}
 		return list;
@@ -305,15 +305,15 @@ public class FloorIsLava : RustPlugin
 		if ( m != null )
 		{
 			Leave( m, player );
-			Reply( player, "Back with your things." );
+			Reply( player, /*lang*/ "Back with your things." );
 			CheckLeft( m );
 		}
 		else if ( LeaveQueue( player.SteamId ) )
 		{
 			Lobby();
-			Reply( player, "You left the queue." );
+			Reply( player, /*lang*/ "You left the queue." );
 		}
-		else Reply( player, "You are not playing." );
+		else Reply( player, /*lang*/ "You are not playing." );
 	}
 
 	LavaMatch NewMatch()
@@ -344,7 +344,7 @@ public class FloorIsLava : RustPlugin
 		foreach ( var other in _matches ) if ( m == null && other.State == "wait" && !other.Private ) m = other;
 		if ( m == null )
 		{
-			if ( MatchOf( p ) != null ) { Reply( p, "A match is on." ); return; }
+			if ( MatchOf( p ) != null ) { Reply( p, /*lang*/ "A match is on." ); return; }
 			m = NewMatch();
 			m.Queue.Add( p.SteamId );
 		}
@@ -361,7 +361,7 @@ public class FloorIsLava : RustPlugin
 			End( m, null );
 			stopped = true;
 		}
-		if ( !stopped ) Reply( p, "No match now." );
+		if ( !stopped ) Reply( p, /*lang*/ "No match now." );
 	}
 
 	// ------------------------------------------------------------------ lobby
@@ -371,7 +371,7 @@ public class FloorIsLava : RustPlugin
 		var why = Refusal( p );
 		if ( why != "" ) { Reply( p, why ); return; }
 		m.Queue.Add( p.SteamId );
-		Reply( p, "You are in the queue. Go on with what you were doing: the match takes you when it starts." );
+		Reply( p, /*lang*/ "You are in the queue. Go on with what you were doing: the match takes you when it starts." );
 		if ( m.Queue.Count == 1 && !m.Private ) Invite( p, m );
 		Lobby();
 	}
@@ -412,7 +412,7 @@ public class FloorIsLava : RustPlugin
 			var enough = m.StartsAt > 0f;
 			StartCard( p, Held( m ) && m.Queue[0] == p.SteamId ? m.Queue.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "volcano", IconSize = 20, Row = true, Color = Accent,
-				Text = Held( m ) ? $"The Floor is Lava, private game: {m.Queue.Count} here" : enough ? "The Floor is Lava in <b>{time}</b>, " + (m.Queue.Count == 1 ? "1 player" : $"{m.Queue.Count} players") : $"The Floor is Lava: {m.Queue.Count} / {Needed( m )} players",
+				Text = Held( m ) ? Lang.Msg( "The Floor is Lava, private game: {0} here", m.Queue.Count ) : enough ? m.Queue.Count == 1 ? /*lang*/ "The Floor is Lava in <b>{time}</b>, 1 player" : Lang.Msg( "The Floor is Lava in <b>{time}</b>, {0} players", m.Queue.Count ) : Lang.Msg( "The Floor is Lava: {0} / {1} players", m.Queue.Count, Needed( m ) ),
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -432,10 +432,10 @@ public class FloorIsLava : RustPlugin
 	{
 		if ( RealTime.Now - _saidAt < 60f ) return;
 		_saidAt = RealTime.Now;
-		var text = $"<b>{by.DisplayName}</b> wants to play <color={Accent}>The Floor is Lava</color>.";
-		Broadcast( $"{text} <b>/lava join</b> to play." );
+		var text = Lang.Msg( "<b>{0}</b> wants to play <color={1}>The Floor is Lava</color>.", by.DisplayName, Accent );
+		Broadcast( Lang.Msg( "{0} <b>/lava join</b> to play.", Lang.Phrase( text ) ) );
 		foreach ( var p in Players )
-			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = "The Floor is Lava", Text = text, Icon = "volcano", Color = Accent, Seconds = 12f, Accept = $"/games join lava {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = /*lang*/ "The Floor is Lava", Text = text, Icon = "volcano", Color = Accent, Seconds = 12f, Accept = $"/games join lava {m.Id}", AcceptText = /*lang*/ "Join", RefuseText = /*lang*/ "Not now" } );
 	}
 
 	/// <summary>Why this player cannot come in now; "" when they can.</summary>
@@ -444,7 +444,7 @@ public class FloorIsLava : RustPlugin
 		var why = CannotPlay( p );
 		if ( why != "" ) return why;
 		var blocked = CallPlugin( "RaidBlock", "blocked", p.SteamId );
-		return blocked == null || blocked == "" || blocked == "0" ? "" : "Not during a raid.";
+		return blocked == null || blocked == "" || blocked == "0" ? "" : /*lang*/ "Not during a raid.";
 	}
 
 	// ------------------------------------------------------------------ the match
@@ -457,7 +457,7 @@ public class FloorIsLava : RustPlugin
 			if ( !m.Queue.Contains( p.SteamId ) ) continue;
 			var why = Refusal( p );
 			if ( why == "" ) ready.Add( p );
-			else Reply( p, $"The match starts without you. {why}" );
+			else Reply( p, Lang.Msg( "The match starts without you. {0}", Lang.Phrase( why ) ) );
 		}
 		var enough = ready.Count > 0 && (forced || ready.Count >= Needed( m ));
 		m.Queue.Clear();
@@ -466,7 +466,7 @@ public class FloorIsLava : RustPlugin
 		{
 			foreach ( var p in ready )
 			{
-				Reply( p, enough ? "No place was found. Try another one." : "Not enough players any more. You are still in the queue." );
+				Reply( p, enough ? /*lang*/ "No place was found. Try another one." : /*lang*/ "Not enough players any more. You are still in the queue." );
 				if ( !enough ) m.Queue.Add( p.SteamId );
 			}
 			if ( m.Queue.Count == 0 ) _matches.Remove( m );
@@ -478,7 +478,7 @@ public class FloorIsLava : RustPlugin
 		var taken = new List<Vector3>();
 		foreach ( var p in ready )
 		{
-			if ( !m.Room.Add( p, aside: true ) ) { Reply( p, "You cannot play now." ); continue; }   // the game keeps their things and gives them back
+			if ( !m.Room.Add( p, aside: true ) ) { Reply( p, /*lang*/ "You cannot play now." ); continue; }   // the game keeps their things and gives them back
 			CloseMenu( p );
 			m.In[p.SteamId] = new LavaPlayer { P = p };
 			p.Teleport( StartSpot( m, taken ) + Vector3.Up * 10f );
@@ -492,8 +492,8 @@ public class FloorIsLava : RustPlugin
 		m.Room.SetSea( m.Levels[0], 6f, lava: true );
 		m.Until = RealTime.Now + _config.CalmSeconds * 1.5f;
 		SpawnCrates( m, _config.Crates + _config.CratesPerPlayer * m.Started );
-		m.Room.NotifyAll( new PluginNotice { Id = "lava", Style = "banner", Place = "top", Title = "The Floor is Lava", Text = $"{(m.Started == 1 ? "1 player" : $"{m.Started} players")}{(m.Bots.Count == 1 ? ", 1 is a bot" : m.Bots.Count > 1 ? $", {m.Bots.Count} are bots" : "")}. Find a crate and climb: touching the lava kills. No fighting before it rises", Icon = "volcano", Color = Accent, Seconds = 7f, Sound = "plugin_horn" } );
-		if ( real > 1 && !m.Private ) Broadcast( $"<color={Accent}><b>The Floor is Lava</b></color> started in {MapCell( m.Center )} with {real} players. <b>/lava</b> to watch, <b>/lava join</b> for the next one." );
+		m.Room.NotifyAll( new PluginNotice { Id = "lava", Style = "banner", Place = "top", Title = /*lang*/ "The Floor is Lava", Text = Lang.Msg( "{0}{1}. Find a crate and climb: touching the lava kills. No fighting before it rises", m.Started == 1 ? Lang.Msg( "1 player" ) : Lang.Msg( "{0} players", m.Started ), m.Bots.Count == 1 ? Lang.Msg( ", 1 is a bot" ) : m.Bots.Count > 1 ? Lang.Msg( ", {0} are bots", m.Bots.Count ) : "" ), Icon = "volcano", Color = Accent, Seconds = 7f, Sound = "plugin_horn" } );
+		if ( real > 1 && !m.Private ) Broadcast( Lang.Msg( "<color={0}><b>The Floor is Lava</b></color> started in {1} with {2} players. <b>/lava</b> to watch, <b>/lava join</b> for the next one.", Accent, MapCell( m.Center ), real ) );
 	}
 
 	/// <summary>The room, its field and its wall. False: no place was found.</summary>
@@ -793,7 +793,7 @@ public class FloorIsLava : RustPlugin
 			if ( bot != null ) by = bot.DisplayName;
 		}
 		var icon = lava ? "volcano" : ItemImage( info.Weapon, true );
-		m.Room.NotifyAll( new PluginNotice { Style = "kill", Title = lava ? "The lava" : by != "" ? by : "Died", Icon = icon == "" ? "close" : icon, Text = victim, Color = Accent, Seconds = 5f } );
+		m.Room.NotifyAll( new PluginNotice { Style = "kill", Title = lava ? /*lang*/ "The lava" : by != "" ? by : /*lang*/ "Died", Icon = icon == "" ? "close" : icon, Text = victim, Color = Accent, Seconds = 5f } );
 	}
 
 	// ------------------------------------------------------------------ the clock
@@ -824,7 +824,7 @@ public class FloorIsLava : RustPlugin
 			var low = High( f.P.WorldPosition ) < Safe( m ) + 0.2f;
 			if ( low == f.Low ) continue;
 			f.Low = low;
-			if ( low ) SetStatus( f.P, "climb", "The next rise reaches you: climb", Danger, "volcano" );
+			if ( low ) SetStatus( f.P, "climb", /*lang*/ "The next rise reaches you: climb", Danger, "volcano" );
 			else RemoveStatus( f.P, "climb" );
 		}
 		foreach ( var b in m.Bots.Values ) if ( b.Body != null && b.Body.IsValid() ) Lead( m, b );
@@ -839,7 +839,7 @@ public class FloorIsLava : RustPlugin
 	{
 		m.Warned = true;
 		var up = (int)Math.Ceiling( Safe( m ) - m.Room.SeaLevel );
-		m.Room.NotifyAll( new PluginNotice { Id = "lava", Title = "The lava rises in {time}", Text = Endless( m ) ? "And it will not stop any more" : $"{up} m higher. The marker shows the high ground", Icon = "volcano", Color = Danger, Seconds = WarningSeconds, Progress = true, Sound = "plugin_alarm" } );
+		m.Room.NotifyAll( new PluginNotice { Id = "lava", Title = /*lang*/ "The lava rises in {time}", Text = Endless( m ) ? /*lang*/ "And it will not stop any more" : Lang.Msg( "{0} m higher. The marker shows the high ground", up ), Icon = "volcano", Color = Danger, Seconds = WarningSeconds, Progress = true, Sound = "plugin_alarm" } );
 	}
 
 	/// <summary>Wait, rise, wait... After the last step the lava rises for good: no match lasts for ever.</summary>
@@ -854,7 +854,7 @@ public class FloorIsLava : RustPlugin
 			return;
 		}
 		m.Step++;
-		if ( m.Step == 1 ) m.Room.NotifyAll( new PluginNotice { Id = "lava", Style = "banner", Place = "top", Title = "Fight", Text = "The lava is rising: be the last one alive", Icon = "volcano", Color = Danger, Seconds = 4f, Sound = "plugin_horn" } );
+		if ( m.Step == 1 ) m.Room.NotifyAll( new PluginNotice { Id = "lava", Style = "banner", Place = "top", Title = /*lang*/ "Fight", Text = /*lang*/ "The lava is rising: be the last one alive", Icon = "volcano", Color = Danger, Seconds = 4f, Sound = "plugin_horn" } );
 		var sea = m.Room.SeaLevel;
 		var to = Endless( m ) ? sea + 400f : m.Levels[m.Step];
 		var seconds = Endless( m ) ? 400f / LastRise : Math.Max( _config.RiseSeconds, (to - sea) / FastestRise );
@@ -867,7 +867,7 @@ public class FloorIsLava : RustPlugin
 	{
 		SetMinimap( p, new PluginMinimap { Meters = _config.Radius * 2.4f, Monuments = false, Beds = false } );
 		SetCompass( p, true );
-		SetMarker( p, "top", Top( m ) + Vector3.Up * 90f, "High ground", "landscape", Accent );
+		SetMarker( p, "top", Top( m ) + Vector3.Up * 90f, /*lang*/ "High ground", "landscape", Accent );
 		var before = _icons.ContainsKey( p.SteamId ) ? _icons[p.SteamId] : new List<string>();
 		var now = new List<string>();
 		var near = new List<ItemContainer>();
@@ -894,17 +894,17 @@ public class FloorIsLava : RustPlugin
 
 	void ShowCard( LavaMatch m, RustPlayer p )
 	{
-		var title = m.Rising && Endless( m ) ? "<b>The lava no longer stops</b>" : m.Rising ? "<b>Lava rising</b>  {time}" : Truce( m ) ? "<b>Truce until it rises</b>  {time}" : "<b>Next rise</b>  {time}";
-		var rows = new List<string> { $"Still alive|<color={Accent}>{Left( m )}</color>" };
-		rows.Add( Endless( m ) ? "Next level|no end" : $"Next level|+{(int)Math.Ceiling( Safe( m ) - m.Room.SeaLevel )} m" );
+		var title = m.Rising && Endless( m ) ? /*lang*/ "<b>The lava no longer stops</b>" : m.Rising ? /*lang*/ "<b>Lava rising</b>  {time}" : Truce( m ) ? /*lang*/ "<b>Truce until it rises</b>  {time}" : /*lang*/ "<b>Next rise</b>  {time}";
+		var rows = new List<string> { $"{Lang.Msg( "Still alive" )}|<color={Accent}>{Left( m )}</color>" };
+		rows.Add( Endless( m ) ? /*lang*/ "Next level|no end" : $"{Lang.Msg( "Next level" )}|{Lang.Msg( "+{0} m", (int)Math.Ceiling( Safe( m ) - m.Room.SeaLevel ) )}" );
 		if ( m.In.ContainsKey( p.SteamId ) )
 		{
 			var f = m.In[p.SteamId];
 			var above = (int)Math.Floor( High( p.WorldPosition ) - Safe( m ) );
-			if ( !f.Out ) rows.Add( above >= 0 ? $"You|<color=#4dff6a>{above} m above it</color>" : $"You|<color={Danger}>{-above} m too low</color>" );
-			rows.Add( $"Kills|{f.Kills}" );
+			if ( !f.Out ) rows.Add( above >= 0 ? $"{Lang.Msg( "You" )}|{Lang.Msg( "<color=#4dff6a>{0} m above it</color>", above )}" : $"{Lang.Msg( "You" )}|{Lang.Msg( "<color={0}>{1} m too low</color>", Danger, -above )}" );
+			rows.Add( $"{Lang.Msg( "Kills" )}|{f.Kills}" );
 		}
-		var card = m.Id + " " + m.Step + title + string.Join( "\n", rows );
+		var card = Lang.Msg( "{0} {1}{2}{3}", m.Id, m.Step, Lang.Phrase( title ), string.Join( "\n", rows ) );
 		if ( _shown.ContainsKey( p.SteamId ) && _shown[p.SteamId] == card ) return;
 		_shown[p.SteamId] = card;
 		SetHud( p, "card", new PluginHudBlock { X = 100, Y = 70, Look = "card", Color = Accent, Text = title, Rows = rows, Countdown = title.Contains( "{time}" ) ? Math.Max( 1f, m.Until - RealTime.Now ) : 0f } );
@@ -946,10 +946,10 @@ public class FloorIsLava : RustPlugin
 		{
 			ClearScreen( p );
 			var won = winner != null && winner.P == p;
-			var kills = m.In.ContainsKey( p.SteamId ) ? $"{KillsOf( m.In[p.SteamId] )}, back" : "Back";
-			Notify( p, new PluginNotice { Id = "lava", Style = "banner", Place = "top", Title = won ? "You are the last one alive" : winner != null ? $"{winner.P.DisplayName} is the last one alive" : m.Bots.Count > 0 && Standing( m ).Count == 0 ? "The bots win" : "The match is over", Text = kills + " home in {time}", Icon = "emoji_events", Color = won ? "#ffd200" : Accent, Seconds = 8f, Sound = won ? "plugin_win" : "plugin_lose" } );
+			var kills = m.In.ContainsKey( p.SteamId ) ? Lang.Msg( "{0}, back", Lang.Phrase( KillsOf( m.In[p.SteamId] ) ) ) : /*lang*/ "Back";
+			Notify( p, new PluginNotice { Id = "lava", Style = "banner", Place = "top", Title = won ? /*lang*/ "You are the last one alive" : winner != null ? Lang.Msg( "{0} is the last one alive", winner.P.DisplayName ) : m.Bots.Count > 0 && Standing( m ).Count == 0 ? /*lang*/ "The bots win" : /*lang*/ "The match is over", Text = Lang.Msg( "{0} home in {time}", Lang.Phrase( kills ) ), Icon = "emoji_events", Color = won ? "#ffd200" : Accent, Seconds = 8f, Sound = won ? "plugin_win" : "plugin_lose" } );
 		}
-		if ( winner != null && m.In.Count > 1 && !m.Private ) Broadcast( $"<color=#ffd200><b>{winner.P.DisplayName}</b></color> is the last one alive, out of {m.Started} players." );
+		if ( winner != null && m.In.Count > 1 && !m.Private ) Broadcast( Lang.Msg( "<color=#ffd200><b>{0}</b></color> is the last one alive, out of {1} players.", winner.P.DisplayName, m.Started ) );
 		if ( winner != null ) m.Scores[winner.P.SteamId] = 0;
 		if ( winner != null || Standing( m ).Count == 0 ) MatchOver( m.Id, m.Scores );   // not when an admin stops it
 		After( 8f, () => { if ( _matches.Contains( m ) ) Finish( m ); } );
@@ -960,7 +960,7 @@ public class FloorIsLava : RustPlugin
 		foreach ( var f in new List<LavaPlayer>( m.In.Values ) )
 		{
 			Leave( m, f.P );
-			if ( !m.Private && Refusal( f.P ) == "" ) Notify( f.P, new PluginNotice { Id = "invite", Title = "The Floor is Lava", Text = "Play again?", Icon = "volcano", Color = Accent, Seconds = 12f, Accept = "/games play lava", AcceptText = "Play again", RefuseText = "Not now" } );
+			if ( !m.Private && Refusal( f.P ) == "" ) Notify( f.P, new PluginNotice { Id = "invite", Title = /*lang*/ "The Floor is Lava", Text = /*lang*/ "Play again?", Icon = "volcano", Color = Accent, Seconds = 12f, Accept = "/games play lava", AcceptText = /*lang*/ "Play again", RefuseText = /*lang*/ "Not now" } );
 		}
 		Close( m );
 	}
@@ -1002,7 +1002,7 @@ public class FloorIsLava : RustPlugin
 
 	/// <summary>No /home or /tpa out of the game.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		MatchOf( player ) != null && command != "lava" && !IsAdmin( player ) ? "Leave the game first: /lava leave" : null;
+		MatchOf( player ) != null && command != "lava" && !IsAdmin( player ) ? /*lang*/ "Leave the game first: /lava leave" : null;
 
 	RustPlayer PlayerOf( GameObject attacker )
 	{
@@ -1031,7 +1031,7 @@ public class FloorIsLava : RustPlugin
 		RemoveStatus( player, "climb" );
 		Feed( m, player.DisplayName, info );
 		CheckLeft( m );
-		if ( m.Started > 1 ) Notify( player, new PluginNotice { Id = "place", Title = $"Place {place} of {m.Started}", Text = $"{KillsOf( fallen )}.{(m.State == "play" ? " Watch the end, or /lava leave: your things wait for you." : "")}", Icon = "military_tech", Color = Accent, Seconds = 9f, Sound = "plugin_lose" } );
+		if ( m.Started > 1 ) Notify( player, new PluginNotice { Id = "place", Title = Lang.Msg( "Place {0} of {1}", place, m.Started ), Text = m.State == "play" ? Lang.Msg( "{0}. Watch the end, or /lava leave: your things wait for you.", Lang.Phrase( KillsOf( fallen ) ) ) : Lang.Msg( "{0}.", Lang.Phrase( KillsOf( fallen ) ) ), Icon = "military_tech", Color = Accent, Seconds = 9f, Sound = "plugin_lose" } );
 	}
 
 	/// <summary>They pressed Respawn before the game made them watch.</summary>

@@ -16,13 +16,13 @@ public class HeadlampConfig
 
 public class Headlamp : RustPlugin
 {
-	public override string Description => "A helmet with a lamp, both hands free. Everyone can craft it; F switches it.";
+	public override string Description => /*lang*/ "A helmet with a lamp, both hands free. Everyone can craft it; F switches it.";
 
 	public override void OnLoaded()
 	{
 		var config = LoadConfig<HeadlampConfig>();
-		DefineItem( new PluginItem { Id = "headlamp", Base = "Leather Helmet", Title = "Headlamp", Tint = "#ffd98a", Dye = "#8a6a1c", Light = config.Color,
-			Description = "A lamp on a leather helmet: it lights where you look and leaves your hands free. Wear it, then press the flashlight key." } );
+		DefineItem( new PluginItem { Id = "headlamp", Base = "Leather Helmet", Title = /*lang*/ "Headlamp", Tint = "#ffd98a", Dye = "#8a6a1c", Light = config.Color,
+			Description = /*lang*/ "A lamp on a leather helmet: it lights where you look and leaves your hands free. Wear it, then press the flashlight key." } );
 		DefineRecipe( new PluginRecipe { Result = "headlamp", Ingredients = config.Ingredients, Duration = config.Seconds, Workbench = config.Workbench, KnownByDefault = true } );
 	}
 }

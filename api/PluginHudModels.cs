@@ -53,7 +53,8 @@ public sealed class PluginHudBlock : IThemed
 	/// left or top edge at 0, inside the right or bottom edge at 100.</summary>
 	public float X { get; set; } = 50f;
 	public float Y { get; set; } = 20f;
-	/// <summary>Rich text (<see cref="RichChat"/>); {time} is the countdown, "1:05".</summary>
+	/// <summary>Rich text (<see cref="RichChat"/>); {time} is the countdown, "1:05"; {key:menu} the player's key for the plugin menu, and {key:shop} the one they have
+	/// for the "shop" of <c>SetKey</c>.</summary>
 	public string Text { get; set; } = "";
 	/// <summary>As <see cref="PluginNotice.Icon"/>.</summary>
 	public string Icon { get; set; } = "";
@@ -82,10 +83,29 @@ public sealed class PluginHudBlock : IThemed
 	public string TextCss { get; set; } = "";
 	public string IconCss { get; set; } = "";
 	public string BarCss { get; set; } = "";
+	/// <summary>A picture under the text with the player on it, where they are now; null: none.</summary>
+	public PluginHudTrack Track { get; set; }
 	/// <summary>It blinds the player (a hunter while the others hide): it stays under the pause menu and when they hide their HUD.</summary>
 	public bool Blind { get; set; }
 	/// <summary>Written by the host: the same countdown set again starts over, the same shake plays again.</summary>
 	public float Stamp { get; set; }
+}
+
+/// <summary>A course seen from the side, on a <see cref="PluginHudBlock"/>: each player's machine moves their dot by itself, the host sends
+/// nothing while they climb.</summary>
+public sealed class PluginHudTrack
+{
+	/// <summary>Pictures of the same frame one over another, the first at the back (<see cref="RichChat.SafeImagePath"/>). One taken out of the
+	/// list shows what is under it at once: nothing new to load.</summary>
+	public List<string> Images { get; set; } = new();
+	/// <summary>Pixels of a 1080p screen, 20 to 1000.</summary>
+	public float Width { get; set; } = 200f;
+	public float Height { get; set; } = 480f;
+	/// <summary>The points of the world at its bottom left and top right corners: the side it is seen from.</summary>
+	public Vector3 From { get; set; }
+	public Vector3 To { get; set; }
+	/// <summary>Rich text beside the dot, {height} the meters over the bottom of the picture; "": none.</summary>
+	public string Label { get; set; } = "";
 }
 
 /// <summary>A draw played on the player's screen (<c>RustPlugin.ShowReel</c>): the items run past and stop on the one the plugin chose. One

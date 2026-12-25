@@ -8,6 +8,22 @@ public sealed partial class PluginHost
 {
 	static readonly List<(RustPlugin Owner, PluginTile Tile)> _tiles = new();
 	static readonly List<(RustPlugin Owner, string Line, bool AdminOnly)> _playerActions = new();
+	/// <summary>What P opens instead of the tiles.</summary>
+	static (RustPlugin Owner, string Command) _home;
+
+	internal static void SetHome( RustPlugin owner, string command )
+	{
+		if ( !string.IsNullOrWhiteSpace( command ) ) _home = (owner, command.Trim());
+		else if ( _home.Owner == owner ) _home = default;
+	}
+
+	/// <summary>False: no plugin has put a window there, or not for them.</summary>
+	internal static bool OpenHome( RustPlayer player )
+	{
+		if ( _home.Owner is not { } owner || !CanUse( owner, player ) || !TryRunCommand( player, _home.Command ) ) return false;
+		ActivityLog.Write( "COMMAND", player, _home.Command );
+		return true;
+	}
 
 	internal static void AddTile( RustPlugin owner, PluginTile tile )
 	{
@@ -38,6 +54,7 @@ public sealed partial class PluginHost
 	{
 		_tiles.Clear();
 		_playerActions.Clear();
+		_home = default;
 	}
 
 	internal static List<PluginTile> TilesOf( RustPlayer player ) => _tiles
@@ -77,14 +94,16 @@ public sealed partial class PluginHost
 			tiles.Add( new PluginTile { Label = owner.Name, Plugin = owner.Name, Command = $"/{PluginTiles.Command} {owner.Name}", Description = About( owner ),
 				AdminOnly = CommandsOf( player ).Where( c => c.Owner == owner ).All( c => c.AdminOnly ) } );
 
-		var menu = new PluginMenu { Title = PluginTiles.Title, Icon = "apps", Wide = true, Grid = true, Refresh = refresh, Search = tiles.Count > 12, Footer = /*lang*/ "Right click a tile to pin it." };
+		var menu = new PluginMenu { Title = PluginTiles.Title, Icon = "apps", Wide = true, Rows = true, Refresh = refresh, Search = tiles.Count > 12, Footer = /*lang*/ "Right click to pin what you use most." };
 		if ( tiles.Count == 0 ) { menu.Text = /*lang*/ "This server's plugins have nothing to open."; menu.Footer = ""; }
 		foreach ( var (heading, tile) in PluginTiles.Sort( tiles, pins ) )
 		{
 			var owner = _tiles.FirstOrDefault( t => t.Tile == tile ).Owner;
 			string Read( string text ) => owner?.Translated( player, text ) ?? text;
-			menu.Buttons.Add( new PluginMenuButton { Group = heading, Label = Read( tile.Label ), Icon = tile.Icon, Command = tile.Command, Tooltip = Read( tile.Description ), Pin = PluginTiles.Key( tile ), Note = notes.GetValueOrDefault( PluginTiles.Key( tile ), "" ) } );
+			menu.Buttons.Add( new PluginMenuButton { Group = heading, Label = Read( tile.Label ), Icon = tile.Icon, Command = tile.Command, Description = Read( tile.Description ), Pin = PluginTiles.Key( tile ), Note = notes.GetValueOrDefault( PluginTiles.Key( tile ), "" ) } );
 		}
+		if ( tiles.Count > 6 )
+			foreach ( var heading in menu.Buttons.Select( b => b.Group ).Distinct() ) menu.Filters.Add( new PluginTag { Text = heading, Icon = PluginTiles.IconOf( heading ) } );
 		player.ShowPluginMenu( Json.Serialize( menu ) );
 	}
 

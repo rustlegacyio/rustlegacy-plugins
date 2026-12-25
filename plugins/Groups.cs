@@ -13,8 +13,8 @@ public class Groups : RustPlugin
 	public override void OnLoaded()
 	{
 		CreateGroup( "vip" );
-		AddCommand( "group", OnGroup, "Manage groups and permissions", true, "[add | remove | create | grant | revoke | info]" );
-		AddTile( new PluginTile { Label = "Groups", Command = "/group", Icon = "group", AdminOnly = true, Description = "Groups and permissions" } );
+		AddCommand( "group", OnGroup, /*lang*/ "Manage groups and permissions", true, "[add | remove | create | grant | revoke | info]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Groups", Command = "/group", Icon = "group", AdminOnly = true, Description = /*lang*/ "Groups and permissions" } );
 	}
 
 	/// <summary>A player online by their whole name or a SteamID, online or not.</summary>
@@ -38,25 +38,25 @@ public class Groups : RustPlugin
 		var a = cmd.Args.Length > 1 ? cmd.Args[1] : "";
 		var b = cmd.Args.Length > 2 ? cmd.Args[2].ToLowerInvariant() : "";
 		if ( action == "" ) { Menu( me ); return; }
-		if ( (action == "create" || action == "add" || action == "remove" || action == "grant") && (b == "admin" || a.ToLowerInvariant() == "admin") && !IsOwner( me ) ) { Reply( me, "Only the server owner changes the admin group." ); return; }
-		if ( action == "create" ) { Reply( me, CreateGroup( a.ToLowerInvariant(), b ) ? $"Group <b>{a}</b> created." : $"<b>{a}</b> exists already." ); return; }
+		if ( (action == "create" || action == "add" || action == "remove" || action == "grant") && (GroupInherits( b, "admin" ) || a.ToLowerInvariant() == "admin") && !IsOwner( me ) ) { Reply( me, /*lang*/ "Only the server owner changes the admin group." ); return; }
+		if ( action == "create" ) { Reply( me, CreateGroup( a.ToLowerInvariant(), b ) ? Lang.Msg( "Group <b>{0}</b> created.", a ) : Lang.Msg( "<b>{0}</b> exists already.", a ) ); return; }
 		if ( action == "grant" || action == "revoke" )
 		{
 			var done = action == "grant" ? GrantPermission( a.ToLowerInvariant(), b ) : RevokePermission( a.ToLowerInvariant(), b );
-			Reply( me, done ? $"{action}: <b>{b}</b> for <b>{a}</b>." : "Nothing changed (unknown group, or already so)." );
+			Reply( me, done ? Lang.Msg( "{0}: <b>{1}</b> for <b>{2}</b>.", Lang.Phrase( action ), b, a ) : /*lang*/ "Nothing changed (unknown group, or already so)." );
 			return;
 		}
 		if ( action == "info" )
 		{
 			var id = Who( a );
-			Reply( me, id != null ? $"{NameOf( id )}: groups <b>{string.Join( ", ", GroupsOf( id ) )}</b>" : $"Groups: {string.Join( ", ", AllGroups )}" );
+			Reply( me, id != null ? Lang.Msg( "{0}: groups <b>{1}</b>", NameOf( id ), string.Join( ", ", GroupsOf( id ) ) ) : Lang.Msg( "Groups: {0}", string.Join( ", ", AllGroups ) ) );
 			return;
 		}
 		var who = Who( a );
-		if ( who == null ) { Reply( me, $"No player online called <b>{a}</b>, or several: use the SteamID." ); return; }
+		if ( who == null ) { Reply( me, Lang.Msg( "No player online called <b>{0}</b>, or several: use the SteamID.", a ) ); return; }
 		var name = NameOf( who );
-		if ( action == "add" ) Reply( me, AddToGroup( who, b ) ? $"<b>{name}</b> is now in <b>{b}</b>." : $"No group <b>{b}</b>, or already in it." );
-		else if ( action == "remove" ) Reply( me, RemoveFromGroup( who, b ) ? $"<b>{name}</b> left <b>{b}</b>." : $"<b>{name}</b> is not in <b>{b}</b>." );
+		if ( action == "add" ) Reply( me, AddToGroup( who, b ) ? Lang.Msg( "<b>{0}</b> is now in <b>{1}</b>.", name, b ) : Lang.Msg( "No group <b>{0}</b>, or already in it.", b ) );
+		else if ( action == "remove" ) Reply( me, RemoveFromGroup( who, b ) ? Lang.Msg( "<b>{0}</b> left <b>{1}</b>.", name, b ) : Lang.Msg( "<b>{0}</b> is not in <b>{1}</b>.", name, b ) );
 		else { Menu( me ); return; }
 		if ( cmd.Args.Length > 3 && cmd.Args[3] == "menu" ) Menu( me );   // a click in the menu: show it again, updated
 	}
@@ -66,10 +66,10 @@ public class Groups : RustPlugin
 	/// <summary>One section per group (default aside): a button per player online, highlighted when they are in it.</summary>
 	void Menu( RustPlayer me )
 	{
-		var menu = new PluginMenu { Title = "Groups", Icon = "group", Color = "#ffd200", Text = "Click a player to put them in a group, or take them out. Every plugin uses these groups.", Search = true, KeepOpen = true };
+		var menu = new PluginMenu { Title = /*lang*/ "Groups", Icon = "group", Color = "#ffd200", Text = /*lang*/ "Click a player to put them in a group, or take them out. Every plugin uses these groups.", Search = true, KeepOpen = true };
 		foreach ( var group in AllGroups )
 		{
-			if ( group == "default" || (group == "admin" && !IsOwner( me )) ) continue;
+			if ( group == "default" || (GroupInherits( group, "admin" ) && !IsOwner( me )) ) continue;
 			foreach ( var p in Players )
 			{
 				var inGroup = GroupsOf( p.SteamId ).Contains( group );

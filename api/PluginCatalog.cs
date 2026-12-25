@@ -5,9 +5,10 @@ namespace RustLegacy;
 /// of the server browser, the list of the host menu. Pure logic, tested in tools/tests/QuickFixTests;
 /// tools/tests/test_plugin_catalog.py checks that the list follows the plugins/ folder.
 /// </summary>
-public static class PluginCatalog
+public static partial class PluginCatalog
 {
-	public static readonly (string Name, string About)[] Known =
+	/// <summary>Every plugin of the game, and those of PluginCatalog.Unreleased.cs.</summary>
+	public static readonly (string Name, string About)[] Known = new (string, string)[]
 	{
 		("Airdrop", "Where the supply drops land: chat, a marker on screen and on the map. /airdrop"),
 		("AlphaWolf", "Every 20 minutes a big dark wolf with 500 health appears, its map square told to everyone."),
@@ -31,7 +32,6 @@ public static class PluginCatalog
 		("Survival", "Cold that hurts, faster hunger, half the gathering, and more health for every hour alive. /level"),
 		("Outpost", "A barter counter: a trader swaps resources for ammo and medicine, two soldiers guard him."),
 		("AK47", "Rust's AK-47 from the s&box cloud: harder hits than the M4, crafted like it. /ak47"),
-		("Arsenal", "Three more guns: a Semi-Auto Rifle, a Thompson, and the M249 of the rare crates."),
 		("NoGrass", "No grass on the island, for anyone: nobody hides in it."),
 		("KingOfTheHill", "Hold the hill alone or with your team, 60 seconds win the prize. /koth"),
 		("Duel", "One against one with the same kit, for honor or a stake. You lose nothing. /duel"),
@@ -79,10 +79,7 @@ public static class PluginCatalog
 		("Archipelago", "A multiworld randomizer: your recipes are in other games, and what you buy here sends them their items. /ap"),
 		("OfflineRaid", "Bases take no damage while their owners are offline. Leaving does not stop a raid. /offline"),
 		("Headlamp", "A helmet with a lamp, both hands free. Everyone can craft it; F switches it."),
-	};
-
-	/// <summary>Not released: offered in the editor only (<see cref="ServerConfig.DevFeatures"/>, <see cref="PluginHost.Choices"/>).</summary>
-	public static bool IsUnreleased( string name ) => string.Equals( name, "Arsenal", StringComparison.OrdinalIgnoreCase );
+	}.Concat( NotOutYet() ).ToArray();
 
 	/// <summary>Plugins that changed name, old to new (12/12/2026, after 2.15.1): servers keep what they ticked, their settings and their rankings
 	/// (<see cref="Today"/>, <c>PluginHost.TakeOldFiles</c>).</summary>
@@ -94,6 +91,7 @@ public static class PluginCatalog
 	public static readonly IReadOnlyDictionary<string, string> OtherCommands = new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase )
 	{
 		["traitor"] = "ttt", ["tide"] = "lava", ["league"] = "ball",
+		["trade"] = "barter",   // Outpost's before 3.7.0, kept in the files of the stations: typed, /trade is the game's own
 	};
 
 	/// <summary>The plugins picked by a host, under their names of today. <paramref name="own"/>: files of the host's folder; one that still has the old

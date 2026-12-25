@@ -105,8 +105,10 @@ public static class PluginForm
 		return type == "secret" ? Secret + word : word;
 	}
 
-	/// <summary>Host: a command as the activity log keeps it, without what a player typed in a "secret" field.</summary>
-	public static string ForLog( string command ) => command.IndexOf( Secret ) < 0 ? command
+	/// <summary>Host: a command as the activity log keeps it, without what a player typed in a "secret" field. <paramref name="asked"/>: the window
+	/// they had before the command has such a field; without one, a modified client put the mark there to hide its words.</summary>
+	public static string ForLog( string command, bool asked = true ) => command.IndexOf( Secret ) < 0 ? command
+		: !asked ? command.Replace( Secret.ToString(), "" )
 		: string.Join( ' ', command.Split( ' ' ).Select( w => w.StartsWith( Secret ) ? "***" : w ) );
 
 	/// <summary>Host: the word back to what the player set.</summary>

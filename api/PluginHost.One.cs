@@ -18,6 +18,11 @@ public sealed partial class PluginHost
 	/// two plugins really share a state.</summary>
 	internal static void Hold( RustPlugin plugin, RustPlayer player, string state, Action undo ) => _held[(player, state)] = (plugin.Name, undo);
 
+	/// <summary>The state of <see cref="RustPlugin.SetFly"/>.</summary>
+	internal const string Flight = "fly";
+	/// <summary>Before the item, that of <see cref="RustPlugin.SetItemCooldown"/>.</summary>
+	internal const string Wait = "wait ";
+
 	internal static void Release( RustPlayer player, string state ) => _held.Remove( (player, state) );
 
 	/// <summary>Restarts what <paramref name="plan"/> says without publishing a script. False: that is not possible, every plugin must restart.</summary>

@@ -18,7 +18,7 @@ public class RaidBlockConfig
 	/// mini-game ("/arena join") is refused without being here.</summary>
 	public List<string> Commands { get; set; } = new List<string>
 	{
-		"home", "sethome", "tp", "tpr", "tpa", "tpaccept", "warp", "kit", "outpost", "shop", "sell", "backpack", "trade", "remove", "karma claim",
+		"home", "sethome", "tp", "tpr", "tpa", "tpaccept", "warp", "kit", "outpost", "shop", "case", "sell", "backpack", "trade", "barter", "remove", "karma claim",
 		"arena join", "br join", "ctf join", "duel", "horde join", "prophunt join", "race join",
 	};
 	/// <summary>true: other people's bases only take explosive damage during the raid hours.</summary>
@@ -52,6 +52,8 @@ public class RaidBlockData
 {
 	/// <summary>The day the bases are for, in days since 1970.</summary>
 	public long Day { get; set; }
+	/// <summary>/case joined the refused commands of an older file once: a server that takes it out again keeps it out.</summary>
+	public bool CaseRefused { get; set; }
 	/// <summary>SteamID → bases raided that day.</summary>
 	public Dictionary<string, List<RaidBlockBase>> Bases { get; set; } = new Dictionary<string, List<RaidBlockBase>>();
 }
@@ -74,24 +76,36 @@ public class RaidBlock : RustPlugin
 	readonly List<RaidBlockRaid> _raids = new List<RaidBlockRaid>();
 	/// <summary>SteamID → unix seconds their block ends. Leaving the server does not clear it.</summary>
 	readonly Dictionary<string, long> _until = new Dictionary<string, long>();
-	/// <summary>SteamID → text of their plaque.</summary>
+	/// <summary>SteamID → time left on their plaque.</summary>
 	readonly Dictionary<string, string> _plaque = new Dictionary<string, string>();
 	/// <summary>SteamID → unix seconds they were last told their explosive does nothing (a blast asks for each piece).</summary>
 	readonly Dictionary<string, long> _told = new Dictionary<string, long>();
 	/// <summary>The charges about to explode: their owner may leave the server before they do.</summary>
 	readonly List<RaidBlockCharge> _charges = new List<RaidBlockCharge>();
 
-	public override string Description => "No teleport, kits or shop near a raid for 5 minutes. /raid";
+	public override string Description => /*lang*/ "No teleport, kits or shop near a raid for 5 minutes. /raid";
 
-	public override string TileNote( RustPlayer player ) => Blocked( player.SteamId ) > 0 ? $"Blocked {Clock( Blocked( player.SteamId ) )}" : "";
+	public override string TileNote( RustPlayer player ) => Blocked( player.SteamId ) > 0 ? Lang.Msg( "Blocked {0}", Clock( Blocked( player.SteamId ) ) ) : "";
 
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<RaidBlockConfig>();
 		if ( _config.BlockMinutes < 1 ) _config.BlockMinutes = 1;
+		// Outpost's shop, whose command was /trade in the files of older versions
+		if ( _config.Commands.Contains( "trade" ) && !_config.Commands.Contains( "barter" ) ) _config.Commands.Add( "barter" );
 		_data = LoadData<RaidBlockData>();
-		AddCommand( "raid", OnCommand, "Your raid block and the raid hours", false, "" );
-		AddTile( new PluginTile { Label = "Raid block", Command = "/raid", Icon = "gavel", Category = "Fights and raids", Description = "Your raid block and the raid hours" } );
+		if ( !_data.CaseRefused )
+		{
+			if ( _config.Commands.Contains( "shop" ) && !_config.Commands.Contains( "case" ) )
+			{
+				_config.Commands.Add( "case" );
+				SaveConfig( _config );
+			}
+			_data.CaseRefused = true;
+			SaveData( _data );
+		}
+		AddCommand( "raid", OnCommand, /*lang*/ "Your raid block and the raid hours", false, "" );
+		AddTile( new PluginTile { Label = /*lang*/ "Raid block", Command = "/raid", Icon = "gavel", Category = "Fights and raids", Description = /*lang*/ "Your raid block and the raid hours" } );
 		Every( 5f, Tick );
 	}
 
@@ -102,9 +116,9 @@ public class RaidBlock : RustPlugin
 
 	string Span( long seconds )
 	{
-		if ( seconds >= 86400 ) return $"{seconds / 86400} d {seconds % 86400 / 3600} h";
-		if ( seconds >= 3600 ) return $"{seconds / 3600} h {seconds % 3600 / 60:00} min";
-		return $"{Math.Max( 1, seconds / 60 )} min";
+		if ( seconds >= 86400 ) return Lang.Msg( "{0} d {1} h", seconds / 86400, seconds % 86400 / 3600 );
+		if ( seconds >= 3600 ) return Lang.Msg( "{0} h {1} min", seconds / 3600, $"{seconds % 3600 / 60:00}" );
+		return Lang.Msg( "{0} min", Math.Max( 1, seconds / 60 ) );
 	}
 
 	/// <summary>Seconds this player is still blocked, 0 when free.</summary>
@@ -118,9 +132,9 @@ public class RaidBlock : RustPlugin
 		if ( left <= 0 ) return null;
 		var use = args.Length > 0 ? $"{command} {args[0].ToLowerInvariant()}" : command;
 		foreach ( var refused in _config.Commands )
-			if ( refused == command || refused == use ) return $"<color={Red}>Raid block</color>: /{refused} in {Clock( left )}.";
+			if ( refused == command || refused == use ) return Lang.Msg( "<color={0}>Raid block</color>: /{1} in {2}.", Red, refused, Clock( left ) );
 		// the Games window asks with the same word: a game added later is a way out too
-		return use == $"{command} join" ? $"<color={Red}>Raid block</color>: mini-games in {Clock( left )}." : null;
+		return use == $"{command} join" ? Lang.Msg( "<color={0}>Raid block</color>: mini-games in {1}.", Red, Clock( left ) ) : null;
 	}
 
 	// ------------------------------------------------------------------ explosions
@@ -138,12 +152,22 @@ public class RaidBlock : RustPlugin
 
 	bool Friends( string a, string b ) => a == b || TeamOf( a ).Contains( b ) || CallPlugin( "Clans", "same", a, b ) == "yes";
 
+	/// <summary>Part of a base: a piece, what stands on one, a box or a shelter and its door. What lies alone in the wild (a campfire, a bag, a
+	/// barricade) is none: a grenade on it is no raid.</summary>
+	bool IsBase( GameObject target )
+	{
+		var placed = target.Components.Get<RustLegacy.DeployableObject>();
+		if ( placed == null || placed.Type == RustLegacy.DeployableType.Storage || placed.IsShelter || placed.Carrier() != null ) return true;
+		var frame = placed.Socket != null && placed.Socket.IsValid() ? placed.Socket.Components.Get<RustLegacy.DeployableObject>() : null;
+		return frame != null && frame.IsShelter;
+	}
+
 	/// <summary>An explosive on somebody else's base. No attacker (a bot's raid, or who placed the charge left the server) counts too.</summary>
 	bool IsRaid( GameObject target, RustLegacy.DamageInfo info )
 	{
 		if ( info.Type != RustLegacy.DamageType.Explosion ) return false;
 		var owner = OwnerOf( target );
-		if ( owner == "" ) return false;
+		if ( owner == "" || !IsBase( target ) ) return false;
 		var attacker = AttackerId( info );
 		return attacker == "" || !Friends( attacker, owner );
 	}
@@ -155,7 +179,8 @@ public class RaidBlock : RustPlugin
 		var why = Refusal( attacker, OwnerOf( target ), target.WorldPosition );
 		if ( why == "" )
 		{
-			Explosion( OwnerOf( target ), target.WorldPosition, false );
+			// only once it is hurt: another plugin may still refuse the damage (a safe zone). What is destroyed goes to OnBuildingDestroyed
+			if ( RaidAt( OwnerOf( target ), target.WorldPosition ) == null ) After( 0f, () => Hit( target ) );
 			return null;
 		}
 		if ( attacker != "" && (!_told.ContainsKey( attacker ) || Now() - _told[attacker] >= 10) )
@@ -164,6 +189,14 @@ public class RaidBlock : RustPlugin
 			if ( FindPlayer( attacker ) != null ) Reply( FindPlayer( attacker ), why );
 		}
 		return false;
+	}
+
+	void Hit( GameObject target )
+	{
+		if ( !target.IsValid() ) return;
+		var piece = target.Components.Get<RustLegacy.StructurePiece>();
+		var hurtAt = piece != null ? piece.HurtAt : target.Components.Get<RustLegacy.DeployableObject>().HurtAt;
+		if ( Now() - hurtAt <= 2 ) Explosion( OwnerOf( target ), target.WorldPosition, false );
 	}
 
 	public override void OnBuildingDestroyed( GameObject target, RustPlayer attacker, RustLegacy.DamageInfo info )
@@ -179,7 +212,7 @@ public class RaidBlock : RustPlugin
 		if ( item.Title != "Explosive Charge" || (!_config.RaidHoursOn && _config.MaxRaidsPerDay <= 0) ) return null;
 		var target = Aimed( player, 6f );
 		var owner = target != null ? OwnerOf( target ) : "";
-		if ( owner == "" || Friends( player.SteamId, owner ) ) return null;
+		if ( owner == "" || !IsBase( target ) || Friends( player.SteamId, owner ) ) return null;
 		var why = Refusal( player.SteamId, owner, position );
 		if ( why == "" ) return null;
 		Reply( player, why );
@@ -225,7 +258,7 @@ public class RaidBlock : RustPlugin
 		{
 			if ( p.SteamId != raid.Owner ) continue;
 			raid.Alerted = true;
-			Notify( p, new PluginNotice { Title = "Your base is under attack", Text = $"Explosion in <b>{MapCell( raid.Position )}</b>", Icon = "local_fire_department", Color = Red, Seconds = 10, Sound = "plugin_alarm" } );
+			Notify( p, new PluginNotice { Title = /*lang*/ "Your base is under attack", Text = Lang.Msg( "Explosion in <b>{0}</b>", MapCell( raid.Position ) ), Icon = "local_fire_department", Color = Red, Seconds = 10, Sound = "plugin_alarm" } );
 		}
 	}
 
@@ -264,7 +297,7 @@ public class RaidBlock : RustPlugin
 	void Plaque( RustPlayer p )
 	{
 		var left = Blocked( p.SteamId );
-		var text = left > 0 ? $"RAID BLOCK {Clock( (left + 9) / 10 * 10 )}" : "";
+		var text = left > 0 ? Clock( (left + 9) / 10 * 10 ) : "";
 		if ( text == (_plaque.ContainsKey( p.SteamId ) ? _plaque[p.SteamId] : "") ) return;
 		if ( text == "" )
 		{
@@ -273,7 +306,7 @@ public class RaidBlock : RustPlugin
 			return;
 		}
 		_plaque[p.SteamId] = text;
-		SetStatus( p, "raid", text, Red );   // no icon: the plaque is just wide enough for the text
+		SetStatus( p, "raid", Lang.Msg( "RAID BLOCK {0}", text ), Red );   // no icon: the plaque is just wide enough for the text
 	}
 
 	// ------------------------------------------------------------------ raid hours and raids a day
@@ -284,11 +317,12 @@ public class RaidBlock : RustPlugin
 		if ( _config.RaidHoursOn && OpenUntil() == 0 )
 		{
 			var next = NextOpening();
-			return "Raid hours are closed: explosives do nothing to other people's bases." + (next > 0 ? $" They open in <b>{Span( next - Now() )}</b>." : "");
+			return next > 0 ? Lang.Msg( "Raid hours are closed: explosives do nothing to other people's bases. They open in <b>{0}</b>.", Span( next - Now() ) )
+				: /*lang*/ "Raid hours are closed: explosives do nothing to other people's bases.";
 		}
 		if ( _config.MaxRaidsPerDay <= 0 || attacker == "" || RaidsToday( attacker ) < _config.MaxRaidsPerDay ) return "";
 		foreach ( var id in TeamWith( attacker ) ) if ( Raided( id, owner, position ) ) return "";   // the raid they are in
-		return $"Daily raid limit reached ({_config.MaxRaidsPerDay}). It resets at 00:00 UTC.";
+		return Lang.Msg( "Daily raid limit reached ({0}). It resets at 00:00 UTC.", _config.MaxRaidsPerDay );
 	}
 
 	List<string> TeamWith( string steamId )
@@ -337,7 +371,7 @@ public class RaidBlock : RustPlugin
 	/// <summary>1 January 1970, day 0, was a Thursday.</summary>
 	string DayName( long day )
 	{
-		var names = new string[] { "Thursday", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday" };
+		var names = new string[] { /*lang*/ "Thursday", /*lang*/ "Friday", /*lang*/ "Saturday", /*lang*/ "Sunday", /*lang*/ "Monday", /*lang*/ "Tuesday", /*lang*/ "Wednesday" };
 		return names[(int)(day % 7)];
 	}
 
@@ -375,22 +409,24 @@ public class RaidBlock : RustPlugin
 		var p = cmd.Player;
 		if ( cmd.Arg( 0 ) == "test" && IsAdmin( p ) ) Explosion( p.SteamId, p.WorldPosition, true );   // as if their base was hit here
 		var left = Blocked( p.SteamId );
-		var menu = new PluginMenu { Title = "Raid block", Icon = "gavel", Color = Red };
-		menu.Stats.Add( new PluginMenuStat { Label = "You", Value = left > 0 ? $"Blocked {Clock( left )}" : "Free", Icon = left > 0 ? "lock" : "lock_open", Color = left > 0 ? Red : Green } );
-		if ( _config.MaxRaidsPerDay > 0 ) menu.Stats.Add( new PluginMenuStat { Label = "Raids today, team included", Value = $"{RaidsToday( p.SteamId )} / {_config.MaxRaidsPerDay}", Icon = "local_fire_department" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = $"{_config.BlockMinutes} min within {_config.Radius:0} m of an explosion", Icon = "my_location",
-			Description = "No teleport, kit, shop or trade. Each destroyed piece starts it again", Tooltip = "/" + string.Join( ", /", _config.Commands ) } );
+		var menu = new PluginMenu { Title = /*lang*/ "Raid block", Icon = "gavel", Color = Red };
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "You", Value = left > 0 ? Lang.Msg( "Blocked {0}", Clock( left ) ) : /*lang*/ "Not blocked", Icon = left > 0 ? "lock" : "lock_open", Color = left > 0 ? Red : Green } );
+		if ( _config.MaxRaidsPerDay > 0 ) menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Raids today, team included", Value = $"{RaidsToday( p.SteamId )} / {_config.MaxRaidsPerDay}", Icon = "local_fire_department" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "{0} min within {1} m of an explosion", _config.BlockMinutes, $"{_config.Radius:0}" ), Icon = "my_location",
+			Description = /*lang*/ "No teleport, kit, shop or trade. Each destroyed piece starts it again", Tooltip = "/" + string.Join( ", /", _config.Commands ) } );
 		if ( _config.RaidHoursOn )
 		{
 			var open = OpenUntil();
 			var next = NextOpening();
-			var days = _config.RaidDays.Count == 0 ? "Every day" : string.Join( ", ", _config.RaidDays );
-			var row = new PluginMenuButton { Label = "Raid hours", Icon = "schedule", Description = $"{days}, {_config.RaidFromHour:00}:00 to {_config.RaidToHour:00}:00 UTC" };
-			if ( open > 0 ) { row.Note = $"Open, closes in {Span( open - Now() )}"; row.Color = Green; }
-			else row.Note = next > 0 ? $"Closed, opens in {Span( next - Now() )}" : "Closed";
+			var days = new List<string>();
+			foreach ( var name in _config.RaidDays ) days.Add( Lang.Phrase( name ) );
+			var row = new PluginMenuButton { Label = /*lang*/ "Raid hours", Icon = "schedule",
+				Description = Lang.Msg( "{0}, {1}:00 to {2}:00 UTC", days.Count == 0 ? Lang.Msg( "Every day" ) : Lang.List( days ), $"{_config.RaidFromHour:00}", $"{_config.RaidToHour:00}" ) };
+			if ( open > 0 ) { row.Note = Lang.Msg( "Open, closes in {0}", Span( open - Now() ) ); row.Color = Green; }
+			else row.Note = next > 0 ? Lang.Msg( "Closed, opens in {0}", Span( next - Now() ) ) : /*lang*/ "Closed";
 			menu.Buttons.Add( row );
 		}
-		if ( IsAdmin( p ) ) menu.Footer = "Admins: /raid test blocks everyone around you, as if your base was hit here.";
+		if ( IsAdmin( p ) ) menu.Footer = /*lang*/ "Admins: /raid test blocks everyone around you, as if your base was hit here.";
 		ShowMenu( p, menu );
 	}
 }

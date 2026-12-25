@@ -24,6 +24,7 @@ public sealed class PluginRoom
 		if ( plugin.Scene is null || !Networking.IsHost ) return null;
 		var id = Rooms.In( plugin.Scene ).Create();
 		if ( id == 0 ) { Log.Warning( $"[{plugin.Name}] CreateRoom: {RoomTags.Max} rooms are open already" ); return null; }
+		Rooms.In( plugin.Scene ).SetTitle( id, title ?? "" );
 		return Open[id] = new PluginRoom { Id = id, Plugin = plugin, Title = title, SavedAs = savedAs, Keep = keep, Lives = lives };
 	}
 
@@ -41,7 +42,7 @@ public sealed class PluginRoom
 	public string Title
 	{
 		get => _title;
-		set { _title = value ?? ""; Rooms.In( Plugin.Scene )?.SetTitle( Id, _title ); }
+		set { _title = value ?? ""; if ( IsOpen ) Rooms.In( Plugin.Scene ).SetTitle( Id, _title ); }   // its number may be another room's by now
 	}
 	string _title = "";
 	public bool IsOpen => Open.GetValueOrDefault( Id ) == this && Rooms.In( Plugin.Scene )?.IsOpen( Id ) == true;
@@ -160,7 +161,7 @@ public sealed class PluginRoom
 
 	void Sleep( string steamId, WorldSave.PlayerData life )
 	{
-		if ( !ServerConfig.Sleepers || life.IsDead || life.LeftAt == 0 ) return;
+		if ( !ServerConfig.Sleepers || life.IsDead || life.HideBody || life.LeftAt == 0 ) return;   // a hidden admin leaves no body (WorldSave.RememberPlayer)
 		using var _ = Here;
 		Sleeper.Spawn( Plugin.Scene, steamId, life.Name ?? "Sleeper", life );
 	}
@@ -309,7 +310,10 @@ public sealed class PluginRoom
 	public float SeaLevel => (Waters.SeaLevel( Plugin.Scene, Id ) ?? 0f) / 39.37f;
 	/// <summary>Grass on the ground for everyone in the room (<c>true</c>, at least at Legacy's distance) or none (<c>false</c>), whatever
 	/// their option and <c>rl_grass</c>; null: their option.</summary>
-	public void SetGrass( bool? grass ) => Rooms.In( Plugin.Scene )?.SetGrass( Id, grass );
+	public void SetGrass( bool? grass )
+	{
+		if ( IsOpen ) Rooms.In( Plugin.Scene ).SetGrass( Id, grass );
+	}
 	/// <summary>This room's own map, in place of the island's, for its players: the map key, the death screen and the minimap. <paramref name="picture"/>: a square picture
 	/// from above, of the addon or at an https address (the Images of the guide); its top is the world's -X, its right +Y. <paramref name="center"/>: what is in its middle.
 	/// <paramref name="meters"/>: one side of it on the ground. <paramref name="places"/>: names written on it. Not saved: call it again after
@@ -330,7 +334,7 @@ public sealed class PluginRoom
 	/// <c>rl_voice_distance</c>. Who watches hears the other watchers wherever they are, unless it is 0.</summary>
 	public void SetVoiceDistance( float? meters )
 	{
-		if ( meters is not { } m || float.IsFinite( m ) ) Rooms.In( Plugin.Scene )?.SetVoice( Id, meters );
+		if ( IsOpen && (meters is not { } m || float.IsFinite( m )) ) Rooms.In( Plugin.Scene ).SetVoice( Id, meters );
 	}
 	/// <summary>Nothing its players carry wears out.</summary>
 	public bool NoWear { get; set; }

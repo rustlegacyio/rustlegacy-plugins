@@ -34,21 +34,21 @@ public class SkinnerConfig
 	/// <summary>Every item of every skin is sent to every player who joins: a hundred in all at most.</summary>
 	public List<SkinnerSkin> Skins { get; set; } = new List<SkinnerSkin>
 	{
-		Made( "Gold", "gold", "#ffc83c" ),
-		Made( "Diamond", "diamond", "#9fe8ff" ),
-		Made( "Rusted", "rust", "#b5622e" ),
-		Made( "Forest Camo", "forest", "#6f8a4a" ),
-		Made( "Desert Camo", "desert", "#cfae74" ),
-		Made( "Snow Camo", "snow", "#dfe6ea" ),
-		Made( "Carbon", "carbon", "#8a929c" ),
-		Made( "Damascus", "damascus", "#b9c0c8" ),
-		Made( "Blueprint", "blueprint", "#4f9dff" ),
-		Made( "Oil Slick", "oil", "#a678e0" ),
-		Made( "Frostbitten", "frost", "#a9dcff" ),
-		Made( "Night Sky", "nightsky", "#7a6cff" ),
-		Made( "Radioactive", "radioactive", "#8dff3a" ),
-		Made( "Molten", "molten", "#ff6a1e" ),
-		new SkinnerSkin { Name = "Liquid Metal", Texture = Liquid(), WorldTexture = Liquid(), Fps = 6f, Color = "#c8ccd4", Items = new List<string> { "M4" } },
+		Made( /*lang*/ "Gold", "gold", "#ffc83c" ),
+		Made( /*lang*/ "Diamond", "diamond", "#9fe8ff" ),
+		Made( /*lang*/ "Rusted", "rust", "#b5622e" ),
+		Made( /*lang*/ "Forest Camo", "forest", "#6f8a4a" ),
+		Made( /*lang*/ "Desert Camo", "desert", "#cfae74" ),
+		Made( /*lang*/ "Snow Camo", "snow", "#dfe6ea" ),
+		Made( /*lang*/ "Carbon", "carbon", "#8a929c" ),
+		Made( /*lang*/ "Damascus", "damascus", "#b9c0c8" ),
+		Made( /*lang*/ "Blueprint", "blueprint", "#4f9dff" ),
+		Made( /*lang*/ "Oil Slick", "oil", "#a678e0" ),
+		Made( /*lang*/ "Frostbitten", "frost", "#a9dcff" ),
+		Made( /*lang*/ "Night Sky", "nightsky", "#7a6cff" ),
+		Made( /*lang*/ "Radioactive", "radioactive", "#8dff3a" ),
+		Made( /*lang*/ "Molten", "molten", "#ff6a1e" ),
+		new SkinnerSkin { Name = /*lang*/ "Liquid Metal", Texture = Liquid(), WorldTexture = Liquid(), Fps = 6f, Color = "#c8ccd4", Items = new List<string> { "M4" } },
 	};
 
 	/// <summary>A material on the weapons and tools people carry most.</summary>
@@ -84,7 +84,7 @@ public class Skinner : RustPlugin
 	const string Accent = "#e0a3ff";
 	const string Plain = "plain";
 
-	public override string Description => "Skins for the weapon in your hand: gold, camo, frost, lava or a picture, seen in 3D before you put one on. /skin";
+	public override string Description => /*lang*/ "Skins for the weapon in your hand: gold, camo, frost, lava or a picture, seen in 3D before you put one on. /skin";
 
 	SkinnerData _data;
 	readonly List<SkinnerLook> _looks = new List<SkinnerLook>();
@@ -101,8 +101,8 @@ public class Skinner : RustPlugin
 			foreach ( var item in skin.Items ) Add( skin, item );
 		}
 		if ( _data.Ids.Count > known ) SaveData( _data );
-		AddCommand( "skin", OnSkin, "Change the look of what you hold" );
-		AddTile( new PluginTile { Label = "Skins", Command = "/skin", Icon = "format_paint", Category = "World", Description = "Another look for what you hold" } );
+		AddCommand( "skin", OnSkin, /*lang*/ "Change the look of what you hold" );
+		AddTile( new PluginTile { Label = /*lang*/ "Skins", Command = "/skin", Icon = "format_paint", Category = "World", Description = /*lang*/ "Another look for what you hold" } );
 	}
 
 	void Add( SkinnerSkin skin, string item )
@@ -149,20 +149,20 @@ public class Skinner : RustPlugin
 	void Show( RustPlayer p, string pick, string view )
 	{
 		var held = p.Inventory.ActiveStack.Definition;
-		var menu = new PluginMenu { Title = "Skins", Icon = "format_paint", Color = Accent, KeepOpen = true };
+		var menu = new PluginMenu { Title = /*lang*/ "Skins", Icon = "format_paint", Color = Accent, KeepOpen = true };
 		var worn = held == null ? "" : WornBy( p );
 		var mine = new List<SkinnerLook>();
 		if ( held != null && worn != "" ) foreach ( var look in _looks ) if ( look.Item == held.Title ) mine.Add( look );
 		if ( mine.Count == 0 )
 		{
-			menu.Text = held == null ? "Take a weapon or a tool in hand, then come back."
-				: worn == "" ? $"<b>{held.DisplayTitle}</b> has a look of its own." : $"No skin for <b>{held.Title}</b>.";
+			menu.Text = held == null ? /*lang*/ "Take a weapon or a tool in hand, then come back."
+				: worn == "" ? Lang.Msg( "<b>{0}</b> has a look of its own.", Lang.Name( held.DisplayTitle ) ) : Lang.Msg( "No skin for <b>{0}</b>.", Lang.Name( held.Title ) );
 			var told = new List<string>();
 			foreach ( var look in _looks )
 			{
 				if ( told.Contains( look.Item ) ) continue;
 				told.Add( look.Item );
-				menu.Buttons.Add( new PluginMenuButton { Label = look.Item, Item = look.Item, Group = "Items with skins" } );
+				menu.Buttons.Add( new PluginMenuButton { Label = look.Item, Item = look.Item, Group = /*lang*/ "Items with skins" } );
 			}
 			ShowMenu( p, menu );
 			return;
@@ -171,16 +171,16 @@ public class Skinner : RustPlugin
 		var picked = Find( held.Title, pick );
 		var shown = picked == null ? held.Title : pick;
 
-		menu.Text = $"<b>{held.Title}</b>: click a skin to see it, then put it on.";
-		menu.Tabs.Add( Tab( "First person", "visibility", pick, "eyes", view ) );
-		menu.Tabs.Add( Tab( "On you", "accessibility_new", pick, "body", view ) );
-		menu.Tabs.Add( Tab( "Item", "360", pick, "item", view ) );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Plain", Item = held.Title, Command = $"/skin see {Plain} {view}", Selected = pick == Plain, Note = worn == Plain ? "On" : "" } );
+		menu.Text = Lang.Msg( "<b>{0}</b>: click a skin to see it, then put it on.", Lang.Name( held.Title ) );
+		menu.Tabs.Add( Tab( /*lang*/ "First person", "visibility", pick, "eyes", view ) );
+		menu.Tabs.Add( Tab( /*lang*/ "On you", "accessibility_new", pick, "body", view ) );
+		menu.Tabs.Add( Tab( /*lang*/ "Item", "360", pick, "item", view ) );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Plain", Item = held.Title, Command = $"/skin see {Plain} {view}", Selected = pick == Plain, Note = worn == Plain ? /*lang*/ "Worn" : "" } );
 		foreach ( var look in mine )
 			menu.Buttons.Add( new PluginMenuButton { Label = look.Skin.Name, Item = look.Id, Color = look.Skin.Color, Command = $"/skin see {look.Id} {view}", Selected = look.Id == pick,
-				Note = look.Id == worn ? "On" : Allowed( p, look ) ? "" : "Locked" } );
+				Note = look.Id == worn ? /*lang*/ "Worn" : Allowed( p, look ) ? "" : /*lang*/ "Locked" } );
 		var locked = picked != null && !Allowed( p, picked );
-		menu.Buttons.Add( new PluginMenuButton { Label = pick == worn ? "Already on" : locked ? "Not for your group" : "Put it on", Icon = locked ? "lock" : "check", Bottom = true, Color = Accent,
+		menu.Buttons.Add( new PluginMenuButton { Label = pick == worn ? /*lang*/ "Already on" : locked ? /*lang*/ "Not for your group" : /*lang*/ "Put it on", Icon = locked ? "lock" : "check", Bottom = true, Color = Accent,
 			Disabled = pick == worn || locked, Command = $"/skin wear {pick} {view}" } );
 
 		if ( view == "item" ) menu.Preview = new PluginPreview { Body = "None", Item = new PluginFloat { Item = shown, Size = 100f } };
@@ -213,7 +213,7 @@ public class Skinner : RustPlugin
 		if ( held == null || WornBy( p ) == "" ) { Show( p, "", view ); return; }
 		var look = Find( held.Title, pick );
 		if ( look == null && pick != Plain ) { Show( p, "", view ); return; }
-		if ( look != null && !Allowed( p, look ) ) { Notify( p, "Not for your group" ); return; }
+		if ( look != null && !Allowed( p, look ) ) { Notify( p, /*lang*/ "Not for your group" ); return; }
 		if ( ChangeHeld( p, look == null ? held.Title : look.Id ) ) PlaySound( p, "plugin_unlock" );
 		Show( p, "", view );
 	}

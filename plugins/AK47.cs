@@ -29,7 +29,7 @@ public class AK47 : RustPlugin
 
 		// a weapon with its own model: the M4's ammo and rules, Rust's AK-47 view model and world model from the cloud (pinned to
 		// their revision in plugins/packages.json), its own animations (aiming included), icon, sounds, damage and recoil
-		var ak = new PluginItem { Id = "legendary_ak47", Base = "M4", Title = "AK-47", Description = "Hits harder than the M4, kicks harder too.",
+		var ak = new PluginItem { Id = "legendary_ak47", Base = "M4", Title = "AK-47", Description = /*lang*/ "Hits harder than the M4, kicks harder too.",
 			Icon = "https://cdn.sbox.game/org/rust/w_ak47/thumb/5778661eda70940b277d1b98e50415b9dce6f8a78d3aa911abf51c802e160717-rgba.png",
 			ViewModel = "rust.v_ak47", ViewOffset = "-6,-7,-149", ViewAngles = "0,3,0", Sight = "AK47_ROOT_Bone 8,-3.07,145.5",
 			Muzzle = "AK47_ROOT_Bone 72,-3.07,139.9",
@@ -70,6 +70,6 @@ public class AK47 : RustPlugin
 
 	void OnCommand( ChatCommand cmd )
 	{
-		Reply( cmd.Player, Give( cmd.Player, "AK-47", 1 ) == 0 ? "Given: <color=#ffd200><b>AK-47</b></color>" : "Your inventory is full." );
+		Reply( cmd.Player, Give( cmd.Player, "AK-47", 1 ) == 0 ? /*lang*/ "Given: <color=#ffd200><b>AK-47</b></color>" : /*lang*/ "Your inventory is full." );
 	}
 }

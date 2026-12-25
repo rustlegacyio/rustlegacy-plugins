@@ -47,7 +47,7 @@ public class Airdrop : RustPlugin
 	public override string TileNote( RustPlayer player )
 	{
 		Prune();
-		return _crates.Count > 0 ? $"{_crates.Count} now" : "";
+		return _crates.Count > 0 ? Lang.Msg( "{0} now", _crates.Count ) : "";
 	}
 
 	public override void OnLoaded()
@@ -56,8 +56,8 @@ public class Airdrop : RustPlugin
 		_data = LoadData<AirdropData>();
 		foreach ( var id in _data.Off ) _data.Players[id] = new AirdropPrefs { Chat = false, Hud = false, Marker = false };
 		_data.Off.Clear();
-		AddCommand( "airdrop", OnCommand, "Where the airdrops are, and what you see of them", false, "[on | off | chat|hud|marker on|off]" );
-		AddTile( new PluginTile { Label = "Airdrops", Command = "/airdrop", Icon = "flight", Category = "World", Description = "Where they are" } );
+		AddCommand( "airdrop", OnCommand, /*lang*/ "Where the airdrops are, and what you see of them", false, "[on | off | chat|hud|marker on|off]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Airdrops", Command = "/airdrop", Icon = "flight", Category = "World", Description = /*lang*/ "Where they are" } );
 		foreach ( var crate in Scene.GetAllComponents<SupplyCrate>() ) _crates.Add( crate );   // dropped before a restart of the plugins
 		Every( _config.UpdateSeconds, Refresh );
 	}
@@ -81,7 +81,7 @@ public class Airdrop : RustPlugin
 		_crates.Add( crate );
 		if ( !_config.ChatOnDrop ) return;
 		foreach ( var p in Players )
-			if ( Prefs( p ).Chat ) Reply( p, $"A supply drop is falling <b>{Meters( p.WorldPosition, crate.WorldPosition )} m {Compass( p.WorldPosition, crate.WorldPosition )}</b> of you (map {MapCell( crate.WorldPosition )})." );
+			if ( Prefs( p ).Chat ) Reply( p, Lang.Msg( "A supply drop is falling <b>{0} m {1}</b> of you (map {2}).", Meters( p.WorldPosition, crate.WorldPosition ), Lang.Phrase( Compass( p.WorldPosition, crate.WorldPosition ) ), MapCell( crate.WorldPosition ) ) );
 	}
 
 	void OnCommand( ChatCommand cmd )
@@ -89,7 +89,7 @@ public class Airdrop : RustPlugin
 		var p = cmd.Player;
 		var a = cmd.Arg( 0 );
 		var b = cmd.Arg( 1 );
-		if ( a == "on" || a == "off" ) { Change( p, "all", a == "on" ); Reply( p, a == "on" ? "Airdrops shown again." : "Airdrops hidden. <b>/airdrop on</b> to see them again." ); return; }
+		if ( a == "on" || a == "off" ) { Change( p, "all", a == "on" ); Reply( p, a == "on" ? /*lang*/ "Airdrops shown again." : /*lang*/ "Airdrops hidden. <b>/airdrop on</b> to see them again." ); return; }
 		if ( (a == "chat" || a == "hud" || a == "marker") && (b == "on" || b == "off") ) { Change( p, a, b == "on" ); Settings( p ); return; }
 		Settings( p );
 	}
@@ -99,18 +99,18 @@ public class Airdrop : RustPlugin
 	{
 		var prefs = Prefs( p );
 		Prune();
-		var menu = new PluginMenu { Title = "Airdrop", Icon = "flight", Color = "#ccff00", Text = _crates.Count == 0 ? "No supply drop on the island right now." : "", Footer = "What you see when a supply drop falls is saved for your next visits.", KeepOpen = true };
+		var menu = new PluginMenu { Title = /*lang*/ "Airdrop", Icon = "flight", Color = "#ccff00", Text = _crates.Count == 0 ? /*lang*/ "No supply drop on the island right now." : "", Footer = /*lang*/ "What you see when a supply drop falls is saved for your next visits.", KeepOpen = true };
 		foreach ( var crate in _crates )
-			menu.Buttons.Add( new PluginMenuButton { Group = "On the island", Label = $"{Meters( p.WorldPosition, crate.WorldPosition )} m {Compass( p.WorldPosition, crate.WorldPosition )}", Note = MapCell( crate.WorldPosition ), Icon = "inventory_2" } );
-		menu.Buttons.Add( Switch( "Chat message", "A line when a crate falls", "chat", prefs.Chat, _config.ChatOnDrop ) );
-		menu.Buttons.Add( Switch( "Nearest crate", "Its distance in the top right corner", "hud", prefs.Hud, _config.HudText ) );
-		menu.Buttons.Add( Switch( "Markers", "On your screen, the map and the compass", "marker", prefs.Marker, _config.Markers ) );
+			menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "On the island", Label = Lang.Msg( "{0} m {1}", Meters( p.WorldPosition, crate.WorldPosition ), Lang.Phrase( Compass( p.WorldPosition, crate.WorldPosition ) ) ), Note = MapCell( crate.WorldPosition ), Icon = "inventory_2" } );
+		menu.Buttons.Add( Switch( /*lang*/ "Chat message", /*lang*/ "A line when a crate falls", "chat", prefs.Chat, _config.ChatOnDrop ) );
+		menu.Buttons.Add( Switch( /*lang*/ "Nearest crate", /*lang*/ "Its distance in the top right corner", "hud", prefs.Hud, _config.HudText ) );
+		menu.Buttons.Add( Switch( /*lang*/ "Markers", /*lang*/ "On your screen, the map and the compass", "marker", prefs.Marker, _config.Markers ) );
 		ShowMenu( p, menu );
 	}
 
 	static PluginMenuButton Switch( string label, string about, string part, bool on, bool allowed ) => allowed
-		? new PluginMenuButton { Group = "What you see", Label = label, Description = about, Icon = on ? "check_box" : "check_box_outline_blank", Note = on ? "On" : "Off", Command = $"/airdrop {part} {(on ? "off" : "on")}", Selected = on }
-		: new PluginMenuButton { Group = "What you see", Label = label, Description = "Off on this server", Icon = "block", Disabled = true };
+		? new PluginMenuButton { Group = /*lang*/ "What you see", Label = label, Description = about, Icon = on ? "check_box" : "check_box_outline_blank", Note = on ? /*lang*/ "On" : /*lang*/ "Off", Command = $"/airdrop {part} {(on ? "off" : "on")}", Selected = on }
+		: new PluginMenuButton { Group = /*lang*/ "What you see", Label = label, Description = /*lang*/ "Off on this server", Icon = "block", Disabled = true };
 
 	/// <summary>Crates that despawned or were destroyed leave the list (plain loop: RemoveAll takes a Predicate the script
 	/// engine does not pass).</summary>
@@ -130,13 +130,13 @@ public class Airdrop : RustPlugin
 			for ( var i = 0; i < MaxMarkers; i++ )
 			{
 				if ( i >= _crates.Count || !markers ) RemoveMarker( p, $"crate{i}" );
-				else SetMarker( p, $"crate{i}", _crates[i].WorldPosition, "Supply drop" );
+				else SetMarker( p, $"crate{i}", _crates[i].WorldPosition, /*lang*/ "Supply drop" );
 			}
 			SupplyCrate nearest = null;
 			foreach ( var crate in _crates )
 				if ( nearest == null || Meters( p.WorldPosition, crate.WorldPosition ) < Meters( p.WorldPosition, nearest.WorldPosition ) ) nearest = crate;
 			if ( nearest == null || !_config.HudText || !prefs.Hud ) RemoveHudText( p, "nearest" );
-			else SetHudText( p, "nearest", $"<color=#ccff00>Supply drop</color> <b>{Meters( p.WorldPosition, nearest.WorldPosition )} m</b> {Compass( p.WorldPosition, nearest.WorldPosition )} ({MapCell( nearest.WorldPosition )})" );
+			else SetHudText( p, "nearest", Lang.Msg( "<color=#ccff00>Supply drop</color> <b>{0} m</b> {1} ({2})", Meters( p.WorldPosition, nearest.WorldPosition ), Lang.Phrase( Compass( p.WorldPosition, nearest.WorldPosition ) ), MapCell( nearest.WorldPosition ) ) );
 		}
 	}
 }

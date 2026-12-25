@@ -144,6 +144,54 @@ public class AutoDoors : RustPlugin
 			["Save"] = "Сохранить",
 			["Turn off"] = "Выключить",
 		} );
+		AddTranslations( "pl", new Dictionary<string, string> {
+			["Auto doors"] = "Automatyczne drzwi",
+			["Doors that close behind you"] = "Drzwi zamykają się za tobą",
+			["Doors that close by themselves behind you"] = "Drzwi same zamykają się za tobą",
+			["Your doors close by themselves after {0} s. {1} changes it."] = "Twoje drzwi same zamykają się po {0} s. Zmiana: {1}.",
+			["{0} to {1}, or {2}"] = "{0} do {1} albo {2}",
+			["Off: your doors stay open"] = "Wyłączone: twoje drzwi zostają otwarte",
+			["Your doors close after {0} s"] = "Twoje drzwi zamykają się po {0} s",
+			["Doors you open close by themselves."] = "Drzwi, które otwierasz, same się zamykają.",
+			["Your doors"] = "Twoje drzwi",
+			["Stay open"] = "Zostają otwarte",
+			["Close after"] = "Zamknij po",
+			["Seconds"] = "Sekundy",
+			["Save"] = "Zapisz",
+			["Turn off"] = "Wyłącz",
+		} );
+		AddTranslations( "tr", new Dictionary<string, string> {
+			["Auto doors"] = "Otomatik kapılar",
+			["Doors that close behind you"] = "Arkandan kapanan kapılar",
+			["Doors that close by themselves behind you"] = "Arkandan kendiliğinden kapanan kapılar",
+			["Your doors close by themselves after {0} s. {1} changes it."] = "Kapıların {0} sn sonra kendiliğinden kapanır. Değiştirmek için: {1}.",
+			["{0} to {1}, or {2}"] = "{0} - {1} arası ya da {2}",
+			["Off: your doors stay open"] = "Kapalı: kapıların açık kalır",
+			["Your doors close after {0} s"] = "Kapıların {0} sn sonra kapanır",
+			["Doors you open close by themselves."] = "Açtığın kapılar kendiliğinden kapanır.",
+			["Your doors"] = "Kapıların",
+			["Stay open"] = "Açık kalsın",
+			["Close after"] = "Kapanma süresi",
+			["Seconds"] = "Saniye",
+			["Save"] = "Kaydet",
+			["Turn off"] = "Kapat",
+		} );
+		AddTranslations( "uk", new Dictionary<string, string> {
+			["Auto doors"] = "Автодвері",
+			["Doors that close behind you"] = "Двері зачиняються за тобою",
+			["Doors that close by themselves behind you"] = "Двері самі зачиняються за тобою",
+			["Your doors close by themselves after {0} s. {1} changes it."] = "Твої двері самі зачиняються через {0} с. Змінити: {1}.",
+			["{0} to {1}, or {2}"] = "{0} (до {1}) або {2}",
+			["Off: your doors stay open"] = "Вимкнено: твої двері лишаються відчиненими",
+			["Your doors close after {0} s"] = "Твої двері зачиняються через {0} с",
+			["Doors you open close by themselves."] = "Двері, які ти відчиняєш, зачиняються самі.",
+			["Your doors"] = "Твої двері",
+			["Stay open"] = "Лишаються відчиненими",
+			["Close after"] = "Зачиняти через",
+			["Seconds"] = "Секунди",
+			["Save"] = "Зберегти",
+			["Turn off"] = "Вимкнути",
+		} );
 		Every( 1f, CloseDue );
 		Every( 30f, Save );
 	}

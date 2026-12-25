@@ -26,7 +26,12 @@ public static class PluginTiles
 {
 	public const string Title = /*lang*/ "Plugins", Command = "plugins", Pinned = /*lang*/ "Pinned", Other = /*lang*/ "Other", Admin = /*lang*/ "Admin";
 	public static readonly string[] Categories = { /*lang*/ "Play", /*lang*/ "Money", /*lang*/ "Fights and raids", /*lang*/ "Bases and friends", /*lang*/ "World", /*lang*/ "Server" };
+	static readonly string[] Icons = { "sports_esports", "payments", "shield", "home", "public", "dns" };
 	public const int MaxPins = 12;
+
+	/// <summary>Of a heading: a plugin's own has the one of a folder.</summary>
+	public static string IconOf( string heading ) => heading == Pinned ? "push_pin" : heading == Admin ? "admin_panel_settings" : heading == Other ? "extension"
+		: Array.FindIndex( Categories, c => c.Equals( heading, StringComparison.OrdinalIgnoreCase ) ) is >= 0 and var i ? Icons[i] : "folder";
 
 	/// <summary>A pin as the player's settings keep it.</summary>
 	public static string Key( PluginTile tile ) => $"{tile.Plugin}.{tile.Label}".Replace( ',', ' ' );

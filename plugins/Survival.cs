@@ -44,7 +44,7 @@ public class Survival : RustPlugin
 {
 	const string Accent = "#ccff00";
 
-	public override string Description => "Cold that hurts, faster hunger, half the gathering, and more health for every hour alive.";
+	public override string Description => /*lang*/ "Cold that hurts, faster hunger, half the gathering, and more health for every hour alive.";
 
 	SurvivalConfig _config;
 	SurvivalData _data;
@@ -60,8 +60,8 @@ public class Survival : RustPlugin
 		SetSetting( "rl_gather_rate", _config.GatherRate );
 		foreach ( var p in Players ) ApplyLevel( p );
 
-		DefineItem( new PluginItem { Id = "survival_rad_tonic", Base = "Can of Beans", Title = "Rad Tonic", Tint = "#7cff4a",
-			Description = $"A bitter green drink. Clears {_config.TonicRads:0} rads." } );
+		DefineItem( new PluginItem { Id = "survival_rad_tonic", Base = "Can of Beans", Title = /*lang*/ "Rad Tonic", Tint = "#7cff4a",
+			Description = _config.TonicRads == 300f ? /*lang*/ "A bitter green drink. Clears 300 rads." : $"A bitter green drink. Clears {_config.TonicRads:0} rads." } );
 		var tonic = new PluginRecipe { Result = "survival_rad_tonic", Workbench = true, KnownByDefault = true, Duration = 5f };
 		tonic.Ingredients["Can of Beans"] = 1;
 		tonic.Ingredients["Anti-Radiation Pills"] = 1;
@@ -72,9 +72,9 @@ public class Survival : RustPlugin
 			foreach ( var name in pistol.Ingredients.Keys.ToList() ) pistol.Ingredients[name] *= _config.PistolCostFactor;
 			DefineRecipe( pistol );
 		}
-		AddCommand( "survival", OnLevel, "Your survival level and maximum health" );
-		AddTile( new PluginTile { Label = "Survival", Command = "/survival", Icon = "favorite", Category = "World", Description = "Your level and maximum health" } );
-		AddCommand( "level", OnLevel, "Your survival level and maximum health" );
+		AddCommand( "survival", OnLevel, /*lang*/ "Your survival level and maximum health" );
+		AddTile( new PluginTile { Label = /*lang*/ "Survival", Command = "/survival", Icon = "favorite", Category = "World", Description = /*lang*/ "Your level and maximum health" } );
+		AddCommand( "level", OnLevel, /*lang*/ "Your survival level and maximum health" );
 		Every( 60f, Tick );
 		Every( 300f, Save );
 	}
@@ -103,7 +103,7 @@ public class Survival : RustPlugin
 	{
 		if ( !IsItem( item, "survival_rad_tonic" ) || _data.TonicTold.Contains( player.SteamId ) ) return;
 		_data.TonicTold.Add( player.SteamId );
-		Reply( player, $"A <color=#7cff4a>Rad Tonic</color>: drink it to clear {_config.TonicRads:0} rads." );
+		Reply( player, Lang.Msg( "A <color=#7cff4a>Rad Tonic</color>: drink it to clear {0} rads.", $"{_config.TonicRads:0}" ) );
 	}
 
 	public override void OnLootSpawned( string table, Vector3 position, List<LootDrop> drops )
@@ -129,7 +129,7 @@ public class Survival : RustPlugin
 			if ( Level( p ) == before ) continue;
 			if ( p.MaxHealth >= _config.MaxHealthCap ) continue;
 			ApplyLevel( p );
-			Notify( p, new PluginNotice { Title = $"Survival level {Level( p )}", Text = $"{p.MaxHealth:0} maximum health", Icon = "favorite", Color = Accent, Sound = "plugin_level" } );
+			Notify( p, new PluginNotice { Title = Lang.Msg( "Survival level {0}", Level( p ) ), Text = Lang.Msg( "{0} maximum health", $"{p.MaxHealth:0}" ), Icon = "favorite", Color = Accent, Sound = "plugin_level" } );
 		}
 	}
 
@@ -144,10 +144,10 @@ public class Survival : RustPlugin
 		var p = cmd.Player;
 		var full = p.MaxHealth >= _config.MaxHealthCap;
 		var next = (Level( p ) + 1) * _config.PointsPerLevel - Points( p );
-		var menu = new PluginMenu { Title = "Survival", Icon = "favorite", Color = Accent, Text = full ? "You have the most health possible." : $"Each level adds {_config.HealthPerLevel:0} to your maximum health. A death keeps it." };
-		menu.Stats.Add( new PluginMenuStat { Label = "Level", Value = $"{Level( p )}", Icon = "trending_up", Color = Accent } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Maximum health", Value = $"{p.MaxHealth:0}", Icon = "favorite" } );
-		if ( !full ) menu.Stats.Add( new PluginMenuStat { Label = "Next level, staying alive", Value = $"{next} min", Icon = "schedule" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Survival", Icon = "favorite", Color = Accent, Text = full ? /*lang*/ "You have the most health possible." : Lang.Msg( "Each level adds {0} to your maximum health. A death keeps it.", $"{_config.HealthPerLevel:0}" ) };
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Level", Value = $"{Level( p )}", Icon = "trending_up", Color = Accent } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Maximum health", Value = $"{p.MaxHealth:0}", Icon = "favorite" } );
+		if ( !full ) menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Next level, staying alive", Value = Lang.Msg( "{0} min", next ), Icon = "schedule" } );
 		ShowMenu( p, menu );
 	}
 

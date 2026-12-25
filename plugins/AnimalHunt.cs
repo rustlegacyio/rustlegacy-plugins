@@ -133,12 +133,12 @@ public class AnimalHuntMatch
 public class AnimalHunt : RustPlugin
 {
 	const string Accent = "#ff9a2e";
-	const string OpenField = "Open field";
+	const string OpenField = /*lang*/ "Open field";
 	/// <summary>In all the matches together: the server moves each of them.</summary>
 	const int MostDecoys = 60;
 	const float M = 39.37f;
 
-	public override string Description => "Hunters against players disguised as animals, among real ones, then the two sides swap. /animalhunt";
+	public override string Description => /*lang*/ "Hunters against players disguised as animals, among real ones, then the two sides swap. /animalhunt";
 
 	AnimalHuntConfig _config;
 	readonly List<AnimalHuntMatch> _matches = new List<AnimalHuntMatch>();
@@ -154,7 +154,7 @@ public class AnimalHunt : RustPlugin
 		var waiting = 0;
 		var playing = 0;
 		foreach ( var m in _matches ) { waiting += m.Waiting.Count; playing += m.In.Count; }
-		return waiting > 0 ? $"{waiting} waiting" : playing > 0 ? $"{playing} playing" : "";
+		return waiting > 0 ? Lang.Msg( "{0} waiting", waiting ) : playing > 0 ? Lang.Msg( "{0} playing", playing ) : "";
 	}
 
 	public override void OnLoaded()
@@ -173,8 +173,8 @@ public class AnimalHunt : RustPlugin
 			var speed = kind.Creature == "Chicken" || kind.Creature == "Rabbit" ? 2f : kind.Creature == "Bear" || kind.Creature == "Boar" ? 1.3f : 1f;
 			DefineMob( new PluginMob { Name = DecoyOf( kind ), Base = kind.Creature, Health = kind.Health, Speed = speed, Aggressive = "no" } );
 		}
-		AddCommand( "animalhunt", OnCommand, "Animal hunt", false, "join | leave" );
-		AddTile( new PluginTile { Label = "Animal Hunt", Command = "/animalhunt", Icon = "pets", Category = "Play", Description = "Be a beast among real animals, or hunt it" } );
+		AddCommand( "animalhunt", OnCommand, /*lang*/ "Animal hunt", false, "join | leave" );
+		AddTile( new PluginTile { Label = /*lang*/ "Animal Hunt", Command = "/animalhunt", Icon = "pets", Category = "Play", Description = /*lang*/ "Be a beast among real animals, or hunt it" } );
 		List();
 		Every( 1f, Tick );
 	}
@@ -244,11 +244,11 @@ public class AnimalHunt : RustPlugin
 	{
 		var fields = new List<PluginMenuField>();
 		fields.Add( PlaceField( Places(), OpenField ) );
-		fields.Add( new PluginMenuField { Id = "rounds", Label = "Rounds", Hint = "The sides swap after each one", Type = "slider", Min = 2f, Max = Math.Max( 10f, (float)_config.Rounds ), Step = 2f, Value = _config.Rounds.ToString() } );
-		fields.Add( new PluginMenuField { Id = "minutes", Label = "Minutes a round", Type = "slider", Min = 1f, Max = Math.Max( 10f, _config.RoundMinutes ), Step = 0.5f, Value = _config.RoundMinutes.ToString() } );
+		fields.Add( new PluginMenuField { Id = "rounds", Label = /*lang*/ "Rounds", Hint = /*lang*/ "The sides swap after each one", Type = "slider", Min = 2f, Max = Math.Max( 10f, (float)_config.Rounds ), Step = 2f, Value = _config.Rounds.ToString() } );
+		fields.Add( new PluginMenuField { Id = "minutes", Label = /*lang*/ "Minutes a round", Type = "slider", Min = 1f, Max = Math.Max( 10f, _config.RoundMinutes ), Step = 0.5f, Value = _config.RoundMinutes.ToString() } );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Animal Hunt", Command = "animalhunt", Icon = "pets", Color = Accent, Description = $"Hunters against players disguised as animals, then you swap. {(_config.Bots > 0 ? "Alone, you are the beast and bots hunt you." : $"It starts by itself with {_config.MinPlayers} players.")} You lose nothing.",
+			Title = /*lang*/ "Animal Hunt", Command = "animalhunt", Icon = "pets", Color = Accent, Description = _config.Bots > 0 ? /*lang*/ "Hunters against players disguised as animals, then you swap. Alone, you are the beast and bots hunt you. You lose nothing." : Lang.Msg( "Hunters against players disguised as animals, then you swap. It starts by itself with {0} players. You lose nothing.", _config.MinPlayers ),
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = Needed(), MaxPlayers = _config.MaxPlayers,
 		} );
 	}
@@ -259,7 +259,7 @@ public class AnimalHunt : RustPlugin
 		foreach ( var m in _matches )
 		{
 			var waits = m.State == "";
-			list.Add( new PluginMatch { Id = m.Id, Place = m.Place, State = waits ? $"waiting {m.Waiting.Count} / {Needed()}" : $"round {m.Round} / {m.Rounds}, {m.Score[0]} : {m.Score[1]}",
+			list.Add( new PluginMatch { Id = m.Id, Place = m.Place, State = waits ? Lang.Msg( "waiting {0} / {1}", m.Waiting.Count, Needed() ) : Lang.Msg( "round {0} / {1}, {2} : {3}", m.Round, m.Rounds, m.Score[0], m.Score[1] ),
 				Players = waits ? m.Waiting.Count : m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Waiting[0] == player.SteamId,
 				Inside = m.Waiting.Contains( player.SteamId ) || m.In.ContainsKey( player.SteamId ), Room = m.Room } );
 		}
@@ -306,15 +306,15 @@ public class AnimalHunt : RustPlugin
 			Unregister( player, waits );
 			if ( waits.Waiting.Count == 0 ) Close( waits );
 			else Lobby( waits );
-			Reply( player, "You left the match." );
+			Reply( player, /*lang*/ "You left the match." );
 		}
 		else if ( m != null )
 		{
 			TakeOut( player, m );
-			Reply( player, "Back with your things." );
+			Reply( player, /*lang*/ "Back with your things." );
 			Check( m );
 		}
-		else Reply( player, "You are not playing." );
+		else Reply( player, /*lang*/ "You are not playing." );
 	}
 
 	void OnCommand( ChatCommand cmd )
@@ -338,7 +338,7 @@ public class AnimalHunt : RustPlugin
 			Finish( m );
 			stopped++;
 		}
-		Reply( p, stopped == 0 ? "No match is running." : stopped == 1 ? "Match stopped." : $"{stopped} matches stopped." );
+		Reply( p, stopped == 0 ? /*lang*/ "No match is running." : stopped == 1 ? /*lang*/ "Match stopped." : Lang.Msg( "{0} matches stopped.", stopped ) );
 	}
 
 	// ------------------------------------------------------------------ before the start
@@ -380,7 +380,7 @@ public class AnimalHunt : RustPlugin
 			if ( !m.Waiting.Contains( p.SteamId ) ) continue;
 			StartCard( p, Held( m ) && m.Waiting[0] == p.SteamId ? m.Waiting.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "pets", IconSize = 20, Row = true, Color = Accent,
-				Text = Held( m ) ? $"Animal Hunt, private game: {m.Waiting.Count} here" : enough ? $"Animal Hunt in <b>{{time}}</b>, {(m.Waiting.Count == 1 ? $"alone against {_config.Bots} bots" : $"{m.Waiting.Count} players")}" : $"Animal Hunt: {m.Waiting.Count} / {Needed()} players, {Needed() - m.Waiting.Count} more needed",
+				Text = Held( m ) ? Lang.Msg( "Animal Hunt, private game: {0} here", m.Waiting.Count ) : enough ? m.Waiting.Count == 1 ? Lang.Msg( "Animal Hunt in <b>{time}</b>, alone against {0} bots", _config.Bots ) : Lang.Msg( "Animal Hunt in <b>{time}</b>, {0} players", m.Waiting.Count ) : Lang.Msg( "Animal Hunt: {0} / {1} players, {2} more needed", m.Waiting.Count, Needed(), Needed() - m.Waiting.Count ),
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -390,10 +390,10 @@ public class AnimalHunt : RustPlugin
 	{
 		if ( RealTime.Now - _saidAt < 60f ) return;
 		_saidAt = RealTime.Now;
-		var text = $"<b>{by.DisplayName}</b> wants to play <color={Accent}>Animal Hunt</color>.";
-		Broadcast( $"{text} <b>/animalhunt join</b> to play." );
+		var text = Lang.Msg( "<b>{0}</b> wants to play <color={1}>Animal Hunt</color>.", by.DisplayName, Accent );
+		Broadcast( Lang.Msg( "{0} <b>/animalhunt join</b> to play.", Lang.Phrase( text ) ) );
 		foreach ( var p in Players )
-			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = "Animal Hunt", Text = text, Icon = "pets", Color = Accent, Seconds = 12f, Accept = $"/games join animalhunt {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = /*lang*/ "Animal Hunt", Text = text, Icon = "pets", Color = Accent, Seconds = 12f, Accept = $"/games join animalhunt {m.Id}", AcceptText = /*lang*/ "Join", RefuseText = /*lang*/ "Not now" } );
 	}
 
 	/// <summary>Why this player cannot come in now; "" when they can.</summary>
@@ -402,7 +402,7 @@ public class AnimalHunt : RustPlugin
 		var why = CannotPlay( p );
 		if ( why != "" ) return why;
 		var blocked = CallPlugin( "RaidBlock", "blocked", p.SteamId );
-		return blocked == null || blocked == "" || blocked == "0" ? "" : "Not during a raid.";
+		return blocked == null || blocked == "" || blocked == "0" ? "" : /*lang*/ "Not during a raid.";
 	}
 
 	// ------------------------------------------------------------------ the match
@@ -417,11 +417,11 @@ public class AnimalHunt : RustPlugin
 			var why = Refusal( p );
 			if ( why == "" ) { ready.Add( p ); continue; }
 			Unregister( p, m );
-			Reply( p, $"You are out of the Animal Hunt match. {why}" );
+			Reply( p, Lang.Msg( "You are out of the Animal Hunt match. {0}", Lang.Phrase( why ) ) );
 		}
 		if ( ready.Count < Needed() )
 		{
-			foreach ( var p in ready ) Reply( p, "Not enough players any more." );
+			foreach ( var p in ready ) Reply( p, /*lang*/ "Not enough players any more." );
 			if ( ready.Count == 0 ) Close( m );
 			else Lobby( m );   // they still wait
 			return;
@@ -430,7 +430,7 @@ public class AnimalHunt : RustPlugin
 		m.Room = CreateRoom( $"Animal Hunt {m.Id}" );
 		if ( m.Room == null || !PickField( m ) )
 		{
-			foreach ( var p in ready ) Reply( p, "No open field was found, try again." );
+			foreach ( var p in ready ) Reply( p, /*lang*/ "No open field was found, try again." );
 			Close( m );
 			return;
 		}
@@ -438,8 +438,8 @@ public class AnimalHunt : RustPlugin
 		m.Room.SetGrass( false );   // a rabbit cannot be seen in it
 		m.Room.NoWear = true;
 		m.Room.EndlessAmmo = true;
-		m.Hunters = m.Room.AddTeam( "Hunters", "#4da6ff" );
-		m.Beasts = m.Room.AddTeam( "Beasts", Accent );
+		m.Hunters = m.Room.AddTeam( /*lang*/ "Hunters", "#4da6ff" );
+		m.Beasts = m.Room.AddTeam( /*lang*/ "Beasts", Accent );
 		m.Field = m.Room.AddZone( "field", m.Center, _config.Radius, 150f );
 		m.Field.Wall = Accent;
 		m.Field.WallStyle = "grid";
@@ -451,7 +451,7 @@ public class AnimalHunt : RustPlugin
 		{
 			var p = ready[Game.Random.Int( 0, ready.Count - 1 )];
 			ready.Remove( p );
-			if ( !m.Room.Add( p, aside: true ) ) { Reply( p, "You cannot play now." ); continue; }   // the game keeps their things and gives them back
+			if ( !m.Room.Add( p, aside: true ) ) { Reply( p, /*lang*/ "You cannot play now." ); continue; }   // the game keeps their things and gives them back
 			CloseMenu( p );
 			m.In[p.SteamId] = new AnimalHuntPlayer { P = p, Side = m.In.Count % 2 };
 		}
@@ -499,10 +499,10 @@ public class AnimalHunt : RustPlugin
 				SetRole( m, f );
 				f.P.Teleport( SpotOf( m, f ) );
 			}
-			var beast = _config.Disguises[f.Beast].Creature.ToLower();
-			var how = m.Herd.Count == 0 ? "Left click to bite. Kill the hunters, or outlast them" : m.Solo ? "Left click to bite. Bots take you for a real animal until you run, bite or come near" : "Left click to bite. The other animals are real: act like them";
-			var hunt = m.Herd.Count == 0 ? "Kill every beast before the time runs out" : _config.WrongHit > 0f ? $"Some of the animals are players: kill them. Hitting a real one costs you {_config.WrongHit:0} health" : "Some of the animals are players: kill them";
-			Notify( f.P, new PluginNotice { Id = "hunt", Style = "banner", Place = "top", Title = IsBeast( m, f ) ? $"You are a {beast}" : "You are a hunter", Text = IsBeast( m, f ) ? how : hunt, Icon = IsBeast( m, f ) ? "pets" : "my_location", Color = Accent, Seconds = 7f, Sound = "plugin_start" } );
+			var beast = _config.Disguises[f.Beast].Creature;
+			var how = m.Herd.Count == 0 ? /*lang*/ "Left click to bite. Kill the hunters, or outlast them" : m.Solo ? /*lang*/ "Left click to bite. Bots take you for a real animal until you run, bite or come near" : /*lang*/ "Left click to bite. The other animals are real: act like them";
+			var hunt = m.Herd.Count == 0 ? /*lang*/ "Kill every beast before the time runs out" : _config.WrongHit > 0f ? Lang.Msg( "Some of the animals are players: kill them. Hitting a real one costs you {0} health", _config.WrongHit.ToString( "0" ) ) : /*lang*/ "Some of the animals are players: kill them";
+			Notify( f.P, new PluginNotice { Id = "hunt", Style = "banner", Place = "top", Title = IsBeast( m, f ) ? Lang.Msg( "You are a {0}", Lang.Phrase( beast ) ) : /*lang*/ "You are a hunter", Text = IsBeast( m, f ) ? how : hunt, Icon = IsBeast( m, f ) ? "pets" : "my_location", Color = Accent, Seconds = 7f, Sound = "plugin_start" } );
 		}
 	}
 
@@ -577,7 +577,7 @@ public class AnimalHunt : RustPlugin
 		var f = m.In[attacker.SteamId];
 		if ( IsBeast( m, f ) || attacker.IsDead || RealTime.Now - f.WrongAt < 0.05f ) return;
 		f.WrongAt = RealTime.Now;
-		Notify( attacker, new PluginNotice { Id = "wrong", Title = $"A real {animal.SpeciesName.Substring( 5 ).ToLower()}", Text = $"-{_config.WrongHit:0} health", Icon = "pets", Color = "#ff5040", Seconds = 4f, Sound = "plugin_lose" } );
+		Notify( attacker, new PluginNotice { Id = "wrong", Title = Lang.Msg( "A real {0}", Lang.Phrase( animal.SpeciesName.Substring( 5 ) ) ), Text = Lang.Msg( "-{0} health", _config.WrongHit.ToString( "0" ) ), Icon = "pets", Color = "#ff5040", Seconds = 4f, Sound = "plugin_lose" } );
 		attacker.TakeDamage( new RustLegacy.DamageInfo( _config.WrongHit, RustLegacy.DamageType.Generic ) );
 	}
 
@@ -675,7 +675,7 @@ public class AnimalHunt : RustPlugin
 		var by = HunterOf( m, info.Attacker );
 		if ( by != null ) by.Kills++;
 		foreach ( var p in Audience( m ) )
-			Notify( p, new PluginNotice { Title = by != null ? $"{by.P.DisplayName} killed {bot.PluginName}" : $"{bot.PluginName} is out", Icon = "my_location", Color = Accent, Seconds = 5f } );
+			Notify( p, new PluginNotice { Title = by != null ? Lang.Msg( "{0} killed {1}", by.P.DisplayName, bot.PluginName ) : Lang.Msg( "{0} is out", bot.PluginName ), Icon = "my_location", Color = Accent, Seconds = 5f } );
 		After( 0f, () => { if ( _matches.Contains( m ) ) Check( m ); } );
 	}
 
@@ -726,15 +726,15 @@ public class AnimalHunt : RustPlugin
 
 	void ShowCard( AnimalHuntMatch m, RustPlayer p )
 	{
-		var rows = new List<string> { $"Hunters|{Left( m, false )}", $"Beasts|<color={Accent}>{Left( m, true )}</color>" };
+		var rows = new List<string> { $"{Lang.Msg( "Hunters" )}|{Left( m, false )}", $"{Lang.Msg( "Beasts" )}|<color={Accent}>{Left( m, true )}</color>" };
 		if ( m.In.ContainsKey( p.SteamId ) )
 		{
 			var f = m.In[p.SteamId];
-			rows.Add( $"Rounds won|{m.Score[f.Side]} : {m.Score[1 - f.Side]}" );
-			rows.Add( $"My kills|{f.Kills}" );
+			rows.Add( $"{Lang.Msg( "Rounds won" )}|{m.Score[f.Side]} : {m.Score[1 - f.Side]}" );
+			rows.Add( $"{Lang.Msg( "My kills" )}|{f.Kills}" );
 		}
-		else rows.Add( $"Rounds won|{m.Score[0]} : {m.Score[1]}" );
-		var title = (m.State == "play" ? $"<b>Round {m.Round} / {m.Rounds}</b>" : m.Round < m.Rounds ? "<b>Next round</b>" : "<b>It is over</b>") + "  {time}";
+		else rows.Add( $"{Lang.Msg( "Rounds won" )}|{m.Score[0]} : {m.Score[1]}" );
+		var title = Lang.Msg( "{0}  {time}", m.State == "play" ? Lang.Msg( "<b>Round {0} / {1}</b>", m.Round, m.Rounds ) : m.Round < m.Rounds ? Lang.Msg( "<b>Next round</b>" ) : Lang.Msg( "<b>It is over</b>" ) );
 		var key = $"{m.Id} {m.Round} {title} {string.Join( ";", rows )}";
 		if ( _shown.ContainsKey( p.SteamId ) && _shown[p.SteamId] == key ) return;
 		_shown[p.SteamId] = key;
@@ -761,7 +761,7 @@ public class AnimalHunt : RustPlugin
 		foreach ( var p in Audience( m ) )
 		{
 			var won = !m.In.ContainsKey( p.SteamId ) || m.In[p.SteamId].Side == winner;
-			Notify( p, new PluginNotice { Id = "hunt", Style = "banner", Place = "top", Title = beastsWin ? "The beasts win the round" : "The hunters win the round", Text = !beastsWin ? "No beast is left" : Left( m, false ) == 0 ? "No hunter is left" : "They held out until the end",
+			Notify( p, new PluginNotice { Id = "hunt", Style = "banner", Place = "top", Title = beastsWin ? /*lang*/ "The beasts win the round" : /*lang*/ "The hunters win the round", Text = !beastsWin ? /*lang*/ "No beast is left" : Left( m, false ) == 0 ? /*lang*/ "No hunter is left" : /*lang*/ "They held out until the end",
 				Icon = beastsWin ? "pets" : "my_location", Color = Accent, Seconds = 5f, Sound = won ? "plugin_win" : "plugin_lose" } );
 		}
 	}
@@ -793,9 +793,9 @@ public class AnimalHunt : RustPlugin
 			var best = left[0];
 			foreach ( var f in left ) if ( f.Kills > best.Kills ) best = f;
 			left.Remove( best );
-			buttons.Add( new PluginMenuButton { Label = $"{rank}. {best.P.DisplayName}", Description = best.Kills == 1 ? "1 kill" : $"{best.Kills} kills", Icon = rank == 1 ? "emoji_events" : "military_tech", Color = rank == 1 ? "#ffd200" : "" } );
+			buttons.Add( new PluginMenuButton { Label = $"{rank}. {best.P.DisplayName}", Description = best.Kills == 1 ? /*lang*/ "1 kill" : Lang.Msg( "{0} kills", best.Kills ), Icon = rank == 1 ? "emoji_events" : "military_tech", Color = rank == 1 ? "#ffd200" : "" } );
 		}
-		buttons.Add( new PluginMenuButton { Label = "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/animalhunt join" } );
+		buttons.Add( new PluginMenuButton { Label = /*lang*/ "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/animalhunt join" } );
 		var scores = new Dictionary<string, int>();
 		foreach ( var f in all ) scores[f.P.SteamId] = m.Score[f.Side];
 		MatchOver( m.Id, scores );
@@ -804,7 +804,7 @@ public class AnimalHunt : RustPlugin
 			var mine = m.Score[f.Side];
 			var theirs = m.Score[1 - f.Side];
 			TakeOut( f.P, m );
-			ShowMenu( f.P, new PluginMenu { Title = "Animal Hunt", Icon = "emoji_events", Color = Accent, Text = $"{(mine > theirs ? "Your side wins" : mine < theirs ? "Your side loses" : "A draw")}, {mine} : {theirs}.", Buttons = buttons } );
+			ShowMenu( f.P, new PluginMenu { Title = /*lang*/ "Animal Hunt", Icon = "emoji_events", Color = Accent, Text = Lang.Msg( "{0}, {1} : {2}.", mine > theirs ? Lang.Msg( "Your side wins" ) : mine < theirs ? Lang.Msg( "Your side loses" ) : Lang.Msg( "A draw" ), mine, theirs ), Buttons = buttons } );
 		}
 		Close( m );
 	}
@@ -833,7 +833,7 @@ public class AnimalHunt : RustPlugin
 
 	/// <summary>No /home or /tpa out of the game.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		MatchOf( player ) != null && command != "animalhunt" && !IsAdmin( player ) ? "Leave the game first: /animalhunt leave" : null;
+		MatchOf( player ) != null && command != "animalhunt" && !IsAdmin( player ) ? /*lang*/ "Leave the game first: /animalhunt leave" : null;
 
 	public override void OnPlayerDisconnected( RustPlayer player )
 	{
@@ -872,7 +872,7 @@ public class AnimalHunt : RustPlugin
 		var killed = by != null && by != f;
 		if ( killed ) by.Kills++;
 		foreach ( var p in Audience( m ) )
-			Notify( p, new PluginNotice { Title = p == player ? "You are out" : killed ? $"{by.P.DisplayName} killed {player.DisplayName}" : $"{player.DisplayName} is out", Text = p != player ? "" : m.Solo ? "Another beast in a few seconds" : "Watch the others until the next round", Icon = IsBeast( m, f ) ? "pets" : "my_location", Color = Accent, Seconds = 5f } );
+			Notify( p, new PluginNotice { Title = p == player ? /*lang*/ "You are out" : killed ? Lang.Msg( "{0} killed {1}", by.P.DisplayName, player.DisplayName ) : Lang.Msg( "{0} is out", player.DisplayName ), Text = p != player ? "" : m.Solo ? /*lang*/ "Another beast in a few seconds" : /*lang*/ "Watch the others until the next round", Icon = IsBeast( m, f ) ? "pets" : "my_location", Color = Accent, Seconds = 5f } );
 		After( 0f, () => { if ( _matches.Contains( m ) ) Check( m ); } );
 	}
 

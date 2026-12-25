@@ -138,7 +138,7 @@ public class Murder : RustPlugin
 	const float LookSeconds = 8f;   // nobody can be hurt yet
 	const float Meter = 39.37f;
 
-	public override string Description => "One of you is the murderer, one of you has the only gun, and nobody knows who. /murder";
+	public override string Description => /*lang*/ "One of you is the murderer, one of you has the only gun, and nobody knows who. /murder";
 
 	MurderConfig _config;
 	readonly List<MurderMatch> _matches = new List<MurderMatch>();
@@ -158,7 +158,7 @@ public class Murder : RustPlugin
 		var waiting = 0;
 		var playing = 0;
 		foreach ( var m in _matches ) { waiting += m.Waiting.Count; playing += m.In.Count; }
-		return waiting > 0 ? $"{waiting} waiting" : playing > 0 ? $"{playing} playing" : "";
+		return waiting > 0 ? Lang.Msg( "{0} waiting", waiting ) : playing > 0 ? Lang.Msg( "{0} playing", playing ) : "";
 	}
 
 	public override void OnLoaded()
@@ -168,31 +168,31 @@ public class Murder : RustPlugin
 		_config.MaxPlayers = Math.Clamp( _config.MaxPlayers, _config.MinPlayers, _names.Count );
 		_config.Radius = Math.Clamp( _config.Radius, 20f, 150f );
 		_config.CluesForGun = Math.Max( 1, _config.CluesForGun );
-		DefineItem( new PluginItem { Id = KnifeId, Base = "Hatchet", Title = "Hidden Hatchet", Description = "One blow kills.", Tint = Accent,
+		DefineItem( new PluginItem { Id = KnifeId, Base = "Hatchet", Title = /*lang*/ "Hidden Hatchet", Description = /*lang*/ "One blow kills.", Tint = Accent,
 			Stats = new Dictionary<string, float> { { "Damage", 1000f }, { "DamageMin", 1000f }, { "LosesCondition", 0f } } } );
-		DefineItem( new PluginItem { Id = GunId, Base = "Revolver", Title = "One-Shot Revolver", Description = "One bullet kills. Then reload.", Tint = Gold,
+		DefineItem( new PluginItem { Id = GunId, Base = "Revolver", Title = /*lang*/ "One-Shot Revolver", Description = /*lang*/ "One bullet kills. Then reload.", Tint = Gold,
 			Stats = new Dictionary<string, float> { { "Damage", 200f }, { "DamageMin", 200f }, { "ClipSize", 1f }, { "LosesCondition", 0f } } } );
 		for ( var i = 0; i < _names.Count; i++ )
 		{
 			DefineClothes( i, "Leather Vest", "vest" );
 			DefineClothes( i, "Leather Pants", "pants" );
 		}
-		AddCommand( "murder", OnCommand, "Murder", false, "join | leave | role | throw" );
-		AddTile( new PluginTile { Label = "Murder", Command = "/murder", Icon = "visibility_off", Category = "Play", Description = "One of you is the murderer, one has the only gun" } );
+		AddCommand( "murder", OnCommand, /*lang*/ "Murder", false, "join | leave | role | throw" );
+		AddTile( new PluginTile { Label = /*lang*/ "Murder", Command = "/murder", Icon = "visibility_off", Category = "Play", Description = /*lang*/ "One of you is the murderer, one has the only gun" } );
 		var fields = new List<PluginMenuField>();
 		fields.Add( PlaceField( PlaceNames, "", true ) );
-		fields.Add( new PluginMenuField { Id = "rounds", Label = "Rounds", Type = "slider", Min = 1, Max = 10, Value = _config.Rounds.ToString() } );
-		fields.Add( new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many players", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } );
+		fields.Add( new PluginMenuField { Id = "rounds", Label = /*lang*/ "Rounds", Type = "slider", Min = 1, Max = 10, Value = _config.Rounds.ToString() } );
+		fields.Add( new PluginMenuField { Id = "bots", Label = /*lang*/ "Bots", Hint = /*lang*/ "They join until there are this many players", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Murder", Command = "murder", Icon = "visibility_off", Color = Accent,
-			Description = $"One of you is the murderer, one has the only gun, and nobody knows who. {(_config.Bots > 2 ? "Bots fill the match." : $"It starts by itself with {_config.MinPlayers} players.")} You lose nothing.",
+			Title = /*lang*/ "Murder", Command = "murder", Icon = "visibility_off", Color = Accent,
+			Description = _config.Bots > 2 ? /*lang*/ "One of you is the murderer, one has the only gun, and nobody knows who. Bots fill the match. You lose nothing." : Lang.Msg( "One of you is the murderer, one has the only gun, and nobody knows who. It starts by itself with {0} players. You lose nothing.", _config.MinPlayers ),
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, MinPlayers = _config.Bots > 2 ? 1 : _config.MinPlayers, MaxPlayers = _config.MaxPlayers, Fields = fields,
 			Pages = new List<PluginTile>
 			{
-				new PluginTile { Label = "Rules", Icon = "help", Command = "/murder role", Description = "And your role, during a match" },
-				new PluginTile { Label = "Start now", Icon = "play_arrow", Command = "/murder start", Description = "With fewer players too", AdminOnly = true },
-				new PluginTile { Label = "Stop", Icon = "stop", Command = "/murder stop", Description = "The match you are in, else all of them", AdminOnly = true },
+				new PluginTile { Label = /*lang*/ "Rules", Icon = "help", Command = "/murder role", Description = /*lang*/ "And your role, during a match" },
+				new PluginTile { Label = /*lang*/ "Start now", Icon = "play_arrow", Command = "/murder start", Description = /*lang*/ "With fewer players too", AdminOnly = true },
+				new PluginTile { Label = /*lang*/ "Stop", Icon = "stop", Command = "/murder stop", Description = /*lang*/ "The match you are in, else all of them", AdminOnly = true },
 			},
 		} );
 		Every( 1f, Tick );
@@ -276,7 +276,7 @@ public class Murder : RustPlugin
 		foreach ( var m in _matches )
 		{
 			var waits = m.State == "";
-			list.Add( new PluginMatch { Id = m.Id, Place = m.Vote != null ? "Vote" : m.Place, State = waits ? $"waiting {m.Waiting.Count} / {Needed( m )}" : $"round {m.Round} / {m.Rounds}",
+			list.Add( new PluginMatch { Id = m.Id, Place = m.Vote != null ? "Vote" : m.Place, State = waits ? Lang.Msg( "waiting {0} / {1}", m.Waiting.Count, Needed( m ) ) : Lang.Msg( "round {0} / {1}", m.Round, m.Rounds ),
 				Players = waits ? m.Waiting.Count : m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Waiting[0] == player.SteamId, Inside = m.Waiting.Contains( player.SteamId ) || MatchOf( player ) == m } );
 		}
 		return list;
@@ -316,14 +316,14 @@ public class Murder : RustPlugin
 			Unregister( player, waits );
 			if ( waits.Waiting.Count == 0 ) _matches.Remove( waits );
 			else Lobby( waits );
-			Reply( player, "You left the match." );
+			Reply( player, /*lang*/ "You left the match." );
 		}
 		else if ( m != null )
 		{
 			Gone( m, m.In[player.SteamId] );
-			Reply( player, "Back with your things." );
+			Reply( player, /*lang*/ "Back with your things." );
 		}
-		else Reply( player, "You are not playing." );
+		else Reply( player, /*lang*/ "You are not playing." );
 	}
 
 	// ------------------------------------------------------------------ commands
@@ -345,10 +345,10 @@ public class Murder : RustPlugin
 			foreach ( var m in _matches.ToList() )
 			{
 				if ( m.State == "" || (own != null && own != m) ) continue;
-				Finish( m, "An admin stopped the match." );
+				Finish( m, /*lang*/ "An admin stopped the match." );
 				stopped++;
 			}
-			Reply( p, stopped == 0 ? "No match is running." : stopped == 1 ? "Match stopped." : $"{stopped} matches stopped." );
+			Reply( p, stopped == 0 ? /*lang*/ "No match is running." : stopped == 1 ? /*lang*/ "Match stopped." : Lang.Msg( "{0} matches stopped.", stopped ) );
 		}
 		else ShowGames( p );
 	}
@@ -356,7 +356,7 @@ public class Murder : RustPlugin
 	/// <summary>The match this admin waits for, or a public one; nobody waits: a new one.</summary>
 	void ForceStart( RustPlayer p )
 	{
-		if ( MatchOf( p ) != null ) { Reply( p, "Your match has started." ); return; }
+		if ( MatchOf( p ) != null ) { Reply( p, /*lang*/ "Your match has started." ); return; }
 		var m = WaitingFor( p );
 		foreach ( var other in _matches ) if ( m == null && other.State == "" && !other.Private ) m = other;
 		if ( m == null )
@@ -373,20 +373,19 @@ public class Murder : RustPlugin
 	void Role( RustPlayer p )
 	{
 		var m = MatchOf( p );
-		var menu = new PluginMenu { Title = "Murder", Icon = "visibility_off", Color = Accent };
+		var menu = new PluginMenu { Title = /*lang*/ "Murder", Icon = "visibility_off", Color = Accent };
 		if ( m != null )
 		{
 			var f = m.In[p.SteamId];
-			menu.Text = f.Out ? "You are dead: watch, and talk with the others who fell."
-				: $"You are <b>{Masked( f )}</b>. " + (f.Murderer ? $"<b><color={Accent}>You are the murderer.</color></b> Kill everyone, and do not get caught." : f.Gun ? $"<b><color={Gold}>You have a gun.</color></b> Find the murderer. Do not shoot anyone else." : $"<b><color={Green}>You are innocent.</color></b> Stay alive, look for clues.");
+			menu.Text = f.Out ? /*lang*/ "You are dead: watch, and talk with the others who fell." : Lang.Msg( "You are <b>{0}</b>. {1}", Masked( f ), f.Murderer ? Lang.Msg( "<b><color={0}>You are the murderer.</color></b> Kill everyone, and do not get caught.", Accent ) : f.Gun ? Lang.Msg( "<b><color={0}>You have a gun.</color></b> Find the murderer. Do not shoot anyone else.", Gold ) : Lang.Msg( "<b><color={0}>You are innocent.</color></b> Stay alive, look for clues.", Green ) );
 		}
-		menu.Buttons.Add( new PluginMenuButton { Group = "Rules", Label = "One murderer", Description = "A hatchet that kills in one blow. Hide it, or throw it with Server plugin key 3 (K)", Icon = "skull", Color = Accent } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Rules", Label = "One gun", Description = "One innocent has it from the start. It falls when they die: the murderer cannot take it", Icon = "my_location", Color = Gold } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Rules", Label = $"{_config.CluesForGun} clues make a gun", Description = "Look for floating objects, E takes them. The murderer can take them too", Icon = "search", Color = Green } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Rules", Label = "Do not shoot an innocent", Description = $"You would lose the gun, slow and nearly blind for {_config.PunishSeconds:0} seconds", Icon = "block" } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Rules", Label = "Watch for smoke", Description = $"The murderer smokes after {_config.SmokeSeconds:0} seconds without a kill", Icon = "cloud" } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Points", Label = "Murderer: 3 points", Description = "When nobody else is left", Icon = "skull", Color = Accent } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Points", Label = "Innocents: 1 point each", Description = "For those alive when the murderer is dead or the time is out. 2 more for who shot the murderer", Icon = "shield", Color = Green } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "One murderer", Description = /*lang*/ "A hatchet that kills in one blow. Hide it, or throw it with Server plugin key 3 (K)", Icon = "skull", Color = Accent } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "One gun", Description = /*lang*/ "One innocent has it from the start. It falls when they die: the murderer cannot take it", Icon = "my_location", Color = Gold } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = Lang.Msg( "{0} clues make a gun", _config.CluesForGun ), Description = /*lang*/ "Look for floating objects, E takes them. The murderer can take them too", Icon = "search", Color = Green } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "Do not shoot an innocent", Description = Lang.Msg( "You would lose the gun, slow and nearly blind for {0} seconds", _config.PunishSeconds.ToString( "0" ) ), Icon = "block" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "Watch for smoke", Description = Lang.Msg( "The murderer smokes after {0} seconds without a kill", _config.SmokeSeconds.ToString( "0" ) ), Icon = "cloud" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Points", Label = /*lang*/ "Murderer: 3 points", Description = /*lang*/ "When nobody else is left", Icon = "skull", Color = Accent } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Points", Label = /*lang*/ "Innocents: 1 point each", Description = /*lang*/ "For those alive when the murderer is dead or the time is out. 2 more for who shot the murderer", Icon = "shield", Color = Green } );
 		ShowMenu( p, menu );
 	}
 
@@ -412,10 +411,10 @@ public class Murder : RustPlugin
 	void Vote( RustPlayer p, string number )
 	{
 		var m = WaitingFor( p );
-		if ( m == null || m.Vote == null ) { Reply( p, "No vote now." ); return; }
+		if ( m == null || m.Vote == null ) { Reply( p, /*lang*/ "No vote now." ); return; }
 		var place = m.Vote.Cast( p.SteamId, number );
 		if ( place == "" ) { ShowVote( p, m.Vote, "/murder vote", Accent ); return; }
-		Reply( p, $"Your vote: <b>{place}</b>. <b>/murder vote</b> to change it." );
+		Reply( p, Lang.Msg( "Your vote: <b>{0}</b>. <b>/murder vote</b> to change it.", Lang.Phrase( place ) ) );
 		if ( !OnlyBots( m ) ) return;
 		m.StartsAt = 0f;   // nobody else to wait for
 		Lobby( m );
@@ -461,7 +460,7 @@ public class Murder : RustPlugin
 			if ( !m.Waiting.Contains( p.SteamId ) ) continue;
 			StartCard( p, Held( m ) && m.Waiting[0] == p.SteamId ? m.Waiting.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "visibility_off", IconSize = 20, Row = true, Color = Accent,
-				Text = Held( m ) ? $"Murder, private game: {m.Waiting.Count} here" : enough ? "Murder in <b>{time}</b>, " + (m.Waiting.Count == 1 ? "1 player" : $"{m.Waiting.Count} players") : $"Murder: {m.Waiting.Count} / {need} players, <b>{need - m.Waiting.Count} more needed</b>",
+				Text = Held( m ) ? Lang.Msg( "Murder, private game: {0} here", m.Waiting.Count ) : enough ? m.Waiting.Count == 1 ? /*lang*/ "Murder in <b>{time}</b>, 1 player" : Lang.Msg( "Murder in <b>{time}</b>, {0} players", m.Waiting.Count ) : Lang.Msg( "Murder: {0} / {1} players, <b>{2} more needed</b>", m.Waiting.Count, need, need - m.Waiting.Count ),
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -471,10 +470,10 @@ public class Murder : RustPlugin
 	{
 		if ( RealTime.Now - _saidAt < 60f ) return;
 		_saidAt = RealTime.Now;
-		var text = $"<b>{by.DisplayName}</b> wants to play <color={Accent}>Murder</color>.";
-		Broadcast( $"{text} <b>/murder join</b> to play." );
+		var text = Lang.Msg( "<b>{0}</b> wants to play <color={1}>Murder</color>.", by.DisplayName, Accent );
+		Broadcast( Lang.Msg( "{0} <b>/murder join</b> to play.", Lang.Phrase( text ) ) );
 		foreach ( var p in Players )
-			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = "Murder", Text = text, Icon = "visibility_off", Color = Accent, Seconds = 12f, Accept = $"/games join murder {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = /*lang*/ "Murder", Text = text, Icon = "visibility_off", Color = Accent, Seconds = 12f, Accept = $"/games join murder {m.Id}", AcceptText = /*lang*/ "Join", RefuseText = /*lang*/ "Not now" } );
 	}
 
 	/// <summary>Why this player cannot come in now; "" when they can.</summary>
@@ -483,7 +482,7 @@ public class Murder : RustPlugin
 		var why = CannotPlay( p );
 		if ( why != "" ) return why;
 		var blocked = CallPlugin( "RaidBlock", "blocked", p.SteamId );
-		return blocked == null || blocked == "" || blocked == "0" ? "" : "Not during a raid.";
+		return blocked == null || blocked == "" || blocked == "0" ? "" : /*lang*/ "Not during a raid.";
 	}
 
 	// ------------------------------------------------------------------ the match
@@ -498,7 +497,7 @@ public class Murder : RustPlugin
 			var why = Refusal( p );
 			if ( why == "" ) { ready.Add( p ); continue; }
 			Unregister( p, m );
-			Reply( p, $"You are out of the Murder match. {why}" );
+			Reply( p, Lang.Msg( "You are out of the Murder match. {0}", Lang.Phrase( why ) ) );
 		}
 		var free = _config.MaxBots;
 		foreach ( var other in _matches ) free -= other.Bots.Count;
@@ -506,7 +505,7 @@ public class Murder : RustPlugin
 		// three at least, even forced: of two, each knows who the other is. The other matches may have taken all the bots.
 		if ( ready.Count < (forced ? 1 : Needed( m )) || ready.Count + bots < 3 )
 		{
-			foreach ( var p in ready ) Reply( p, "Not enough players. Add bots, or try again later." );
+			foreach ( var p in ready ) Reply( p, /*lang*/ "Not enough players. Add bots, or try again later." );
 			if ( ready.Count > 0 && Needed( m ) > 1 ) { Lobby( m ); return; }   // they still wait
 			foreach ( var p in ready ) Unregister( p, m );
 			_matches.Remove( m );
@@ -520,7 +519,7 @@ public class Murder : RustPlugin
 		if ( center != null ) m.Room = CreateRoom( $"Murder {m.Id}" );
 		if ( m.Room == null )
 		{
-			foreach ( var p in ready ) Reply( p, "The match could not start. Try again." );
+			foreach ( var p in ready ) Reply( p, /*lang*/ "The match could not start. Try again." );
 			_matches.Remove( m );
 			return;
 		}
@@ -538,20 +537,20 @@ public class Murder : RustPlugin
 		m.Room.WatchFly = m.Field;
 		foreach ( var p in ready )
 		{
-			if ( !m.Room.Add( p, aside: true ) ) { Reply( p, "You cannot play now." ); continue; }   // the game keeps their things and gives them back
+			if ( !m.Room.Add( p, aside: true ) ) { Reply( p, /*lang*/ "You cannot play now." ); continue; }   // the game keeps their things and gives them back
 			CloseMenu( p );
 			m.In[p.SteamId] = new MurderPlayer { P = p };
 			// each in a team of one: no arrow over a friend of the server's teams, and friends can hurt each other
-			m.Room.AddTeam( "Murder", "#ffffff" ).Add( p );
+			m.Room.AddTeam( /*lang*/ "Murder", "#ffffff" ).Add( p );
 			// the real names, over the heads and of who talks
 			SetHudStyle( p, "names", "display: none" );
 			SetHudStyle( p, "voice", "display: none" );
 			// the same buttons for everyone (see MurderPlayer.Murderer)
-			SetButton( p, "role", "My role", "/murder role", 4 );
-			SetButton( p, "throw", "Throw the hatchet", "/murder throw", 3 );
+			SetButton( p, "role", /*lang*/ "My role", "/murder role", 4 );
+			SetButton( p, "throw", /*lang*/ "Throw the hatchet", "/murder throw", 3 );
 		}
 		for ( var i = 0; i < bots; i++ ) m.Bots.Add( new MurderPlayer() );
-		if ( m.In.Count == 0 || m.In.Count + m.Bots.Count < 3 ) { Finish( m, "Not enough players." ); return; }
+		if ( m.In.Count == 0 || m.In.Count + m.Bots.Count < 3 ) { Finish( m, /*lang*/ "Not enough players." ); return; }
 		StartRound( m );
 	}
 
@@ -598,8 +597,8 @@ public class Murder : RustPlugin
 				f.P.Teleport( Spot( m ) );
 			}
 			Holster( f.P, LookSeconds );
-			Notify( f.P, new PluginNotice { Id = "murder", Style = "banner", Place = "top", Title = f.Murderer ? "You are the murderer" : f.Gun ? "You have the only gun" : "You are innocent",
-				Text = f.Murderer ? "Kill everyone, unseen. The hatchet is in your belt" : f.Gun ? "It is in your belt. Shoot the murderer, nobody else" : $"Trust nobody. {_config.CluesForGun} clues make a gun", Icon = f.Murderer ? "skull" : f.Gun ? "my_location" : "shield", Color = f.Murderer ? Accent : f.Gun ? Gold : Green, Seconds = 8f, Sound = "plugin_start" } );
+			Notify( f.P, new PluginNotice { Id = "murder", Style = "banner", Place = "top", Title = f.Murderer ? /*lang*/ "You are the murderer" : f.Gun ? /*lang*/ "You have the only gun" : /*lang*/ "You are innocent",
+				Text = f.Murderer ? /*lang*/ "Kill everyone, unseen. The hatchet is in your belt" : f.Gun ? /*lang*/ "It is in your belt. Shoot the murderer, nobody else" : Lang.Msg( "Trust nobody. {0} clues make a gun", _config.CluesForGun ), Icon = f.Murderer ? "skull" : f.Gun ? "my_location" : "shield", Color = f.Murderer ? Accent : f.Gun ? Gold : Green, Seconds = 8f, Sound = "plugin_start" } );
 		}
 		for ( var i = 0; i < All( m ).Count + 4; i++ ) AddClue( m );
 	}
@@ -719,7 +718,7 @@ public class Murder : RustPlugin
 		}
 		if ( RealTime.Now >= m.Until )
 		{
-			if ( m.State == "round" ) EndRound( m, false, "Time is up" );
+			if ( m.State == "round" ) EndRound( m, false, /*lang*/ "Time is up" );
 			else if ( m.State == "break" )
 			{
 				if ( m.Round >= m.Rounds ) { Finish( m, "" ); return; }
@@ -733,7 +732,7 @@ public class Murder : RustPlugin
 				m.KillAt = RealTime.Now;
 				m.ClueAt = RealTime.Now + _config.ClueSeconds;
 				m.Murderer.NextAt = RealTime.Now + Game.Random.Float( 12f, 25f );
-				m.Room.NotifyAll( new PluginNotice { Id = "start", Style = "banner", Place = "top", Title = "It begins", Text = "From now on, anyone can die", Icon = "visibility_off", Color = Accent, Seconds = 3f, Sound = "plugin_gong" } );
+				m.Room.NotifyAll( new PluginNotice { Id = "start", Style = "banner", Place = "top", Title = /*lang*/ "It begins", Text = /*lang*/ "From now on, anyone can die", Icon = "visibility_off", Color = Accent, Seconds = 3f, Sound = "plugin_gong" } );
 				Check( m );
 			}
 		}
@@ -760,22 +759,22 @@ public class Murder : RustPlugin
 		if ( !m.Warned )
 		{
 			m.Warned = true;
-			if ( m.Murderer.P != null ) Notify( m.Murderer.P, new PluginNotice { Id = "murder", Style = "banner", Place = "top", Title = "Kill someone", Text = "In {time} you will smoke, and they will all know", Icon = "cloud", Color = Accent, Seconds = 15f, Sound = "plugin_heart" } );
+			if ( m.Murderer.P != null ) Notify( m.Murderer.P, new PluginNotice { Id = "murder", Style = "banner", Place = "top", Title = /*lang*/ "Kill someone", Text = /*lang*/ "In {time} you will smoke, and they will all know", Icon = "cloud", Color = Accent, Seconds = 15f, Sound = "plugin_heart" } );
 		}
 		if ( idle < _config.SmokeSeconds ) return;
 		PlayEffect( new PluginEffect { Image = "smoke", Color = "#151515", Seconds = 1.2f, Count = 14, Size = 0.7f, Life = 2.5f, Speed = 0.5f, Gravity = -0.08f, Opacity = 0.8f, Trail = true }, body, new Vector3( 0f, 0f, 100f ) );
 		if ( m.Smokes ) return;
 		m.Smokes = true;
 		m.Room.PlaySound( "plugin_smoke", body.WorldPosition, 30f );
-		m.Room.NotifyAll( new PluginNotice { Id = "smoke", Style = "banner", Place = "top", Title = "The murderer smokes", Text = "Follow the black smoke, until the next kill", Icon = "cloud", Color = Gold, Seconds = 5f, Sound = "plugin_bell" } );
+		m.Room.NotifyAll( new PluginNotice { Id = "smoke", Style = "banner", Place = "top", Title = /*lang*/ "The murderer smokes", Text = /*lang*/ "Follow the black smoke, until the next kill", Icon = "cloud", Color = Gold, Seconds = 5f, Sound = "plugin_bell" } );
 	}
 
 	/// <summary>Nothing here that only the murderer or the gun has (see MurderPlayer.Murderer).</summary>
 	void ShowCard( MurderMatch m, MurderPlayer f )
 	{
-		var rows = new List<string> { $"Round|{m.Round} / {m.Rounds}", $"Points|{f.Points}" };
-		if ( !f.Out ) rows.Insert( 0, $"Clues|<b>{f.Clues} / {_config.CluesForGun}</b>" );
-		var title = (f.Out ? "<b>You are dead</b>" : $"You are <b>{Masked( f )}</b>") + "  {time}";
+		var rows = new List<string> { $"{Lang.Msg( "Round" )}|{m.Round} / {m.Rounds}", $"{Lang.Msg( "Points" )}|{f.Points}" };
+		if ( !f.Out ) rows.Insert( 0, $"{Lang.Msg( "Clues" )}|<b>{f.Clues} / {_config.CluesForGun}</b>" );
+		var title = f.Out ? /*lang*/ "<b>You are dead</b>  {time}" : Lang.Msg( "You are <b>{0}</b>  {time}", Masked( f ) );
 		var key = $"{m.Id} {m.State} {title} {string.Join( ";", rows )}";
 		if ( _shown.ContainsKey( f.P.SteamId ) && _shown[f.P.SteamId] == key ) return;
 		_shown[f.P.SteamId] = key;
@@ -786,13 +785,13 @@ public class Murder : RustPlugin
 	void Check( MurderMatch m )
 	{
 		if ( m.In.Count == 0 ) { Close( m ); return; }
-		if ( m.In.Count + m.Bots.Count == 1 ) { Finish( m, "Everyone else left." ); return; }
+		if ( m.In.Count + m.Bots.Count == 1 ) { Finish( m, /*lang*/ "Everyone else left." ); return; }
 		if ( m.State != "round" && m.State != "look" ) return;
-		if ( m.Murderer.Out ) { EndRound( m, false, "The murderer is out" ); return; }
+		if ( m.Murderer.Out ) { EndRound( m, false, /*lang*/ "The murderer is out" ); return; }
 		var innocents = 0;
 		foreach ( var f in Alive( m ) ) if ( !f.Murderer ) innocents++;
-		if ( innocents == 0 ) EndRound( m, true, "Nobody else is left" );
-		else if ( m.In.Values.All( x => x.Out ) ) EndRound( m, true, "No player is left to stop the murderer" );   // the murderer is a bot: nobody watches bots for minutes
+		if ( innocents == 0 ) EndRound( m, true, /*lang*/ "Nobody else is left" );
+		else if ( m.In.Values.All( x => x.Out ) ) EndRound( m, true, /*lang*/ "No player is left to stop the murderer" );   // the murderer is a bot: nobody watches bots for minutes
 	}
 
 	/// <summary>Who it was, with the real names over the heads.</summary>
@@ -812,21 +811,21 @@ public class Murder : RustPlugin
 			RemoveHud( f.P, "blind" );
 			SetMovement( f.P );
 			f.PunishedUntil = 0f;
-			Notify( f.P, new PluginNotice { Id = "murder", Style = "banner", Place = "top", Title = murderer ? "The murderer wins" : "The innocents win", Text = $"{why}. The murderer was {Masked( m.Murderer )}: <b>{RealName( m.Murderer )}</b>", Icon = murderer ? "skull" : "shield", Color = murderer ? Accent : Green, Seconds = 8f, Sound = f.Murderer == murderer ? "plugin_win" : "plugin_lose" } );
+			Notify( f.P, new PluginNotice { Id = "murder", Style = "banner", Place = "top", Title = murderer ? /*lang*/ "The murderer wins" : /*lang*/ "The innocents win", Text = Lang.Msg( "{0}. The murderer was {1}: <b>{2}</b>", Lang.Phrase( why ), Masked( m.Murderer ), Lang.Phrase( RealName( m.Murderer ) ) ), Icon = murderer ? "skull" : "shield", Color = murderer ? Accent : Green, Seconds = 8f, Sound = f.Murderer == murderer ? "plugin_win" : "plugin_lose" } );
 		}
 	}
 
 	/// <summary>Everyone home, then the ranking.</summary>
 	void Finish( MurderMatch m, string stopped )
 	{
-		var menu = new PluginMenu { Title = "Murder", Icon = "emoji_events", Color = Accent, Text = stopped != "" ? stopped : "3 points for a murderer who killed everyone, 1 for an innocent still alive, 2 for who shot the murderer." };
+		var menu = new PluginMenu { Title = /*lang*/ "Murder", Icon = "emoji_events", Color = Accent, Text = stopped != "" ? stopped : /*lang*/ "3 points for a murderer who killed everyone, 1 for an innocent still alive, 2 for who shot the murderer." };
 		var left = All( m );
 		for ( var rank = 1; left.Count > 0; rank++ )
 		{
 			var best = left[0];
 			foreach ( var f in left ) if ( f.Points > best.Points ) best = f;
 			left.Remove( best );
-			if ( m.Round > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = $"{rank}. {RealName( best )}", Description = best.Points == 1 ? "1 point" : $"{best.Points} points", Icon = rank == 1 ? "emoji_events" : "military_tech", Color = rank == 1 ? Gold : "" } );
+			if ( m.Round > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = $"{rank}. {RealName( best )}", Description = best.Points == 1 ? /*lang*/ "1 point" : Lang.Msg( "{0} points", best.Points ), Icon = rank == 1 ? "emoji_events" : "military_tech", Color = rank == 1 ? Gold : "" } );
 		}
 		if ( stopped == "" )
 		{
@@ -834,7 +833,7 @@ public class Murder : RustPlugin
 			foreach ( var f in m.In.Values ) scores[f.P.SteamId] = f.Points;
 			MatchOver( m.Id, scores );
 		}
-		menu.Buttons.Add( new PluginMenuButton { Label = "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/murder join" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/murder join" } );
 		foreach ( var f in new List<MurderPlayer>( m.In.Values ) )
 		{
 			TakeOut( m, f );
@@ -857,7 +856,7 @@ public class Murder : RustPlugin
 		if ( played && f.Gun ) DropGun( m, f );
 		f.Out = true;
 		TakeOut( m, f );
-		if ( played ) m.Room.NotifyAll( new PluginNotice { Title = $"{Masked( f )} left the match", Icon = "logout", Color = Accent, Seconds = 5f } );
+		if ( played ) m.Room.NotifyAll( new PluginNotice { Title = Lang.Msg( "{0} left the match", Masked( f ) ), Icon = "logout", Color = Accent, Seconds = 5f } );
 		Check( m );
 	}
 
@@ -885,7 +884,7 @@ public class Murder : RustPlugin
 	void AddClue( MurderMatch m )
 	{
 		var spot = m.Room.FreeSpot( m.Center, _config.Radius * 0.9f );
-		if ( spot != null ) m.Clues.Add( Floating( m, spot.Value, _clues[Game.Random.Int( 0, _clues.Count - 1 )], "turn", 50f, "Take the clue", Green ) );
+		if ( spot != null ) m.Clues.Add( Floating( m, spot.Value, _clues[Game.Random.Int( 0, _clues.Count - 1 )], "turn", 50f, /*lang*/ "Take the clue", Green ) );
 	}
 
 	/// <summary>The murderer takes them too, or a player who walks past one would give themselves away.</summary>
@@ -905,8 +904,8 @@ public class Murder : RustPlugin
 	{
 		if ( m.State == "break" || f.Out || f.PunishedUntil > 0f || f.Clues < _config.CluesForGun ) return;
 		f.Clues = 0;
-		if ( !f.Murderer && !f.Gun ) { GetGun( m, f, "Your clues made a gun" ); return; }
-		if ( f.P != null ) Notify( f.P, new PluginNotice { Title = f.Murderer ? "No gun for the murderer" : "You already have a gun", Text = "But nobody else will find those clues", Icon = "search", Color = f.Murderer ? Accent : Gold, Seconds = 4f } );
+		if ( !f.Murderer && !f.Gun ) { GetGun( m, f, /*lang*/ "Your clues made a gun" ); return; }
+		if ( f.P != null ) Notify( f.P, new PluginNotice { Title = f.Murderer ? /*lang*/ "No gun for the murderer" : /*lang*/ "You already have a gun", Text = /*lang*/ "But nobody else will find those clues", Icon = "search", Color = f.Murderer ? Accent : Gold, Seconds = 4f } );
 	}
 
 	void GetGun( MurderMatch m, MurderPlayer f, string title )
@@ -914,14 +913,14 @@ public class Murder : RustPlugin
 		f.Gun = true;
 		if ( f.P == null ) return;   // a bot only shows it to shoot
 		Refit( m, f );
-		Notify( f.P, new PluginNotice { Id = "murder", Style = "banner", Place = "top", Title = title, Text = "It is in your belt. Shoot the murderer, nobody else", Icon = "my_location", Color = Gold, Seconds = 5f, Sound = "plugin_latch" } );
+		Notify( f.P, new PluginNotice { Id = "murder", Style = "banner", Place = "top", Title = title, Text = /*lang*/ "It is in your belt. Shoot the murderer, nobody else", Icon = "my_location", Color = Gold, Seconds = 5f, Sound = "plugin_latch" } );
 	}
 
 	void DropGun( MurderMatch m, MurderPlayer f )
 	{
 		f.Gun = false;
 		var at = f.P != null ? f.P.WorldPosition : f.Body.WorldPosition;
-		m.Guns.Add( Floating( m, at, GunId, "turn", 60f, "Take the gun", Gold ) );
+		m.Guns.Add( Floating( m, at, GunId, "turn", 60f, /*lang*/ "Take the gun", Gold ) );
 		m.Room.PlaySound( "plugin_metal_fall", at, 25f );
 	}
 
@@ -932,7 +931,7 @@ public class Murder : RustPlugin
 		f.PunishedUntil = RealTime.Now + _config.PunishSeconds;
 		Refit( m, f );
 		SetMovement( f.P, 0.55f, 0.7f );
-		SetHud( f.P, "blind", new PluginHudBlock { X = 50, Y = 50, Blind = true, Color = Accent, Text = "You shot an innocent  <b>{time}</b>", Countdown = _config.PunishSeconds, Css = "width: 6000px; height: 4000px; font-size: 30px; background-color: rgba( 20, 0, 0, 0.86 ); justify-content: center; align-items: center;" } );
+		SetHud( f.P, "blind", new PluginHudBlock { X = 50, Y = 50, Blind = true, Color = Accent, Text = /*lang*/ "You shot an innocent  <b>{time}</b>", Countdown = _config.PunishSeconds, Css = "width: 6000px; height: 4000px; font-size: 30px; background-color: rgba( 20, 0, 0, 0.86 ); justify-content: center; align-items: center;" } );
 		PlaySound( f.P, "plugin_lose" );
 	}
 
@@ -945,14 +944,14 @@ public class Murder : RustPlugin
 		else if ( prop == m.Knife )
 		{
 			if ( f.Murderer ) KnifeBack( m );
-			else Notify( player, "Better not touch it. Someone will come back for it...", "", 3f );
+			else Notify( player, /*lang*/ "Better not touch it. Someone will come back for it...", "", 3f );
 		}
 		else if ( m.Guns.Contains( prop ) )
 		{
 			// only this player reads it: who is refused keeps the secret
-			if ( f.Murderer ) Notify( player, "A murderer cannot take the gun", "", 3f );
-			else if ( f.Gun ) Notify( player, "You already have one", "", 3f );
-			else if ( f.PunishedUntil > 0f ) Notify( player, $"Not for {Math.Max( 1, (int)(f.PunishedUntil - RealTime.Now) )} seconds: you shot an innocent", "", 3f );
+			if ( f.Murderer ) Notify( player, /*lang*/ "A murderer cannot take the gun", "", 3f );
+			else if ( f.Gun ) Notify( player, /*lang*/ "You already have one", "", 3f );
+			else if ( f.PunishedUntil > 0f ) Notify( player, Lang.Msg( "Not for {0} seconds: you shot an innocent", Math.Max( 1, (int)(f.PunishedUntil - RealTime.Now) ) ), "", 3f );
 			else TakeGun( m, f, prop );
 		}
 	}
@@ -961,7 +960,7 @@ public class Murder : RustPlugin
 	{
 		m.Guns.Remove( gun );
 		RemoveProp( gun );
-		GetGun( m, f, "You have a gun" );
+		GetGun( m, f, /*lang*/ "You have a gun" );
 	}
 
 	// ------------------------------------------------------------------ the hatchet
@@ -970,11 +969,11 @@ public class Murder : RustPlugin
 	void Throw( RustPlayer p )
 	{
 		var m = MatchOf( p );
-		if ( m == null ) { Reply( p, "Only during a match." ); return; }
+		if ( m == null ) { Reply( p, /*lang*/ "Only during a match." ); return; }
 		var f = m.In[p.SteamId];
-		if ( f.Out || !f.Murderer ) { Notify( p, "Only the murderer has something to throw", "", 3f ); return; }
+		if ( f.Out || !f.Murderer ) { Notify( p, /*lang*/ "Only the murderer has something to throw", "", 3f ); return; }
 		if ( m.State != "round" || m.KnifeAt > 0f ) return;
-		if ( !IsItem( p.Inventory.ActiveStack, KnifeId ) ) { Notify( p, "Take the hatchet in hand first", "", 3f ); return; }
+		if ( !IsItem( p.Inventory.ActiveStack, KnifeId ) ) { Notify( p, /*lang*/ "Take the hatchet in hand first", "", 3f ); return; }
 		var way = p.Controller.EyeAngles.ToRotation().Forward;
 		var from = p.WorldPosition + Vector3.Up * 58f;
 		var to = from + way * 18f * Meter;
@@ -1009,7 +1008,7 @@ public class Murder : RustPlugin
 		if ( hit == null && part < 1f ) { After( 0.04f, () => Fly( m, fly, now ) ); return; }
 		RemoveProp( fly.Prop );
 		m.Room.PlaySound( hit != null ? "plugin_chop" : "plugin_wood_hit", now, 25f );
-		m.Knife = Floating( m, now, KnifeId, "still", 60f, "Take the hatchet", Accent );
+		m.Knife = Floating( m, now, KnifeId, "still", 60f, /*lang*/ "Take the hatchet", Accent );
 		if ( hit == null ) return;
 		var blow = new RustLegacy.DamageInfo( 1000f, RustLegacy.DamageType.Melee, fly.By.P.GameObject, now );
 		blow.Weapon = "Hidden Hatchet";
@@ -1024,7 +1023,7 @@ public class Murder : RustPlugin
 		m.Knife = null;
 		if ( m.Murderer.Out || m.Murderer.P == null ) return;
 		Refit( m, m.Murderer );
-		Notify( m.Murderer.P, "The hatchet is back in your belt", "", 3f );
+		Notify( m.Murderer.P, /*lang*/ "The hatchet is back in your belt", "", 3f );
 	}
 
 	// ------------------------------------------------------------------ bots
@@ -1258,7 +1257,7 @@ public class Murder : RustPlugin
 
 	/// <summary>No /home or /tpa out of the game.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		MatchOf( player ) != null && command != "murder" && !IsAdmin( player ) ? "Leave the game first: /murder leave" : null;
+		MatchOf( player ) != null && command != "murder" && !IsAdmin( player ) ? /*lang*/ "Leave the game first: /murder leave" : null;
 
 	/// <summary>The living write to their match under their made-up name; the dead, who are only heard by those who watch, wait the 2 seconds before
 	/// that. Null: the line goes out as it is.</summary>
@@ -1267,7 +1266,7 @@ public class Murder : RustPlugin
 		var m = MatchOf( player );
 		if ( m == null || m.State == "break" || player.HeardByWatchersOnly ) return null;
 		var f = m.In[player.SteamId];
-		if ( f.Out ) { Reply( player, "The dead do not talk." ); return ""; }
+		if ( f.Out ) { Reply( player, /*lang*/ "The dead do not talk." ); return ""; }
 		message = FilterChat( player, message );   // muted, or stopped by another plugin: a muted player's unknown /command comes this far
 		if ( message == "" ) return "";
 		Puts( $"match {m.Id}, {player.DisplayName} as {_names[f.Mask]}: {message}" );   // the real name, for the moderators

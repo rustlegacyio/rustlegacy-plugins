@@ -45,9 +45,9 @@ public class KarmaConfig
 	public bool DailyKits { get; set; } = false;
 	public List<KarmaRank> Ranks { get; set; } = new List<KarmaRank>
 	{
-		R( "Saint", 300, "#ffe27a", "star", "Large Medkit", 3 ), R( "Hero", 100, "#6fc3ff", "shield", "Large Medkit", 1 ), R( "Good", 30, "#9be15d", "favorite", "Bandage", 5 ),
-		R( "Neutral", 0, "#c8c8c8", "person", "", 0 ),
-		R( "Outlaw", -30, "#ffb347", "warning", "", 0 ), R( "Bandit", -100, "#ff7a3c", "gavel", "9mm Ammo", 30 ), R( "Warlord", -300, "#ff4040", "local_fire_department", "556 Ammo", 50 ),
+		R( /*lang*/ "Saint", 300, "#ffe27a", "star", "Large Medkit", 3 ), R( /*lang*/ "Hero", 100, "#6fc3ff", "shield", "Large Medkit", 1 ), R( /*lang*/ "Good", 30, "#9be15d", "favorite", "Bandage", 5 ),
+		R( /*lang*/ "Neutral", 0, "#c8c8c8", "person", "", 0 ),
+		R( /*lang*/ "Outlaw", -30, "#ffb347", "warning", "", 0 ), R( /*lang*/ "Bandit", -100, "#ff7a3c", "gavel", "9mm Ammo", 30 ), R( /*lang*/ "Warlord", -300, "#ff4040", "local_fire_department", "556 Ammo", 50 ),
 	};
 
 	static KarmaRank R( string name, int from, string color, string icon, string item, int amount )
@@ -75,7 +75,7 @@ public class Karma : RustPlugin
 	/// <summary>Seconds after their last hit during which who started the fight can be killed freely.</summary>
 	const float FightSeconds = 60f;
 
-	public override string Description => "Heroes and bandits: who you kill gives you a rank, from Saint to Warlord, shown in the chat. /karma";
+	public override string Description => /*lang*/ "Heroes and bandits: who you kill gives you a rank, from Saint to Warlord, shown in the chat. /karma";
 
 	KarmaConfig _config;
 	KarmaData _data;
@@ -87,8 +87,8 @@ public class Karma : RustPlugin
 	{
 		_config = LoadConfig<KarmaConfig>();
 		_data = LoadData<KarmaData>();
-		AddCommand( "karma", OnCommand, "Your karma, the heroes and the bandits", false, "[heroes | bandits]" );
-		AddTile( new PluginTile { Label = "Karma", Command = "/karma", Icon = "balance", Category = "Fights and raids", Description = "Heroes and bandits" } );
+		AddCommand( "karma", OnCommand, /*lang*/ "Your karma, the heroes and the bandits", false, "[heroes | bandits]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Karma", Command = "/karma", Icon = "balance", Category = "Fights and raids", Description = /*lang*/ "Heroes and bandits" } );
 		foreach ( var p in Players ) Tag( p );
 		Every( 30f, Save );
 	}
@@ -116,7 +116,7 @@ public class Karma : RustPlugin
 	/// <summary>The furthest rank this karma reaches, on its side of 0.</summary>
 	KarmaRank RankOf( int karma )
 	{
-		var best = new KarmaRank { Name = "Neutral" };
+		var best = new KarmaRank { Name = /*lang*/ "Neutral" };
 		foreach ( var rank in _config.Ranks )
 		{
 			var reached = rank.From == 0 || (rank.From > 0 ? karma >= rank.From : karma <= rank.From);
@@ -141,7 +141,7 @@ public class Karma : RustPlugin
 	{
 		var rank = RankOf( Of( p.SteamId ) );
 		if ( rank.From == 0 ) SetChatTag( p, "" );
-		else SetChatTag( p, $"[{rank.Name}]", rank.Color, rank.Icon, $"Karma {Of( p.SteamId )}" );
+		else SetChatTag( p, $"[{rank.Name}]", rank.Color, rank.Icon, Lang.Msg( "Karma {0}", Of( p.SteamId ) ) );
 	}
 
 	void Change( RustPlayer p, int points, string why )
@@ -158,8 +158,8 @@ public class Karma : RustPlugin
 		Notify( p, new PluginNotice
 		{
 			Id = "karma", Icon = rank.Icon, Color = rank.Color, Seconds = moved ? 7f : 4f,
-			Title = moved ? $"You are now {rank.Name}" : $"Karma {Signed( after - before )}",
-			Text = moved ? $"{why}, karma {Signed( after )}" : why,
+			Title = moved ? Lang.Msg( "You are now {0}", Lang.Phrase( rank.Name ) ) : Lang.Msg( "Karma {0}", Signed( after - before ) ),
+			Text = moved ? Lang.Msg( "{0}, karma {1}", Lang.Phrase( why ), Signed( after ) ) : why,
 			Sound = !moved ? "" : after > before ? "plugin_level" : "plugin_lose",
 		} );
 	}
@@ -211,11 +211,11 @@ public class Karma : RustPlugin
 		var karma = Of( player.SteamId );
 		var rank = RankOf( karma );
 		var points = 0;
-		var why = $"You killed {player.DisplayName} ({rank.Name})";
+		var why = Lang.Msg( "You killed {0} ({1})", player.DisplayName, Lang.Phrase( rank.Name ) );
 		if ( rank.From < 0 ) points = _config.KillBandit;
 		else if ( Started( player.SteamId, killer.SteamId ) ) return;   // self-defense
 		else if ( karma >= _config.HeroFrom ) points = _config.KillHero;
-		else if ( Unarmed( player ) ) { points = _config.KillUnarmed; why = "You killed someone unarmed"; }
+		else if ( Unarmed( player ) ) { points = _config.KillUnarmed; why = /*lang*/ "You killed someone unarmed"; }
 		var pair = $"{killer.SteamId} {player.SteamId}";
 		if ( points == 0 || Recent( pair ) ) return;
 		_data.Counted[pair] = Now();
@@ -240,16 +240,16 @@ public class Karma : RustPlugin
 		var target = cmd.Args.Length == 3 ? FindPlayer( cmd.Args[1] ) : null;
 		int karma = 0;
 		if ( target == null || !int.TryParse( cmd.Args[2], out karma ) ) { Reply( cmd.Player, "/karma set <player> <karma>" ); return; }
-		Change( target, Math.Clamp( karma, -_config.Limit, _config.Limit ) - Of( target.SteamId ), "Set by an admin" );
-		Reply( cmd.Player, $"{target.DisplayName} now has <b>{Of( target.SteamId )}</b> karma." );
+		Change( target, Math.Clamp( karma, -_config.Limit, _config.Limit ) - Of( target.SteamId ), /*lang*/ "Set by an admin" );
+		Reply( cmd.Player, Lang.Msg( "{0} now has <b>{1}</b> karma.", target.DisplayName, Of( target.SteamId ) ) );
 	}
 
 	PluginMenu Window( RustPlayer p, string tab )
 	{
-		var menu = new PluginMenu { Title = "Karma", Icon = "favorite", Color = RankOf( Of( p.SteamId ) ).Color, Wide = true, KeepOpen = true };
-		menu.Tabs.Add( new PluginMenuButton { Label = "My karma", Icon = "person", Command = "/karma", Selected = tab == "" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Heroes", Icon = "shield", Command = "/karma heroes", Selected = tab == "heroes" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Bandits", Icon = "local_fire_department", Command = "/karma bandits", Selected = tab == "bandits" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Karma", Icon = "favorite", Color = RankOf( Of( p.SteamId ) ).Color, Wide = true, KeepOpen = true };
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "My karma", Icon = "person", Command = "/karma", Selected = tab == "" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Heroes", Icon = "shield", Command = "/karma heroes", Selected = tab == "heroes" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Bandits", Icon = "local_fire_department", Command = "/karma bandits", Selected = tab == "bandits" } );
 		return menu;
 	}
 
@@ -261,26 +261,26 @@ public class Karma : RustPlugin
 		var rank = RankOf( karma );
 		var next = NextOf( karma );
 		var menu = Window( p, "" );
-		menu.Stats.Add( new PluginMenuStat { Label = "Rank", Value = rank.Name, Icon = rank.Icon, Color = rank.Color } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Karma", Value = Signed( karma ), Icon = "leaderboard", Color = rank.Color } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Rank", Value = rank.Name, Icon = rank.Icon, Color = rank.Color } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Karma", Value = Signed( karma ), Icon = "leaderboard", Color = rank.Color } );
 		if ( next != null )
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Group = "Next rank", Label = next.Name, Description = $"{Math.Abs( next.From - karma )} karma away", Note = $"{karma} / {next.From}",
+				Group = /*lang*/ "Next rank", Label = next.Name, Description = Lang.Msg( "{0} karma away", Math.Abs( next.From - karma ) ), Note = $"{karma} / {next.From}",
 				Icon = next.Icon, Color = next.Color, Bar = (float)(karma - rank.From) / (next.From - rank.From),
 			} );
 		if ( _config.DailyKits && rank.Kit.Count > 0 )
-			menu.Buttons.Add( new PluginMenuButton { Group = "Daily kit", Label = $"{rank.Name} kit", Description = KitText( rank ), Item = rank.Kit[0].Item, Command = "/karma claim", Wait = KitWait( p ), Note = "Claim" } );
-		Rule( menu, "Kill a bandit", "Any rank below Neutral", _config.KillBandit, "gavel", "#9be15d" );
-		Rule( menu, "Kill someone unarmed", "No gun, bow or grenade in their belt", _config.KillUnarmed, "person", "#ffb347" );
-		Rule( menu, "Kill a hero", $"Karma {_config.HeroFrom} and up", _config.KillHero, "shield", "#ff4040" );
-		menu.Footer = $"Killing who hit you first is free. The same victim counts once per {_config.SameVictimMinutes:0.#} min.";
+			menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Daily kit", Label = Lang.Msg( "{0} kit", Lang.Phrase( rank.Name ) ), Description = KitText( rank ), Item = rank.Kit[0].Item, Command = "/karma claim", Wait = KitWait( p ), Note = /*lang*/ "Claim" } );
+		Rule( menu, /*lang*/ "Kill a bandit", /*lang*/ "Any rank below Neutral", _config.KillBandit, "gavel", "#9be15d" );
+		Rule( menu, /*lang*/ "Kill someone unarmed", /*lang*/ "No gun, bow or grenade in their belt", _config.KillUnarmed, "person", "#ffb347" );
+		Rule( menu, /*lang*/ "Kill a hero", Lang.Msg( "Karma {0} and up", _config.HeroFrom ), _config.KillHero, "shield", "#ff4040" );
+		menu.Footer = Lang.Msg( "Killing who hit you first is free. The same victim counts once per {0} min.", $"{_config.SameVictimMinutes:0.#}" );
 		ShowMenu( p, menu );
 	}
 
 	void Rule( PluginMenu menu, string label, string description, int points, string icon, string color )
 	{
-		if ( points != 0 ) menu.Buttons.Add( new PluginMenuButton { Group = "What changes it", Label = label, Description = description, Note = Signed( points ), Icon = icon, Color = color } );
+		if ( points != 0 ) menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "What changes it", Label = label, Description = description, Note = Signed( points ), Icon = icon, Color = color } );
 	}
 
 	/// <summary>The ten best, or the ten worst.</summary>
@@ -299,13 +299,13 @@ public class Karma : RustPlugin
 			if ( top.Count > 10 ) top.RemoveAt( 10 );
 		}
 		var menu = Window( p, tab );
-		if ( top.Count == 0 ) menu.Text = side > 0 ? "No hero yet." : "No bandit yet.";
+		if ( top.Count == 0 ) menu.Text = side > 0 ? /*lang*/ "No hero yet." : /*lang*/ "No bandit yet.";
 		for ( var i = 0; i < top.Count; i++ )
 		{
 			var rank = RankOf( Of( top[i] ) );
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Label = $"{i + 1}.  {(_data.Names.ContainsKey( top[i] ) ? _data.Names[top[i]] : "Unknown")}", Description = rank.Name,
+				Label = Lang.Msg( "{0}.  {1}", i + 1, _data.Names.ContainsKey( top[i] ) ? _data.Names[top[i]] : Lang.Msg( "Unknown" ) ), Description = rank.Name,
 				Note = Signed( Of( top[i] ) ), Icon = rank.Icon, Color = rank.Color, Selected = top[i] == p.SteamId,
 			} );
 		}
@@ -316,9 +316,9 @@ public class Karma : RustPlugin
 
 	string KitText( KarmaRank rank )
 	{
-		var text = "";
-		foreach ( var item in rank.Kit ) text += (text == "" ? "" : ", ") + $"{item.Amount} x {item.Item}";
-		return text;
+		var parts = new List<string>();
+		foreach ( var item in rank.Kit ) parts.Add( Lang.Msg( "{0} x {1}", item.Amount, Lang.Name( item.Item ) ) );
+		return Lang.List( parts );
 	}
 
 	/// <summary>Seconds before the next daily kit.</summary>
@@ -331,9 +331,9 @@ public class Karma : RustPlugin
 	void Claim( RustPlayer p )
 	{
 		var rank = RankOf( Of( p.SteamId ) );
-		if ( !_config.DailyKits || rank.Kit.Count == 0 ) { Reply( p, "Your rank has no daily kit." ); return; }
-		if ( KitWait( p ) > 0f ) { Reply( p, "You already had your kit today." ); return; }
-		if ( p.IsDead || Playing( p ) != "" ) { Reply( p, "Not now." ); return; }
+		if ( !_config.DailyKits || rank.Kit.Count == 0 ) { Reply( p, /*lang*/ "Your rank has no daily kit." ); return; }
+		if ( KitWait( p ) > 0f ) { Reply( p, /*lang*/ "You already had your kit today." ); return; }
+		if ( p.IsDead || Playing( p ) != "" ) { Reply( p, /*lang*/ "Not now." ); return; }
 		_data.Claimed[p.SteamId] = Now();
 		_dirty = true;
 		Save();
@@ -342,10 +342,10 @@ public class Karma : RustPlugin
 		{
 			var left = Give( p, item.Item, item.Amount );
 			if ( left <= 0 || ItemImage( item.Item ) == "" ) continue;
-			if ( bag == null ) bag = RoomOf( p ) != null ? RoomOf( p ).SpawnLootBag( p.WorldPosition + Vector3.Up * 20f, $"{rank.Name} kit", "", 600f, 40 ) : SpawnLootBag( p.WorldPosition + Vector3.Up * 20f, $"{rank.Name} kit", "", 600f, 40 );
+			if ( bag == null ) bag = RoomOf( p ) != null ? RoomOf( p ).SpawnLootBag( p.WorldPosition + Vector3.Up * 20f, Lang.Msg( "{0} kit", Lang.Phrase( rank.Name ) ), "", 600f, 40 ) : SpawnLootBag( p.WorldPosition + Vector3.Up * 20f, Lang.Msg( "{0} kit", Lang.Phrase( rank.Name ) ), "", 600f, 40 );
 			Give( bag, item.Item, left );
 		}
-		Notify( p, new PluginNotice { Title = $"{rank.Name} kit", Text = bag != null ? "Your inventory is full: the rest is in a bag at your feet" : KitText( rank ), Icon = rank.Icon, Color = rank.Color, Sound = "plugin_coin" } );
+		Notify( p, new PluginNotice { Title = Lang.Msg( "{0} kit", Lang.Phrase( rank.Name ) ), Text = bag != null ? /*lang*/ "Your inventory is full: the rest is in a bag at your feet" : KitText( rank ), Icon = rank.Icon, Color = rank.Color, Sound = "plugin_coin" } );
 		Mine( p );
 	}
 }

@@ -45,7 +45,8 @@ public sealed class PluginGlowView : Component
 		foreach ( var go in blocking ?? Array.Empty<GameObject>() )
 			if ( go.IsValid() && !_blocking.ContainsKey( go ) ) _blocking[go] = Outline( go, BlockingGlow );
 		var lines = player.IsValid() && !RustPlayer.HideUi ? player.PluginGlows.ToList() : new List<string>();
-		foreach ( var old in _shown.Keys.Where( k => !lines.Contains( k ) ).ToList() ) Drop( old );
+		var kept = lines.ToHashSet();
+		foreach ( var old in _shown.Keys.Where( k => !kept.Contains( k ) ).ToList() ) Drop( old );
 		foreach ( var line in lines )
 		{
 			var glow = HudLook.Read<PluginGlow>( line );

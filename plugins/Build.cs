@@ -96,6 +96,9 @@ public class BuildGuest
 	/// <summary>The piece they hit that holds others: a second hit removes it.</summary>
 	public GameObject Sure;
 	public float SureUntil;
+	/// <summary>Where they are being sent: their own machine moves them, a moment later.</summary>
+	public Vector3 Place;
+	public float PlaceUntil;
 }
 
 public class Build : RustPlugin
@@ -117,7 +120,7 @@ public class Build : RustPlugin
 	/// <summary>Minutes before everything is erased when those inside are told.</summary>
 	static readonly int[] Warnings = new int[] { 60, 15, 5, 1 };
 
-	public override string Description => "A shared world to build in, with endless pieces, erased every Monday";
+	public override string Description => /*lang*/ "A shared world to build in, with endless pieces, erased every Monday";
 
 	BuildConfig _config;
 	BuildData _data;
@@ -138,13 +141,13 @@ public class Build : RustPlugin
 		_config = LoadConfig<BuildConfig>();
 		_config.BaseMeters = Math.Clamp( _config.BaseMeters, 5f, 100f );
 		_data = LoadData<BuildData>();
-		DefineItem( new PluginItem { Id = Tool, Base = "Hatchet", Title = "Remover", Description = "Hit a piece or an object of your base: it is gone", Tint = Red, PaintModel = true, Stats = new Dictionary<string, float> { ["Range"] = 5f * M, ["FireRate"] = 0.6f } } );
-		AddCommand( "build", OnCommand, "Build in a shared world, with endless pieces", false, "[leave]" );
-		AddTile( new PluginTile { Label = "Build", Command = "/build", Icon = "foundation", Category = "Play", Description = "Build in a shared world, with endless pieces" } );
+		DefineItem( new PluginItem { Id = Tool, Base = "Hatchet", Title = /*lang*/ "Remover", Description = /*lang*/ "Hit a piece or an object of your base: it is gone", Tint = Red, PaintModel = true, Stats = new Dictionary<string, float> { ["Range"] = 5f * M, ["FireRate"] = 0.6f } } );
+		AddCommand( "build", OnCommand, /*lang*/ "Build in a shared world, with endless pieces", false, "[leave]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Build", Command = "/build", Icon = "foundation", Category = "Play", Description = /*lang*/ "Build in a shared world, with endless pieces" } );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Build", Command = "build", Icon = "foundation", Color = Accent, PlayersCreate = false, MaxMatches = 1, MaxPlayers = _config.MaxPlayers,
-			Description = "One big world where everybody builds, with endless pieces, flying. Your base waits for you until Monday, 5:00 UTC.",
+			Title = /*lang*/ "Build", Command = "build", Icon = "foundation", Color = Accent, PlayersCreate = false, MaxMatches = 1, MaxPlayers = _config.MaxPlayers,
+			Description = /*lang*/ "One big world where everybody builds, with endless pieces, flying. Your base waits for you until Monday, 5:00 UTC.",
 		} );
 		var inside = new List<string>( _data.Inside );
 		_data.Inside.Clear();
@@ -161,10 +164,10 @@ public class Build : RustPlugin
 		SaveData( _data );
 	}
 
-	public override string TileNote( RustPlayer player ) => _in.Count > 0 ? $"{_in.Count} building" : "";
+	public override string TileNote( RustPlayer player ) => _in.Count > 0 ? Lang.Msg( "{0} building", _in.Count ) : "";
 
 	/// <summary>For the sign of a portal: CallPlugin( "Build", "left" ).</summary>
-	public override string OnPluginCall( string method, string[] args ) => method == "left" ? $"Erased in {Span( LeftAt( Now() ) )}" : null;
+	public override string OnPluginCall( string method, string[] args ) => method == "left" ? Lang.Msg( "Erased in {0}", Lang.Phrase( Span( LeftAt( Now() ) ) ) ) : null;
 
 	// ------------------------------------------------------------------ the week
 
@@ -179,8 +182,8 @@ public class Build : RustPlugin
 	public string Span( long seconds )
 	{
 		var minutes = (seconds + 59) / 60;
-		if ( minutes >= 1440 ) return $"{minutes / 1440} d {minutes % 1440 / 60} h";
-		return minutes >= 60 ? $"{minutes / 60} h {minutes % 60} min" : $"{minutes} min";
+		if ( minutes >= 1440 ) return Lang.Msg( "{0} d {1} h", minutes / 1440, minutes % 1440 / 60 );
+		return minutes >= 60 ? Lang.Msg( "{0} h {1} min", minutes / 60, minutes % 60 ) : Lang.Msg( "{0} min", minutes );
 	}
 
 	/// <summary>A new week: everything goes, and who is inside starts again. Before it, they are told.</summary>
@@ -201,7 +204,7 @@ public class Build : RustPlugin
 			Puts( $"New week: the build world is empty again" );
 			Open();
 			foreach ( var id in inside )
-				if ( FindPlayer( id ) != null ) Notify( FindPlayer( id ), new PluginNotice { Id = "week", Style = "banner", Place = "top", Title = "A new week", Text = "The build world is empty again: pick a good place", Icon = "foundation", Color = Accent, Seconds = 8f } );
+				if ( FindPlayer( id ) != null ) Notify( FindPlayer( id ), new PluginNotice { Id = "week", Style = "banner", Place = "top", Title = /*lang*/ "A new week", Text = /*lang*/ "The build world is empty again: pick a good place", Icon = "foundation", Color = Accent, Seconds = 8f } );
 			BackIn( inside );
 			return;
 		}
@@ -213,7 +216,7 @@ public class Build : RustPlugin
 		foreach ( var g in _in.Values ) Warn( g.P, left );
 	}
 
-	void Warn( RustPlayer p, long left ) => Notify( p, new PluginNotice { Id = "week", Style = "banner", Place = "top", Title = $"Everything is erased in {Span( left )}", Text = "Every Monday at 5:00 UTC. Take your screenshots", Icon = "timer", Color = Red, Seconds = 10f, Sound = "plugin_alarm" } );
+	void Warn( RustPlayer p, long left ) => Notify( p, new PluginNotice { Id = "week", Style = "banner", Place = "top", Title = Lang.Msg( "Everything is erased in {0}", Lang.Phrase( Span( left ) ) ), Text = /*lang*/ "Every Monday at 5:00 UTC. Take your screenshots", Icon = "timer", Color = Red, Seconds = 10f, Sound = "plugin_alarm" } );
 
 	// ------------------------------------------------------------------ the world
 
@@ -279,11 +282,11 @@ public class Build : RustPlugin
 	{
 		var list = new List<PluginMatch>();
 		if ( _room == null || !_room.IsOpen ) return list;
-		list.Add( new PluginMatch { Id = "world", Mode = "Shared world", State = $"{Many( _data.Plots.Count, "base" )}, erased in {Span( LeftAt( Now() ) )}", Players = _in.Count, MaxPlayers = _config.MaxPlayers, Inside = IsIn( player ) } );
+		list.Add( new PluginMatch { Id = "world", Mode = /*lang*/ "Shared world", State = _data.Plots.Count == 1 ? Lang.Msg( "1 base, erased in {0}", Lang.Phrase( Span( LeftAt( Now() ) ) ) ) : Lang.Msg( "{0} bases, erased in {1}", _data.Plots.Count, Lang.Phrase( Span( LeftAt( Now() ) ) ) ), Players = _in.Count, MaxPlayers = _config.MaxPlayers, Inside = IsIn( player ) } );
 		return list;
 	}
 
-	public override void OnMatchCreate( RustPlayer player, Dictionary<string, string> options, bool isPrivate ) => Reply( player, "The build world is not open yet: try again in a moment." );
+	public override void OnMatchCreate( RustPlayer player, Dictionary<string, string> options, bool isPrivate ) => Reply( player, /*lang*/ "The build world is not open yet: try again in a moment." );
 	public override void OnMatchJoin( RustPlayer player, PluginMatch match ) => Enter( player );
 	public override void OnMatchLeave( RustPlayer player ) => Leave( player );
 
@@ -292,11 +295,11 @@ public class Build : RustPlugin
 		if ( IsIn( p ) ) return;
 		var why = CannotPlay( p );
 		if ( why != "" ) { Reply( p, why ); return; }
-		if ( _room == null || !_room.IsOpen ) { Reply( p, "The build world is not open yet: try again in a moment." ); return; }
+		if ( _room == null || !_room.IsOpen ) { Reply( p, /*lang*/ "The build world is not open yet: try again in a moment." ); return; }
 		var mine = PlotOf( p.SteamId );
 		var place = mine == null ? FreePlace() : null;
-		if ( mine == null && place == null ) { Reply( p, "There is no room left for one more base: come back after Monday, 5:00 UTC." ); return; }
-		if ( !_room.Add( p, true ) ) { Reply( p, "Not from here: get out of what you are in first." ); return; }
+		if ( mine == null && place == null ) { Reply( p, /*lang*/ "There is no room left for one more base: come back after Monday, 5:00 UTC." ); return; }
+		if ( !_room.Add( p, true ) ) { Reply( p, /*lang*/ "Not from here: get out of what you are in first." ); return; }
 		_in[p.SteamId] = new BuildGuest { P = p };
 		Equip( p );
 		if ( mine != null )
@@ -306,11 +309,16 @@ public class Build : RustPlugin
 			Edge( mine );
 			See( p, mine );
 		}
-		else p.Teleport( place.Value );
-		SetButton( p, "menu", "Build", "/build menu", 4 );
-		SetButton( p, "fly", "Fly or walk", "/build fly", 2 );
-		Notify( p, new PluginNotice { Id = "hello", Title = mine != null ? "Your base is as you left it" : "Build what you want", Icon = "foundation", Color = Accent, Seconds = 14f,
-			Text = (mine != null ? "" : "Your first foundation marks your base: 25 m around it are yours. ".Replace( "25", $"{_config.BaseMeters:0}" )) + "<b>N</b>: pieces and objects. <b>J</b>: fly or walk. Everything is erased on Monday at 5:00 UTC." } );
+		else
+		{
+			_in[p.SteamId].Place = place.Value;
+			_in[p.SteamId].PlaceUntil = RealTime.Now + 5f;
+			p.Teleport( place.Value );
+		}
+		SetButton( p, "menu", /*lang*/ "Build", "/build menu", 4 );
+		SetButton( p, "fly", /*lang*/ "Fly or walk", "/build fly", 2 );
+		Notify( p, new PluginNotice { Id = "hello", Title = mine != null ? /*lang*/ "Your base is as you left it" : /*lang*/ "Build what you want", Icon = "foundation", Color = Accent, Seconds = 14f,
+			Text = mine != null ? /*lang*/ "<b>N</b>: pieces and objects. <b>J</b>: fly or walk. Everything is erased on Monday at 5:00 UTC." : Lang.Msg( "Your first foundation marks your base: {0} m around it are yours. <b>N</b>: pieces and objects. <b>J</b>: fly or walk. Everything is erased on Monday at 5:00 UTC.", _config.BaseMeters.ToString( "0" ) ) } );
 		if ( LeftAt( Now() ) < 3600 ) Warn( p, LeftAt( Now() ) );
 	}
 
@@ -415,7 +423,11 @@ public class Build : RustPlugin
 	/// <summary>Someone who has no base yet looks at this place.</summary>
 	bool Waits( Vector3 at )
 	{
-		foreach ( var g in _in.Values ) if ( g.P != null && PlotOf( g.P.SteamId ) == null && Flat( g.P.WorldPosition, at ) < _config.BaseMeters ) return true;
+		foreach ( var g in _in.Values )
+		{
+			if ( g.P == null || PlotOf( g.P.SteamId ) != null ) continue;
+			if ( Flat( g.P.WorldPosition, at ) < _config.BaseMeters || (RealTime.Now < g.PlaceUntil && Flat( g.Place, at ) < _config.BaseMeters) ) return true;
+		}
 		return false;
 	}
 
@@ -443,20 +455,20 @@ public class Build : RustPlugin
 	/// <summary>Why this player cannot put that there, "": they can.</summary>
 	public string Refusal( RustPlayer p, ItemDefinition item, Vector3 at )
 	{
-		if ( item.DeployableType == DeployableType.Explosive ) return "No explosives here";
+		if ( item.DeployableType == DeployableType.Explosive ) return /*lang*/ "No explosives here";
 		var plot = PlotAt( at );
 		if ( plot == null )
 		{
-			if ( PlotOf( p.SteamId ) != null ) return $"Your base ends here: {_config.BaseMeters:0} m around its middle";
-			if ( Flat( Middle(), at ) > _config.WorldMeters ) return "Too far from the others: the world ends here";
+			if ( PlotOf( p.SteamId ) != null ) return Lang.Msg( "Your base ends here: {0} m around its middle", _config.BaseMeters.ToString( "0" ) );
+			if ( Flat( Middle(), at ) > _config.WorldMeters ) return /*lang*/ "Too far from the others: the world ends here";
 			var near = Neighbour( at );
-			if ( near != null ) return $"Too close to {BaseOf( near )}: go {2f * _config.BaseMeters + Gap - Flat( near.At, at ) + 1f:0} m further";
+			if ( near != null ) return Lang.Msg( "Too close to {0}: go {1} m further", Lang.Phrase( BaseOf( near ) ), (2f * _config.BaseMeters + Gap - Flat( near.At, at ) + 1f).ToString( "0" ) );
 		}
-		else if ( !MayEdit( p, plot ) ) return $"This is {BaseOf( plot )}: only who they choose builds here";
-		if ( Everything() >= _config.Total ) return "The build world is full: remove something, or wait for Monday";
+		else if ( !MayEdit( p, plot ) ) return Lang.Msg( "This is {0}: only who they choose builds here", Lang.Phrase( BaseOf( plot ) ) );
+		if ( Everything() >= _config.Total ) return /*lang*/ "The build world is full: remove something, or wait for Monday";
 		if ( plot == null ) return "";
-		if ( item.StructureType != StructureType.None ) return PiecesOf( plot ) >= _config.PiecesPerBase ? $"This base is full: {_config.PiecesPerBase} pieces at most" : "";
-		return ObjectsOf( plot ) >= _config.ObjectsPerBase ? $"This base is full: {_config.ObjectsPerBase} objects at most" : "";
+		if ( item.StructureType != StructureType.None ) return PiecesOf( plot ) >= _config.PiecesPerBase ? Lang.Msg( "This base is full: {0} pieces at most", _config.PiecesPerBase ) : "";
+		return ObjectsOf( plot ) >= _config.ObjectsPerBase ? Lang.Msg( "This base is full: {0} objects at most", _config.ObjectsPerBase ) : "";
 	}
 
 	public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 position )
@@ -480,7 +492,7 @@ public class Build : RustPlugin
 			_data.Plots[plot.Owner] = plot;
 			_changed = true;
 			Edge( plot );
-			Notify( player, new PluginNotice { Id = "hello", Title = "This is your base now", Text = $"{_config.BaseMeters:0} m around here are yours. <b>N</b>, then <b>My base</b>, to let friends build too", Icon = "home", Color = Accent, Seconds = 10f, Sound = "plugin_level" } );
+			Notify( player, new PluginNotice { Id = "hello", Title = /*lang*/ "This is your base now", Text = Lang.Msg( "{0} m around here are yours. <b>N</b>, then <b>My base</b>, to let friends build too", _config.BaseMeters.ToString( "0" ) ), Icon = "home", Color = Accent, Seconds = 10f, Sound = "plugin_level" } );
 		}
 		var piece = item.StructureType != StructureType.None;
 		if ( piece ) _pieces[plot.Owner] = PiecesOf( plot ) + 1;
@@ -488,8 +500,8 @@ public class Build : RustPlugin
 		Refill( player, item );
 		var left = piece ? _config.PiecesPerBase - PiecesOf( plot ) : _config.ObjectsPerBase - ObjectsOf( plot );
 		var all = _config.Total - Everything();
-		if ( left == 50 || left == 10 ) Notify( player, $"{left} {(piece ? "pieces" : "objects")} left in this base" );
-		else if ( all == 500 || all == 100 || all == 20 ) foreach ( var g in _in.Values ) Notify( g.P, $"The build world is almost full: {all} pieces left for everyone" );
+		if ( left == 50 || left == 10 ) Notify( player, piece ? Lang.Msg( "{0} pieces left in this base", left ) : Lang.Msg( "{0} objects left in this base", left ) );
+		else if ( all == 500 || all == 100 || all == 20 ) foreach ( var g in _in.Values ) Notify( g.P, Lang.Msg( "The build world is almost full: {0} pieces left for everyone", all ) );
 	}
 
 	/// <summary>The one just used comes back, in the same slot when it was the last.</summary>
@@ -530,7 +542,7 @@ public class Build : RustPlugin
 	{
 		if ( !IsIn( p ) || target == null || !target.IsValid() ) return;
 		var plot = PlotAt( target.WorldPosition );
-		if ( !MayEdit( p, plot ) ) { Notify( p, plot == null ? "This is nobody's" : $"This is {BaseOf( plot )}" ); return; }
+		if ( !MayEdit( p, plot ) ) { Notify( p, plot == null ? /*lang*/ "This is nobody's" : Lang.Msg( "This is {0}", Lang.Phrase( BaseOf( plot ) ) ) ); return; }
 		foreach ( var poster in _data.Posters )
 			if ( _hung.ContainsKey( poster ) && poster.Spot.Distance( at ) < poster.Width * 0.5f * M + 8f ) { RemoveProp( _hung[poster] ); Forget( poster ); return; }
 		var g = _in[p.SteamId];
@@ -540,7 +552,7 @@ public class Build : RustPlugin
 		{
 			g.Sure = target;
 			g.SureUntil = RealTime.Now + 5f;
-			Notify( p, $"It holds {Many( held, "other" )}: hit it again to remove them all" );
+			Notify( p, held == 1 ? /*lang*/ "It holds another one: hit it again to remove both" : Lang.Msg( "It holds {0} others: hit it again to remove them all", held ) );
 			return;
 		}
 		Demolish( target );
@@ -565,13 +577,13 @@ public class Build : RustPlugin
 		if ( !IsIn( player ) ) return null;
 		var plot = PlotAt( container.WorldPosition );
 		if ( MayEdit( player, plot ) ) return null;
-		if ( plot != null ) Notify( player, $"This is {BaseOf( plot )}" );
+		if ( plot != null ) Notify( player, Lang.Msg( "This is {0}", Lang.Phrase( BaseOf( plot ) ) ) );
 		return false;
 	}
 
 	/// <summary>As in the mini-games. A backpack or a shop would take endless things out of here, Spray asks nobody whose wall it is.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		command != "build" && IsIn( player ) && !IsAdmin( player ) ? "Leave the build world first: /build leave" : null;
+		command != "build" && IsIn( player ) && !IsAdmin( player ) ? /*lang*/ "Leave the build world first: /build leave" : null;
 
 	// ------------------------------------------------------------------ how much there is
 
@@ -619,8 +631,9 @@ public class Build : RustPlugin
 		if ( plot != null ) Count( plot );
 	}
 
-	string Many( int count, string what ) => $"{count} {what}{(count == 1 ? "" : "s")}";
-	string BaseOf( BuildPlot plot ) => $"the base of {RichChat.Strip( plot.Name )}";
+	string PieceCount( int count ) => count == 1 ? /*lang*/ "1 piece" : Lang.Msg( "{0} pieces", count );
+	string ObjectCount( int count ) => count == 1 ? /*lang*/ "1 object" : Lang.Msg( "{0} objects", count );
+	string BaseOf( BuildPlot plot ) => Lang.Msg( "the base of {0}", RichChat.Strip( plot.Name ) );
 
 	void Hud( BuildGuest g )
 	{
@@ -630,16 +643,16 @@ public class Build : RustPlugin
 		var full = 0f;
 		if ( plot != null )
 		{
-			text = $"<b>{(plot == mine ? "Your base" : RichChat.Strip( plot.Name ))}</b>  {PiecesOf( plot )} / {_config.PiecesPerBase} pieces, {ObjectsOf( plot )} / {_config.ObjectsPerBase} objects";
+			text = Lang.Msg( "<b>{0}</b>  {1} / {2} pieces, {3} / {4} objects", plot == mine ? Lang.Msg( "Your base" ) : RichChat.Strip( plot.Name ), PiecesOf( plot ), _config.PiecesPerBase, ObjectsOf( plot ), _config.ObjectsPerBase );
 			full = Math.Max( PiecesOf( plot ) / (float)_config.PiecesPerBase, ObjectsOf( plot ) / (float)_config.ObjectsPerBase );
 		}
-		else if ( mine != null ) text = $"<b>Your base</b>  {Flat( mine.At, g.P.WorldPosition ):0} m away";
+		else if ( mine != null ) text = Lang.Msg( "<b>Your base</b>  {0} m away", Flat( mine.At, g.P.WorldPosition ).ToString( "0" ) );
 		else
 		{
 			var near = Neighbour( g.P.WorldPosition );
-			text = near != null ? $"Too close to {BaseOf( near )}" : "<b>Free ground</b>  your first foundation makes it yours";
+			text = near != null ? Lang.Msg( "Too close to {0}", Lang.Phrase( BaseOf( near ) ) ) : /*lang*/ "<b>Free ground</b>  your first foundation makes it yours";
 		}
-		text += $"\nErased in {Span( LeftAt( Now() ) )}  ·  N: pieces and bases  ·  J: fly";
+		text = Lang.Msg( "{0}\nErased in {1}  ·  N: pieces and bases  ·  J: fly", Lang.Phrase( text ), Lang.Phrase( Span( LeftAt( Now() ) ) ) );
 		if ( text == g.Hud ) return;
 		g.Hud = text;
 		if ( plot != null ) SetHudBar( g.P, "base", text, full, full > 0.9f ? "#ff9a3c" : Accent );
@@ -682,15 +695,15 @@ public class Build : RustPlugin
 	void Poster( RustPlayer p, BuildPicture picture, float width )
 	{
 		var aim = Aim( p, 8f );
-		if ( aim == null || aim.Kind == "player" ) { Notify( p, "Look at a wall or the ground, closer" ); return; }
+		if ( aim == null || aim.Kind == "player" ) { Notify( p, /*lang*/ "Look at a wall or the ground, closer" ); return; }
 		var plot = PlotAt( aim.Point );
-		if ( plot == null || !MayEdit( p, plot ) ) { Notify( p, "Only in your base, or where you may build" ); return; }
+		if ( plot == null || !MayEdit( p, plot ) ) { Notify( p, /*lang*/ "Only in your base, or where you may build" ); return; }
 		var there = 0;
 		foreach ( var old in _data.Posters ) if ( old.Base == plot.Owner ) there++;
-		if ( there >= _config.PostersPerBase ) { Notify( p, $"This base has its {_config.PostersPerBase} posters: hit one with the remover first" ); return; }
+		if ( there >= _config.PostersPerBase ) { Notify( p, Lang.Msg( "This base has its {0} posters: hit one with the remover first", _config.PostersPerBase ) ); return; }
 		var poster = new BuildPoster { Base = plot.Owner, Image = picture.Image, Color = picture.Color, Width = width, Spot = aim.Point, Normal = aim.Normal };
 		var hung = Hang( poster, aim.Target, p );
-		if ( hung == null ) { Reply( p, $"The picture \"{picture.Name}\" does not work: tell an admin." ); return; }
+		if ( hung == null ) { Reply( p, Lang.Msg( "The picture \"{0}\" does not work: tell an admin.", picture.Name ) ); return; }
 		// on the ground the picture is turned for who puts it, who may be gone when it is put back
 		if ( MathF.Abs( aim.Normal.z ) >= 0.9f ) poster.Turn = (Rotation.LookAt( -aim.Normal, Vector3.Forward ).Inverse * hung.WorldRotation).Angles().roll;
 		_data.Posters.Add( poster );
@@ -714,7 +727,7 @@ public class Build : RustPlugin
 		if ( what == "poster" )
 		{
 			int number = 0;
-			if ( int.TryParse( cmd.Arg( 2 ), out number ) && number >= 1 && number <= _config.Pictures.Count ) Poster( p, _config.Pictures[number - 1], cmd.Arg( 1 ) == "Large" ? 2.5f : cmd.Arg( 1 ) == "Small" ? 0.7f : 1.4f );
+			if ( int.TryParse( cmd.Arg( 2 ), out number ) && number >= 1 && number <= _config.Pictures.Count ) Poster( p, _config.Pictures[number - 1], cmd.Arg( 1 ) == "large" ? 2.5f : cmd.Arg( 1 ) == "small" ? 0.7f : 1.4f );
 			return;
 		}
 		if ( what == "visit" && PlotOf( rest ) != null ) { See( p, PlotOf( rest ) ); return; }
@@ -743,9 +756,9 @@ public class Build : RustPlugin
 	void Share( RustPlayer p, BuildPlot mine, string name )
 	{
 		var friend = FindPlayer( name );
-		if ( friend == null || friend == p ) { Reply( p, "No such player here." ); return; }
+		if ( friend == null || friend == p ) { Reply( p, /*lang*/ "No such player here." ); return; }
 		mine.Friends[friend.SteamId] = friend.DisplayName;
-		Notify( friend, new PluginNotice { Id = "share", Title = $"You may build in {BaseOf( mine )}", Text = "N, then Bases, to go there", Icon = "handyman", Color = Accent, Seconds = 8f } );
+		Notify( friend, new PluginNotice { Id = "share", Title = Lang.Msg( "You may build in {0}", Lang.Phrase( BaseOf( mine ) ) ), Text = /*lang*/ "N, then Bases, to go there", Icon = "handyman", Color = Accent, Seconds = 8f } );
 	}
 
 	void Like( RustPlayer p, BuildPlot plot )
@@ -761,9 +774,9 @@ public class Build : RustPlugin
 		if ( plot == null ) return;
 		if ( !sure )
 		{
-			var ask = new PluginMenu { Title = "Build", Icon = "foundation", Color = Accent, Text = $"{(plot.Owner == p.SteamId ? "Your base" : BaseOf( plot ))}: {Many( PiecesOf( plot ), "piece" )} and {Many( ObjectsOf( plot ), "object" )} will be gone for good." };
-			ask.Buttons.Add( new PluginMenuButton { Label = "Back", Icon = "undo", Command = "/build menu mine" } );
-			ask.Buttons.Add( new PluginMenuButton { Label = "Erase it all", Icon = "delete", Color = Red, Command = plot.Owner == p.SteamId ? "/build erase!" : $"/build erase! {plot.Owner}" } );
+			var ask = new PluginMenu { Title = /*lang*/ "Build", Icon = "foundation", Color = Accent, Text = Lang.Msg( "{0}: {1} and {2} will be gone for good.", plot.Owner == p.SteamId ? Lang.Msg( "Your base" ) : Lang.Phrase( BaseOf( plot ) ), Lang.Phrase( PieceCount( PiecesOf( plot ) ) ), Lang.Phrase( ObjectCount( ObjectsOf( plot ) ) ) ) };
+			ask.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Back", Icon = "undo", Command = "/build menu mine" } );
+			ask.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Erase it all", Icon = "delete", Color = Red, Command = plot.Owner == p.SteamId ? "/build erase!" : $"/build erase! {plot.Owner}" } );
 			ShowMenu( p, ask );
 			return;
 		}
@@ -781,8 +794,8 @@ public class Build : RustPlugin
 		_pieces.Remove( plot.Owner );
 		_objects.Remove( plot.Owner );
 		_changed = true;
-		Puts( $"{p.DisplayName} ({p.SteamId}) erased {BaseOf( plot )} ({plot.Owner})" );
-		Notify( p, "Erased. The next foundation makes a new base" );
+		Puts( $"{p.DisplayName} ({p.SteamId}) erased the base of {plot.Name} ({plot.Owner})" );
+		Notify( p, /*lang*/ "Erased. The next foundation makes a new base" );
 	}
 
 	PluginMenuButton Tab( string label, string icon, string tab, string now ) => new PluginMenuButton { Label = label, Icon = icon, Command = $"/build menu {tab}", Selected = tab == now };
@@ -791,24 +804,24 @@ public class Build : RustPlugin
 	void Window( RustPlayer p, string tab )
 	{
 		var mine = PlotOf( p.SteamId );
-		var menu = new PluginMenu { Title = "Build", Icon = "foundation", Color = Accent, Wide = true };
-		menu.Tabs.Add( Tab( "Pieces", "foundation", "pieces", tab ) );
-		menu.Tabs.Add( Tab( "Objects", "chair", "objects", tab ) );
-		menu.Tabs.Add( Tab( "Posters", "image", "posters", tab ) );
-		menu.Tabs.Add( Tab( "My base", "home", "mine", tab ) );
-		menu.Tabs.Add( Tab( "Bases", "location_city", "bases", tab ) );
-		menu.Footer = $"Erased on Monday at 5:00 UTC, in {Span( LeftAt( Now() ) )}.  {Everything()} / {_config.Total} pieces and objects in the world.";
+		var menu = new PluginMenu { Title = /*lang*/ "Build", Icon = "foundation", Color = Accent, Wide = true };
+		menu.Tabs.Add( Tab( /*lang*/ "Pieces", "foundation", "pieces", tab ) );
+		menu.Tabs.Add( Tab( /*lang*/ "Objects", "chair", "objects", tab ) );
+		menu.Tabs.Add( Tab( /*lang*/ "Posters", "image", "posters", tab ) );
+		menu.Tabs.Add( Tab( /*lang*/ "My base", "home", "mine", tab ) );
+		menu.Tabs.Add( Tab( /*lang*/ "Bases", "location_city", "bases", tab ) );
+		menu.Footer = Lang.Msg( "Erased on Monday at 5:00 UTC, in {0}.  {1} / {2} pieces and objects in the world.", Lang.Phrase( Span( LeftAt( Now() ) ) ), Everything(), _config.Total );
 		if ( tab == "objects" )
 		{
 			menu.Grid = true;
-			menu.Text = "Click one: it goes in your hand. It never runs out.";
+			menu.Text = /*lang*/ "Click one: it goes in your hand. It never runs out.";
 			foreach ( var thing in Objects ) menu.Buttons.Add( Item( "", thing ) );
 		}
 		else if ( tab == "posters" )
 		{
 			menu.Grid = true;
-			menu.Text = "Look at a wall of your base, or at the ground, then pick a picture.";
-			menu.Fields.Add( new PluginMenuField { Id = "size", Label = "Size", Type = "choice", Value = "Medium", Options = new List<string> { "Small", "Medium", "Large" } } );
+			menu.Text = /*lang*/ "Look at a wall of your base, or at the ground, then pick a picture.";
+			menu.Fields.Add( new PluginMenuField { Id = "size", Label = /*lang*/ "Size", Type = "choice", Value = "Medium", Options = new List<string> { /*lang*/ "Small", /*lang*/ "Medium", /*lang*/ "Large" } } );
 			for ( var i = 0; i < _config.Pictures.Count; i++ ) menu.Buttons.Add( new PluginMenuButton { Label = _config.Pictures[i].Name, Icon = _config.Pictures[i].Image, Color = _config.Pictures[i].Color, Command = $"/build poster {{size}} {i + 1}" } );
 		}
 		else if ( tab == "mine" ) MinePage( p, mine, menu );
@@ -816,27 +829,27 @@ public class Build : RustPlugin
 		else
 		{
 			menu.Grid = true;
-			menu.Text = "Click one: it goes in your hand. It never runs out.";
+			menu.Text = /*lang*/ "Click one: it goes in your hand. It never runs out.";
 			foreach ( var piece in Pieces ) menu.Buttons.Add( Item( "Wood", "Wood " + piece ) );
 			foreach ( var piece in Pieces ) menu.Buttons.Add( Item( "Metal", "Metal " + piece ) );
 		}
-		if ( mine != null ) menu.Buttons.Add( new PluginMenuButton { Bottom = true, Label = "Go to my base", Icon = "home", Command = $"/build visit {p.SteamId}" } );
-		menu.Buttons.Add( new PluginMenuButton { Bottom = true, Label = "Leave", Icon = "logout", Command = "/build leave" } );
+		if ( mine != null ) menu.Buttons.Add( new PluginMenuButton { Bottom = true, Label = /*lang*/ "Go to my base", Icon = "home", Command = $"/build visit {p.SteamId}" } );
+		menu.Buttons.Add( new PluginMenuButton { Bottom = true, Label = /*lang*/ "Leave", Icon = "logout", Command = "/build leave" } );
 		ShowMenu( p, menu );
 	}
 
 	void MinePage( RustPlayer p, BuildPlot mine, PluginMenu menu )
 	{
-		if ( mine == null ) { menu.Text = "You have no base yet: put a foundation on free ground, it marks the middle of yours."; return; }
-		menu.Stats.Add( new PluginMenuStat { Label = "Pieces", Value = $"{PiecesOf( mine )} / {_config.PiecesPerBase}", Icon = "foundation", Color = Accent } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Objects", Value = $"{ObjectsOf( mine )} / {_config.ObjectsPerBase}", Icon = "chair", Color = Accent } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Likes", Value = $"{mine.Likes.Count}", Icon = "favorite", Color = Red } );
-		menu.Text = "Who else may build and remove here:";
-		menu.Buttons.Add( new PluginMenuButton { Group = "Groups", Label = "My team", Icon = "group", Note = mine.Team ? "Yes" : "No", Selected = mine.Team, Command = "/build team" } );
-		if ( HasPlugin( "Clans" ) ) menu.Buttons.Add( new PluginMenuButton { Group = "Groups", Label = "My clan", Icon = "shield", Note = mine.Clan ? "Yes" : "No", Selected = mine.Clan, Command = "/build clan" } );
-		foreach ( var id in mine.Friends.Keys ) menu.Buttons.Add( new PluginMenuButton { Group = "Friends", Label = RichChat.Strip( mine.Friends[id] ), Icon = "person", Selected = true, Note = "Click to remove", Command = $"/build unshare {id}" } );
-		foreach ( var other in Players ) if ( other != p && !mine.Friends.ContainsKey( other.SteamId ) ) menu.Buttons.Add( new PluginMenuButton { Group = "Let a player build here", Label = RichChat.Strip( other.DisplayName ), Icon = "person_add", Command = $"/build share {other.SteamId}" } );
-		menu.Buttons.Add( new PluginMenuButton { Bottom = true, Label = "Erase my base", Icon = "delete", Color = Red, Command = "/build erase" } );
+		if ( mine == null ) { menu.Text = /*lang*/ "You have no base yet: put a foundation on free ground, it marks the middle of yours."; return; }
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Pieces", Value = $"{PiecesOf( mine )} / {_config.PiecesPerBase}", Icon = "foundation", Color = Accent } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Objects", Value = $"{ObjectsOf( mine )} / {_config.ObjectsPerBase}", Icon = "chair", Color = Accent } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Likes", Value = $"{mine.Likes.Count}", Icon = "favorite", Color = Red } );
+		menu.Text = /*lang*/ "Who else may build and remove here:";
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Groups", Label = /*lang*/ "My team", Icon = "group", Note = mine.Team ? /*lang*/ "Yes" : /*lang*/ "No", Selected = mine.Team, Command = "/build team" } );
+		if ( HasPlugin( "Clans" ) ) menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Groups", Label = /*lang*/ "My clan", Icon = "shield", Note = mine.Clan ? /*lang*/ "Yes" : /*lang*/ "No", Selected = mine.Clan, Command = "/build clan" } );
+		foreach ( var id in mine.Friends.Keys ) menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Friends", Label = RichChat.Strip( mine.Friends[id] ), Icon = "person", Selected = true, Note = /*lang*/ "Click to remove", Command = $"/build unshare {id}" } );
+		foreach ( var other in Players ) if ( other != p && !mine.Friends.ContainsKey( other.SteamId ) ) menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Let a player build here", Label = RichChat.Strip( other.DisplayName ), Icon = "person_add", Command = $"/build share {other.SteamId}" } );
+		menu.Buttons.Add( new PluginMenuButton { Bottom = true, Label = /*lang*/ "Erase my base", Icon = "delete", Color = Red, Command = "/build erase" } );
 	}
 
 	void BasesPage( RustPlayer p, PluginMenu menu )
@@ -849,7 +862,7 @@ public class Build : RustPlugin
 			while ( i < sorted.Count && (sorted[i].Likes.Count > plot.Likes.Count || (sorted[i].Likes.Count == plot.Likes.Count && PiecesOf( sorted[i] ) >= PiecesOf( plot ))) ) i++;
 			sorted.Insert( i, plot );
 		}
-		menu.Text = sorted.Count == 0 ? "No base yet this week: yours can be the first." : "Click a base to fly there. The most liked come first.";
+		menu.Text = sorted.Count == 0 ? /*lang*/ "No base yet this week: yours can be the first." : /*lang*/ "Click a base to fly there. The most liked come first.";
 		menu.Search = sorted.Count > 8;
 		foreach ( var plot in sorted )
 		{
@@ -857,11 +870,11 @@ public class Build : RustPlugin
 			var liked = plot.Likes.Contains( p.SteamId );
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Label = own ? "Your base" : RichChat.Strip( plot.Name ), Icon = "home", Description = Many( PiecesOf( plot ), "piece" ) + (!own && MayEdit( p, plot ) ? ", you may build there" : ""), Note = Many( plot.Likes.Count, "like" ),
-				Command = $"/build visit {plot.Owner}", Side = own ? "" : liked ? "Liked" : "Like", SideCommand = own ? "" : $"/build like {plot.Owner}",
+				Label = own ? /*lang*/ "Your base" : RichChat.Strip( plot.Name ), Icon = "home", Description = !own && MayEdit( p, plot ) ? Lang.Msg( "{0}, you may build there", Lang.Phrase( PieceCount( PiecesOf( plot ) ) ) ) : Lang.Msg( "{0}", Lang.Phrase( PieceCount( PiecesOf( plot ) ) ) ), Note = plot.Likes.Count == 1 ? /*lang*/ "1 like" : Lang.Msg( "{0} likes", plot.Likes.Count ),
+				Command = $"/build visit {plot.Owner}", Side = own ? "" : liked ? /*lang*/ "Liked" : /*lang*/ "Like", SideCommand = own ? "" : $"/build like {plot.Owner}",
 			} );
 		}
 		var here = PlotAt( p.WorldPosition );
-		if ( here != null && here.Owner != p.SteamId && IsAdmin( p ) ) menu.Buttons.Add( new PluginMenuButton { Bottom = true, Label = $"Erase {BaseOf( here )}", Icon = "delete", Color = Red, Command = $"/build erase {here.Owner}" } );
+		if ( here != null && here.Owner != p.SteamId && IsAdmin( p ) ) menu.Buttons.Add( new PluginMenuButton { Bottom = true, Label = Lang.Msg( "Erase {0}", Lang.Phrase( BaseOf( here ) ) ), Icon = "delete", Color = Red, Command = $"/build erase {here.Owner}" } );
 	}
 }

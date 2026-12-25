@@ -29,7 +29,7 @@ public class Home : RustPlugin
 {
 	const string Accent = "#ccff00";
 
-	public override string Description => "Save homes and teleport back to them, a perk for VIP players. /sethome, /home";
+	public override string Description => /*lang*/ "Save homes and teleport back to them, a perk for VIP players. /sethome, /home";
 
 	HomeConfig _config;
 	HomeData _data;
@@ -53,9 +53,9 @@ public class Home : RustPlugin
 		}
 		Every( 10f, CheckWipe );
 		foreach ( var p in Players ) ShowMap( p );
-		AddCommand( "sethome", OnSetHome, "Save a home here (VIP)", false, "[name]" );
-		AddCommand( "home", OnHome, "Go back to a home (VIP)", false, "[name]" );
-		AddTile( new PluginTile { Label = "Homes", Command = "/home list", Icon = "home", Category = "Bases and friends", Description = "Go back home, save a place" } );
+		AddCommand( "sethome", OnSetHome, /*lang*/ "Save a home here (VIP)", false, "[name]" );
+		AddCommand( "home", OnHome, /*lang*/ "Go back to a home (VIP)", false, "[name]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Homes", Command = "/home list", Icon = "home", Category = "Bases and friends", Description = /*lang*/ "Go back home, save a place" } );
 	}
 
 	public override void OnPlayerConnected( RustPlayer player ) => ShowMap( player );
@@ -88,9 +88,9 @@ public class Home : RustPlugin
 	bool Allowed( RustPlayer p )
 	{
 		// a place of a second island is someone's closed base on this one
-		if ( RoomOf( p ) != null ) { Reply( p, "Homes are on the main island." ); return false; }
+		if ( RoomOf( p ) != null ) { Reply( p, /*lang*/ "Homes are on the main island." ); return false; }
 		if ( HasPermission( p.SteamId, "home.use" ) ) return true;
-		Reply( p, "Homes are a <color=#ffd200><b>VIP</b></color> perk on this server." );
+		Reply( p, /*lang*/ "Homes are a <color=#ffd200><b>VIP</b></color> perk on this server." );
 		return false;
 	}
 
@@ -121,14 +121,14 @@ public class Home : RustPlugin
 		if ( !Allowed( p ) || p.IsDead ) return;
 		var name = Words( cmd, 0 );
 		if ( name == "" ) name = "home";
-		if ( name.Length > 16 ) { Reply( p, "16 letters at most." ); return; }
-		if ( $"{name} ".StartsWith( "forget " ) || $"{name} ".StartsWith( "list " ) ) { Reply( p, "Pick another name: <b>/home</b> already uses this word." ); return; }
+		if ( name.Length > 16 ) { Reply( p, /*lang*/ "16 letters at most." ); return; }
+		if ( $"{name} ".StartsWith( "forget " ) || $"{name} ".StartsWith( "list " ) ) { Reply( p, /*lang*/ "Pick another name: <b>/home</b> already uses this word." ); return; }
 		var mine = HomesOf( p );
-		if ( !mine.Contains( name ) && mine.Count >= Math.Max( 1, _config.MaxHomes ) ) { Reply( p, $"No room for another home. <b>/home forget {mine[0]}</b> frees a place." ); return; }
+		if ( !mine.Contains( name ) && mine.Count >= Math.Max( 1, _config.MaxHomes ) ) { Reply( p, Lang.Msg( "No room for another home. <b>/home forget {0}</b> frees a place.", mine[0] ) ); return; }
 		_data.Homes[Key( p, name )] = p.WorldPosition;
 		SaveData( _data );
 		ShowMap( p );
-		Notify( p, new PluginNotice { Title = "Home saved", Text = $"{name}, map {MapCell( p.WorldPosition )}", Icon = "home", Color = Accent } );
+		Notify( p, new PluginNotice { Title = /*lang*/ "Home saved", Text = Lang.Msg( "{0}, map {1}", name, MapCell( p.WorldPosition ) ), Icon = "home", Color = Accent } );
 	}
 
 	/// <summary>Seconds before this player's next teleport (0: now).</summary>
@@ -144,55 +144,55 @@ public class Home : RustPlugin
 		if ( !Allowed( p ) || p.IsDead ) return;
 		var mine = HomesOf( p );
 		if ( cmd.Arg( 0 ) == "list" ) { Menu( p ); return; }
-		if ( mine.Count == 0 ) { Reply( p, "No home yet: <b>/sethome</b> where you want it." ); return; }
+		if ( mine.Count == 0 ) { Reply( p, /*lang*/ "No home yet: <b>/sethome</b> where you want it." ); return; }
 		if ( cmd.Arg( 0 ) == "forget" )
 		{
 			var old = Words( cmd, 1 );
-			if ( !mine.Contains( old ) ) { Reply( p, "/home forget <name>" ); return; }
+			if ( !mine.Contains( old ) ) { Reply( p, /*lang*/ "/home forget <name>" ); return; }
 			_data.Homes.Remove( Key( p, old ) );
 			RemoveMapIcon( p, old );
 			SaveData( _data );
-			Reply( p, $"Home <b>{old}</b> forgotten." );
+			Reply( p, Lang.Msg( "Home <b>{0}</b> forgotten.", old ) );
 			if ( HomesOf( p ).Count > 0 ) Menu( p );
 			else CloseMenu( p );
 			return;
 		}
 		if ( cmd.Args.Length == 0 && mine.Count > 1 ) { Menu( p ); return; }
 		var name = cmd.Args.Length == 0 ? mine[0] : Words( cmd, 0 );
-		if ( !mine.Contains( name ) ) { Reply( p, $"You have no home called <b>{name}</b>." ); return; }
-		if ( Wait( p ) > 0f ) { Reply( p, $"/home again in {(int)(Wait( p ) / 60f) + 1} min." ); return; }
+		if ( !mine.Contains( name ) ) { Reply( p, Lang.Msg( "You have no home called <b>{0}</b>.", name ) ); return; }
+		if ( Wait( p ) > 0f ) { Reply( p, Lang.Msg( "/home again in {0} min.", (int)(Wait( p ) / 60f) + 1 ) ); return; }
 		var home = _data.Homes[Key( p, name )];
 		if ( IsAdmin( p ) ) { p.Teleport( home ); return; }
 		var from = p.WorldPosition;
 		_count++;
 		var number = _count;
 		_leaving[p.SteamId] = number;
-		Notify( p, new PluginNotice { Id = "home", Title = $"Going to {name}", Text = "Don't move: {time}", Icon = "home", Color = Accent, Seconds = _config.WarmupSeconds, Progress = true, Place = "top" } );
+		Notify( p, new PluginNotice { Id = "home", Title = Lang.Msg( "Going to {0}", name ), Text = /*lang*/ "Don't move: {time}", Icon = "home", Color = Accent, Seconds = _config.WarmupSeconds, Progress = true, Place = "top" } );
 		After( _config.WarmupSeconds, () => Arrive( p, from, home, number ) );
 	}
 
 	void Menu( RustPlayer p )
 	{
-		var menu = new PluginMenu { Title = "Homes", Icon = "home", Color = Accent, Text = $"{HomesOf( p ).Count} of {Math.Max( 1, _config.MaxHomes )} saved." };
+		var menu = new PluginMenu { Title = /*lang*/ "Homes", Icon = "home", Color = Accent, Text = Lang.Msg( "{0} of {1} saved.", HomesOf( p ).Count, Math.Max( 1, _config.MaxHomes ) ) };
 		var names = HomesOf( p );
 		if ( names.Count < Math.Max( 1, _config.MaxHomes ) )
 		{
-			menu.Fields.Add( new PluginMenuField { Id = "name", Label = "Name", Hint = "16 letters at most", Value = names.Contains( "home" ) ? "" : "home" } );
-			menu.Buttons.Add( new PluginMenuButton { Label = "Save a home here", Icon = "add_location", Color = Accent, Command = "/sethome {name}" } );
+			menu.Fields.Add( new PluginMenuField { Id = "name", Label = /*lang*/ "Name", Hint = /*lang*/ "16 letters at most", Value = names.Contains( "home" ) ? "" : "home" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Save a home here", Icon = "add_location", Color = Accent, Command = "/sethome {name}" } );
 		}
 		foreach ( var name in names )
 		{
 			var at = _data.Homes[Key( p, name )];
-			menu.Buttons.Add( new PluginMenuButton { Label = name, Description = $"Map {MapCell( at )}, {Meters( p.WorldPosition, at ):#,0} m {Compass( p.WorldPosition, at )}", Icon = "home", Command = $"/home {name}", Wait = Wait( p ), Color = Accent } );
+			menu.Buttons.Add( new PluginMenuButton { Label = name, Description = Lang.Msg( "Map {0}, {1} m {2}", MapCell( at ), $"{Meters( p.WorldPosition, at ):#,0}", Lang.Phrase( Compass( p.WorldPosition, at ) ) ), Icon = "home", Command = $"/home {name}", Wait = Wait( p ), Color = Accent } );
 		}
-		foreach ( var name in names ) menu.Buttons.Add( new PluginMenuButton { Group = "Forget", Label = name, Icon = "delete", Command = $"/home forget {name}" } );
+		foreach ( var name in names ) menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Forget", Label = name, Icon = "delete", Command = $"/home forget {name}" } );
 		ShowMenu( p, menu );
 	}
 
 	void Cancel( RustPlayer p, string why )
 	{
 		if ( !_leaving.Remove( p.SteamId ) ) return;
-		Notify( p, new PluginNotice { Id = "home", Title = "Teleport cancelled", Text = why, Icon = "close", Color = "#ff5a4d", Place = "top", Seconds = 3f } );
+		Notify( p, new PluginNotice { Id = "home", Title = /*lang*/ "Teleport cancelled", Text = why, Icon = "close", Color = "#ff5a4d", Place = "top", Seconds = 3f } );
 	}
 
 	public override bool? CanTakeDamage( RustPlayer victim, RustLegacy.DamageInfo info )
@@ -200,7 +200,7 @@ public class Home : RustPlugin
 		if ( info.Attacker == null || !_leaving.ContainsKey( victim.SteamId ) ) return null;
 		// a moment later: a safe zone or a server without PvP may refuse this hit
 		var before = victim.Health;
-		After( 0f, () => { if ( victim.IsValid() && victim.Health < before ) Cancel( victim, "You were hurt" ); } );
+		After( 0f, () => { if ( victim.IsValid() && victim.Health < before ) Cancel( victim, /*lang*/ "You were hurt" ); } );
 		return null;   // only watching
 	}
 
@@ -209,12 +209,12 @@ public class Home : RustPlugin
 
 	void Arrive( RustPlayer p, Vector3 from, Vector3 home, int number )
 	{
-		if ( p != null && p.IsValid && RoomOf( p ) != null ) { Cancel( p, "You left the island" ); return; }
+		if ( p != null && p.IsValid && RoomOf( p ) != null ) { Cancel( p, /*lang*/ "You left the island" ); return; }
 		if ( p == null || !p.IsValid || p.IsDead || !_leaving.ContainsKey( p.SteamId ) || _leaving[p.SteamId] != number ) return;
-		if ( p.WorldPosition.Distance( from ) > 50f ) { Cancel( p, "You moved" ); return; }
+		if ( p.WorldPosition.Distance( from ) > 50f ) { Cancel( p, /*lang*/ "You moved" ); return; }
 		// a raid that started meanwhile (RaidBlock.cs)
 		var blocked = CallPlugin( "RaidBlock", "blocked", p.SteamId );
-		if ( blocked != null && blocked != "0" ) { Cancel( p, "A raid is under way" ); return; }
+		if ( blocked != null && blocked != "0" ) { Cancel( p, /*lang*/ "A raid is under way" ); return; }
 		_leaving.Remove( p.SteamId );
 		_lastUse[p.SteamId] = RealTime.Now;
 		PlaySound( "plugin_teleport", from );

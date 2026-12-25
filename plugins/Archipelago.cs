@@ -156,9 +156,9 @@ public class Archipelago : RustPlugin
 	const string Lime = "#ccff00";
 	/// <summary>Archipelago's own, by Krista Corkos and Christopher Wilson: CC BY-NC 4.0.</summary>
 	const string Logo = "ui/archipelago.png";
-	const string NotNew = "Start a new world for this seed: someone already built or learned something here.";
+	const string NotNew = /*lang*/ "Start a new world for this seed: someone already built or learned something here.";
 
-	public override string Description => "Play this world as one slot of an Archipelago multiworld: recipes come from other games, checks go out to them. /ap";
+	public override string Description => /*lang*/ "Play this world as one slot of an Archipelago multiworld: recipes come from other games, checks go out to them. /ap";
 
 	ArchipelagoConfig _config;
 	/// <summary>The vault; null: no seed, or it is open.</summary>
@@ -211,8 +211,8 @@ public class Archipelago : RustPlugin
 		_config = LoadConfig<ArchipelagoConfig>();
 		_worlds = LoadDataFile<ApWorlds>( "worlds" );
 		if ( _worlds == null ) _worlds = new ApWorlds();
-		AddCommand( "ap", OnAp, "Archipelago: shop, deliveries, log, connection", false, "[text | hint <item> | hud | address:port slot]" );
-		AddTile( new PluginTile { Label = "Archipelago", Command = "/ap", Icon = Logo, Category = "Archipelago", Description = "Multiworld randomizer" } );
+		AddCommand( "ap", OnAp, /*lang*/ "Archipelago: shop, deliveries, log, connection", false, "[text | hint <item> | hud | address:port slot]" );
+		AddTile( new PluginTile { Label = "Archipelago", Command = "/ap", Icon = Logo, Category = "Archipelago", Description = /*lang*/ "Multiworld randomizer" } );
 		Tick();
 		Every( 5f, Tick );
 	}
@@ -231,7 +231,7 @@ public class Archipelago : RustPlugin
 		long world = -1;
 		foreach ( var save in Scene.GetAllComponents<WorldSave>() ) if ( save.IsLoaded ) world = save.LastWipe;
 		if ( world < 0 ) return;
-		if ( _told > ChatLines ) Broadcast( $"{_told - ChatLines} more lines: /ap log" );
+		if ( _told > ChatLines ) Broadcast( Lang.Msg( "{0} more lines: /ap log", _told - ChatLines ) );
 		_told = 0;
 		if ( world != _world )
 		{
@@ -269,7 +269,7 @@ public class Archipelago : RustPlugin
 		{
 			if ( !IsAdmin( p ) || _asked.Contains( p.SteamId ) ) continue;
 			_asked.Add( p.SteamId );
-			Reply( p, "Which Archipelago room does this world play? Fill in the window, or type <b>/ap archipelago.gg:12345 YourSlot</b>" );
+			Reply( p, /*lang*/ "Which Archipelago room does this world play? Fill in the window, or type <b>/ap archipelago.gg:12345 YourSlot</b>" );
 			Connection( p );
 		}
 	}
@@ -398,7 +398,7 @@ public class Archipelago : RustPlugin
 			ResetBlueprints( p.SteamId );
 			_state.Reset.Add( p.SteamId );
 			Save();
-			Reply( p, "This world plays <b>Archipelago</b>: most recipes are hidden in other games. Earn dollars together, buy checks in the shop with <b>/ap</b>, and blow up the vault on your map (G) once its beam lights the sky." );
+			Reply( p, /*lang*/ "This world plays <b>Archipelago</b>: most recipes are hidden in other games. Earn dollars together, buy checks in the shop with <b>/ap</b>, and blow up the vault on your map (G) once its beam lights the sky." );
 		}
 		foreach ( var title in _state.Recipes ) Teach( p, title );
 		Hud( p );
@@ -421,7 +421,7 @@ public class Archipelago : RustPlugin
 
 	void Connect( RustPlayer p, ApWorld room, bool force )
 	{
-		if ( ServerConfig.LegacyDetails ) { Refuse( p, "Archipelago needs the Reforged preset: Classic has no zombies and hardly any airdrop. Change it in the server settings." ); return; }
+		if ( ServerConfig.LegacyDetails ) { Refuse( p, /*lang*/ "Archipelago needs the Reforged preset: Classic has no zombies and hardly any airdrop. Change it in the server settings." ); return; }
 		var known = RoomOf( _world );
 		var played = known != null && known.File != "";
 		if ( _room != null ) Leave();
@@ -449,10 +449,10 @@ public class Archipelago : RustPlugin
 	public override void OnApConnected( ApRoom room )
 	{
 		var seed = ApSlotData<ApSeed>();
-		if ( seed == null || seed.format != Format ) { Reject( "This seed was made for another version of the Archipelago plugin." ); return; }
+		if ( seed == null || seed.format != Format ) { Reject( /*lang*/ "This seed was made for another version of the Archipelago plugin." ); return; }
 		var file = FileOf( room.Seed, room.Slot );
 		var known = RoomOf( _world );
-		if ( known != null && known.File != "" && known.File != file ) { Reject( "This world already plays another seed. Start a new world for this one." ); return; }
+		if ( known != null && known.File != "" && known.File != file ) { Reject( /*lang*/ "This world already plays another seed. Start a new world for this one." ); return; }
 		_refusal = "";
 		var isNew = _state == null || _room.File != file;
 		if ( isNew ) Enter( file );
@@ -466,7 +466,7 @@ public class Archipelago : RustPlugin
 		Apply();
 		ApCheck( _state.Unsent );
 		if ( _state.Won ) ApGoal();
-		Say( $"Connected to the room as <b>{Plain( room.Slot )}</b>." );
+		Say( Lang.Msg( "Connected to the room as <b>{0}</b>.", Plain( room.Slot ) ) );
 		foreach ( var p in Players ) if ( p.SteamId == _joining ) Shop( p );   // what comes next
 		_joining = "";
 		Refresh();
@@ -483,8 +483,8 @@ public class Archipelago : RustPlugin
 	public override void OnApRefused( string reason )
 	{
 		_refusal = reason;
-		Log( Plain( reason ) );
-		foreach ( var p in Players ) if ( IsAdmin( p ) ) Reply( p, $"Archipelago: {Plain( reason )}" );
+		Log( Lang.Phrase( Plain( reason ) ) );
+		foreach ( var p in Players ) if ( IsAdmin( p ) ) Reply( p, Lang.Msg( "Archipelago: {0}", Lang.Phrase( Plain( reason ) ) ) );
 		var known = RoomOf( _world );
 		if ( _state != null && known != null && known != _room )
 		{
@@ -498,8 +498,8 @@ public class Archipelago : RustPlugin
 
 	public override void OnApDisconnected()
 	{
-		var asleep = _room != null && _room.Address.Contains( "archipelago.gg" ) ? " Open the room's page on archipelago.gg to wake it." : "";
-		Say( (_state == null ? "The room does not answer. Trying again." : "The room does not answer. Play on: what you buy is sent when it is back.") + asleep );
+		var away = _state == null ? Lang.Msg( "The room does not answer. Trying again." ) : Lang.Msg( "The room does not answer. Play on: what you buy is sent when it is back." );
+		Say( _room != null && _room.Address.Contains( "archipelago.gg" ) ? Lang.Msg( "{0} Open the room's page on archipelago.gg to wake it.", away ) : away );
 		Refresh();
 	}
 
@@ -548,11 +548,11 @@ public class Archipelago : RustPlugin
 			var item = items[i];
 			var isNew = index + i >= given;
 			var id = $"{item.Id}";
-			var name = item.Name;   // a number until the room has sent the names
+			var name = Plain( item.Name );   // a number until the room has sent the names
 			if ( _state.Seed.recipes.ContainsKey( id ) )
 			{
 				var title = _state.Seed.recipes[id];
-				name = title;
+				name = Lang.Name( Plain( title ) );
 				if ( !_state.Recipes.Contains( title ) )
 				{
 					_state.Recipes.Add( title );
@@ -562,11 +562,11 @@ public class Archipelago : RustPlugin
 			else if ( isNew && _state.Seed.grants.ContainsKey( id ) )
 			{
 				var grant = _state.Seed.grants[id];
-				name = grant.name;
+				name = Plain( grant.name );
 				_state.Bank += grant.dollars;
 				if ( grant.give.Count > 0 ) _state.Deliveries.Add( new ApDelivery { Id = index + i, Name = grant.name, From = item.From, Items = new Dictionary<string, int>( grant.give ) } );
 			}
-			if ( isNew ) news.Add( $"{Plain( name )} from {Plain( item.From )}" );
+			if ( isNew ) news.Add( Lang.Msg( "{0} from {1}", name, Plain( item.From ) ) );
 		}
 		_state.ItemIndex = Math.Max( given, index + items.Count );
 		Save();   // before anyone hears of it: a crash here must not give twice
@@ -577,7 +577,7 @@ public class Archipelago : RustPlugin
 		{
 			DressVault();
 			// not through Say: many items at once fill the chat, and this line must not be the one too many
-			var line = $"<b>The vault can be opened!</b> You have every recipe of the Explosive Charge: follow the beam, {Charges( _state.Seed.vault_charges )} will do it.";
+			var line = Lang.Msg( "<b>The vault can be opened!</b> You have every recipe of the Explosive Charge: follow the beam, {0} will do it.", Charges( _state.Seed.vault_charges ) );
 			Log( line );
 			Broadcast( line );
 		}
@@ -585,16 +585,16 @@ public class Archipelago : RustPlugin
 		if ( news.Count == 0 ) return;
 		// what came while the room was away has no line of its own from the room; a lone item is the very first one, live
 		if ( index == 0 && items.Count > 1 ) foreach ( var line in news ) Say( line );
-		var text = news.Count <= 3 ? string.Join( "\n", news ) : $"{news.Count} items. /ap for the list";
-		foreach ( var p in Players ) Notify( p, new PluginNotice { Id = "ap", Title = "Received", Text = text, Icon = Logo, Color = Lime, Seconds = 6f } );
+		var text = news.Count <= 3 ? Joined( news, true ) : Lang.Msg( "{0} items. /ap for the list", news.Count );
+		foreach ( var p in Players ) Notify( p, new PluginNotice { Id = "ap", Title = /*lang*/ "Received", Text = text, Icon = Logo, Color = Lime, Seconds = 6f } );
 		Refresh();
 	}
 
 	void Take( RustPlayer p, string number )
 	{
 		if ( _state == null ) return;
-		if ( p.IsDead ) { Reply( p, "Respawn first." ); return; }
-		if ( Playing( p ) != "" ) { Reply( p, "Not during a game." ); return; }
+		if ( p.IsDead ) { Reply( p, /*lang*/ "Respawn first." ); return; }
+		if ( Playing( p ) != "" ) { Reply( p, /*lang*/ "Not during a game." ); return; }
 		ApDelivery pack = null;
 		foreach ( var d in _state.Deliveries ) if ( $"{d.Id}" == number ) pack = d;
 		if ( pack == null ) { Deliveries( p ); return; }
@@ -606,7 +606,7 @@ public class Archipelago : RustPlugin
 		}
 		pack.Items = left;
 		if ( left.Count == 0 ) _state.Deliveries.Remove( pack );
-		else Reply( p, "Your inventory is full: the rest waits here." );
+		else Reply( p, /*lang*/ "Your inventory is full: the rest waits here." );
 		Save();
 		Deliveries( p );
 		Refresh();
@@ -706,13 +706,13 @@ public class Archipelago : RustPlugin
 		{
 			var stack = box.Get( i );
 			if ( stack.IsEmpty || !IsLocked( stack.Definition ) ) continue;
-			sold.Add( stack.Definition.Title );
+			sold.Add( Lang.Name( stack.Definition.Title ) );
 			box.SetSlot( i, ItemStack.Empty );   // the last one takes a crate or a bag away by itself
 		}
 		if ( sold.Count == 0 ) return false;
 		var dollars = sold.Count * _state.Seed.income.locked_loot;
 		Earn( dollars );
-		Notify( p, new PluginNotice { Id = "loot", Title = $"+{Money( dollars )}", Text = $"Not unlocked yet: {string.Join( ", ", sold )}", Icon = "lock", Color = Lime, Seconds = 4f } );
+		Notify( p, new PluginNotice { Id = "loot", Title = $"+{Money( dollars )}", Text = Lang.Msg( "Not unlocked yet: {0}", Lang.List( sold ) ), Icon = "lock", Color = Lime, Seconds = 4f } );
 		return box.IsEmpty;
 	}
 
@@ -729,7 +729,7 @@ public class Archipelago : RustPlugin
 
 	const string Charge = "Explosive Charge";
 
-	static string Charges( int n ) => n == 1 ? "1 Explosive Charge" : $"{n} Explosive Charges";
+	static string Charges( int n ) => n == 1 ? Lang.Msg( "1 Explosive Charge" ) : Lang.Msg( "{0} Explosive Charges", n );
 
 	/// <summary>The recipes of the charge the multiworld still keeps.</summary>
 	List<string> ToFind()
@@ -742,7 +742,13 @@ public class Archipelago : RustPlugin
 	bool VaultReady() => ToFind().Count == 0;
 
 	/// <summary>"A, B and C".</summary>
-	static string Listed( List<string> names ) => names.Count < 2 ? string.Join( "", names ) : $"{string.Join( ", ", names.GetRange( 0, names.Count - 1 ) )} and {names[names.Count - 1]}";
+	static string Listed( List<string> titles )
+	{
+		var names = new List<string>();
+		foreach ( var title in titles ) names.Add( Lang.Name( title ) );
+		if ( names.Count < 2 ) return names.Count == 0 ? "" : names[0];
+		return Lang.Msg( "{0} and {1}", Lang.List( names.GetRange( 0, names.Count - 1 ) ), names[names.Count - 1] );
+	}
 
 	/// <summary>Nobody walls it in, nor wastes a charge on it.</summary>
 	public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 position )
@@ -750,7 +756,7 @@ public class Archipelago : RustPlugin
 		if ( _vault == null || Meters( position, _vault.WorldPosition ) > 15 ) return null;
 		var charge = item.Title == Charge;
 		if ( charge && VaultReady() ) return null;
-		Reply( player, charge ? $"The vault is sealed until the multiworld sends {Listed( ToFind() )}." : "Too close to the vault." );
+		Reply( player, charge ? Lang.Msg( "The vault is sealed until the multiworld sends {0}.", Listed( ToFind() ) ) : /*lang*/ "Too close to the vault." );
 		return false;
 	}
 
@@ -785,8 +791,8 @@ public class Archipelago : RustPlugin
 		var missing = ToFind().Count;
 		SetPropSign( _vault, new PluginSign
 		{
-			Text = ready ? $"Explosive Charges {hits}/{needed}" : $"Sealed: takes {Charges( needed )}",
-			Note = ready ? "Blow it open: the goal of this world" : $"Not yet: {missing} {(missing == 1 ? "recipe" : "recipes")} to find",
+			Text = ready ? Lang.Msg( "Explosive Charges {0}/{1}", hits, needed ) : Lang.Msg( "Sealed: takes {0}", Charges( needed ) ),
+			Note = ready ? /*lang*/ "Blow it open: the goal of this world" : missing == 1 ? Lang.Msg( "Not yet: {0} recipe to find", missing ) : Lang.Msg( "Not yet: {0} recipes to find", missing ),
 			Icon = Logo, Color = ready ? Lime : "#9a9a9a", Size = 40f, Raise = 3.2f, Meters = ready ? 70f : 25f,
 		} );
 		foreach ( var p in Players ) MarkVault( p );
@@ -806,7 +812,7 @@ public class Archipelago : RustPlugin
 			PlayEffect( new PluginEffect { Name = "Explosion", Scale = 3f }, _vault.GetBounds().Center );
 			RemoveVault();
 			ApGoal();
-			Say( "<b>The vault is open: goal reached!</b> The shop stays open for the other games." );
+			Say( Lang.Msg( "<b>The vault is open: goal reached!</b> The shop stays open for the other games." ) );
 		}
 		else DressVault();
 		Refresh();
@@ -827,7 +833,7 @@ public class Archipelago : RustPlugin
 
 	void MarkVault( RustPlayer p )
 	{
-		if ( _vault != null ) SetMapIcon( p, "vault", _vault.WorldPosition, new PluginMapIcon { Icon = Logo, Color = "#ffffff", Size = 28f, Label = VaultReady() ? $"Vault {_state.VaultHits}/{_state.Seed.vault_charges}" : "Vault (sealed)", OnCompass = VaultReady() } );
+		if ( _vault != null ) SetMapIcon( p, "vault", _vault.WorldPosition, new PluginMapIcon { Icon = Logo, Color = "#ffffff", Size = 28f, Label = VaultReady() ? Lang.Msg( "Vault {0}/{1}", _state.VaultHits, _state.Seed.vault_charges ) : /*lang*/ "Vault (sealed)", OnCompass = VaultReady() } );
 	}
 
 	public override void OnZoneEnter( RustPlayer player, PluginZone zone )
@@ -856,12 +862,12 @@ public class Archipelago : RustPlugin
 	/// <summary>Why this slot cannot be bought now; "": it can. The same gates as the logic of the Archipelago world.</summary>
 	string WhyNot( ApSlot slot )
 	{
-		if ( _state.Bought.Contains( slot.id ) ) return "Already bought.";
-		if ( NextOf( PathOf( slot.id ) ) != slot ) return "Buy the one before first.";
+		if ( _state.Bought.Contains( slot.id ) ) return /*lang*/ "Already bought.";
+		if ( NextOf( PathOf( slot.id ) ) != slot ) return /*lang*/ "Buy the one before first.";
 		var gate = Missing( slot.segment );
-		if ( gate != "" ) return $"Needs {gate} from the multiworld.";
-		if ( Counter( slot.key ) < slot.amount ) return $"{Asks( slot )} ({Counter( slot.key ):n0}/{slot.amount:n0})";
-		if ( _state.Bank < slot.price ) return $"{Money( slot.price - _state.Bank )} more needed.";
+		if ( gate != "" ) return Lang.Msg( "Needs {0} from the multiworld.", gate );
+		if ( Counter( slot.key ) < slot.amount ) return Lang.Msg( "{0} ({1}/{2})", Asks( slot ), $"{Counter( slot.key ):n0}", $"{slot.amount:n0}" );
+		if ( _state.Bank < slot.price ) return Lang.Msg( "{0} more needed.", Money( slot.price - _state.Bank ) );
 		return "";
 	}
 
@@ -871,8 +877,12 @@ public class Archipelago : RustPlugin
 		var missing = new List<string>();
 		for ( var i = 0; i < segment && i < _state.Seed.gates.Count; i++ )
 			foreach ( var group in _state.Seed.gates[i] )
-				if ( !HasOne( group ) ) missing.Add( group.Count == 1 ? group[0].Replace( "+", " and " ) : "a gun with its ammo" );
-		return string.Join( " and ", missing );
+			{
+				if ( HasOne( group ) ) continue;
+				if ( group.Count != 1 ) missing.Add( Lang.Msg( "a gun with its ammo" ) );
+				else foreach ( var title in group[0].Split( '+' ) ) missing.Add( Lang.Name( title ) );
+			}
+		return Joined( missing, false );
 	}
 
 	bool HasOne( List<string> group )
@@ -889,13 +899,16 @@ public class Archipelago : RustPlugin
 	/// <summary>"Gather 300 Wood".</summary>
 	static string Asks( ApSlot slot )
 	{
-		var many = slot.amount > 1 ? "s" : "";
-		var what = slot.key.Substring( slot.key.IndexOf( ':' ) + 1 );
-		if ( slot.key.StartsWith( "gather:" ) ) return $"Gather {slot.amount:n0} {what}";
-		if ( slot.key.StartsWith( "kill:" ) ) return $"Kill {slot.amount} {what}{many}";
-		if ( slot.key.StartsWith( "build:" ) ) return $"Build {slot.amount} x {what}";
-		if ( slot.key.StartsWith( "open:" ) ) return $"Open {slot.amount} {what}{many}";
-		return $"Visit {slot.amount} radiation town{many}";
+		var many = slot.amount > 1;
+		var n = slot.amount;
+		if ( slot.key.StartsWith( "gather:" ) ) return Lang.Msg( "Gather {0} {1}", $"{n:n0}", Lang.Name( ItemOf( slot ) ) );
+		if ( slot.key.StartsWith( "build:" ) ) return Lang.Msg( "Build {0} x {1}", n, Lang.Name( ItemOf( slot ) ) );
+		if ( slot.key == "kill:zombie" ) return many ? Lang.Msg( "Kill {0} zombies", n ) : Lang.Msg( "Kill {0} zombie", n );
+		if ( slot.key == "kill:mutant" ) return many ? Lang.Msg( "Kill {0} mutants", n ) : Lang.Msg( "Kill {0} mutant", n );
+		if ( slot.key.StartsWith( "kill:" ) ) return many ? Lang.Msg( "Kill {0} animals", n ) : Lang.Msg( "Kill {0} animal", n );
+		if ( slot.key == "open:airdrop" ) return many ? Lang.Msg( "Open {0} airdrops", n ) : Lang.Msg( "Open {0} airdrop", n );
+		if ( slot.key.StartsWith( "open:" ) ) return many ? Lang.Msg( "Open {0} crates", n ) : Lang.Msg( "Open {0} crate", n );
+		return many ? Lang.Msg( "Visit {0} radiation towns", n ) : Lang.Msg( "Visit {0} radiation town", n );
 	}
 
 	static string IconOf( ApSlot slot )
@@ -910,7 +923,7 @@ public class Archipelago : RustPlugin
 	bool Buy( RustPlayer p, long location )
 	{
 		var path = _state == null ? null : PathOf( location );
-		if ( path == null ) { Reply( p, "No such check." ); return false; }
+		if ( path == null ) { Reply( p, /*lang*/ "No such check." ); return false; }
 		ApSlot slot = null;
 		foreach ( var s in path.slots ) if ( s.id == location ) slot = s;
 		var why = WhyNot( slot );
@@ -921,7 +934,7 @@ public class Archipelago : RustPlugin
 		Save();   // paid and done on the disk before the room hears of it
 		ApCheck( new List<long> { slot.id }, p.DisplayName );
 		// online, the room says who got what
-		if ( !ApOnline ) Say( $"<b>{Plain( p.DisplayName )}</b> bought {path.name} {path.slots.IndexOf( slot ) + 1}. It is sent when the room is back." );
+		if ( !ApOnline ) Say( Lang.Msg( "<b>{0}</b> bought {1} {2}. It is sent when the room is back.", Plain( p.DisplayName ), NameOf( path ), path.slots.IndexOf( slot ) + 1 ) );
 		return true;
 	}
 
@@ -949,7 +962,7 @@ public class Archipelago : RustPlugin
 		SetHud( p, "pot", new PluginHudBlock
 		{
 			X = 93f, Y = 2f, Look = "card", Row = true, Icon = Logo, IconSize = 44f, Color = Lime,
-			Text = $"<b>{Money( _state.Bank )}</b>{(ready > 0 ? $"\n{ready} check{(ready > 1 ? "s" : "")} to buy: /ap" : "")}",
+			Text = ready == 0 ? $"<b>{Money( _state.Bank )}</b>" : ready == 1 ? Lang.Msg( "<b>{0}</b>\n{1} check to buy: /ap", Money( _state.Bank ), ready ) : Lang.Msg( "<b>{0}</b>\n{1} checks to buy: /ap", Money( _state.Bank ), ready ),
 		} );
 	}
 
@@ -959,7 +972,7 @@ public class Archipelago : RustPlugin
 		if ( !_state.NoHud.Remove( p.SteamId ) ) _state.NoHud.Add( p.SteamId );
 		Save();
 		Hud( p );
-		Reply( p, _state.NoHud.Contains( p.SteamId ) ? "The pot is hidden: /ap hud shows it again." : "The pot is on your screen." );
+		Reply( p, _state.NoHud.Contains( p.SteamId ) ? /*lang*/ "The pot is hidden: /ap hud shows it again." : /*lang*/ "The pot is on your screen." );
 	}
 
 	// ------------------------------------------------------------------ recipes come from the room only
@@ -971,7 +984,7 @@ public class Archipelago : RustPlugin
 	bool? Learns( RustPlayer p )
 	{
 		if ( _state == null ) return null;
-		Reply( p, "Recipes come from the multiworld." );
+		Reply( p, /*lang*/ "Recipes come from the multiworld." );
 		return false;
 	}
 
@@ -985,12 +998,12 @@ public class Archipelago : RustPlugin
 		if ( IsAddress( what ) )
 		{
 			// "/ap archipelago.gg:12345 My Slot"
-			if ( !IsAdmin( p ) ) Reply( p, "Only the host and the admins connect this world." );
+			if ( !IsAdmin( p ) ) Reply( p, /*lang*/ "Only the host and the admins connect this world." );
 			else Try( p, cmd.Args[0], rest.Trim(), "" );
 		}
 		else if ( what == "connect" || what == "continue" || what == "disconnect" )
 		{
-			if ( !IsAdmin( p ) ) { Reply( p, "Only the host and the admins connect this world." ); return; }
+			if ( !IsAdmin( p ) ) { Reply( p, /*lang*/ "Only the host and the admins connect this world." ); return; }
 			if ( what == "disconnect" ) Disconnect( p );
 			else if ( what == "continue" ) Continue( p );
 			else OnConnect( p, cmd );
@@ -1034,7 +1047,7 @@ public class Archipelago : RustPlugin
 
 	void Try( RustPlayer p, string address, string slot, string password )
 	{
-		if ( address == "" || slot == "" ) { Reply( p, "The address and the name of your slot: <b>/ap archipelago.gg:12345 YourSlot</b>, or in the window." ); Connection( p, address, slot ); return; }
+		if ( address == "" || slot == "" ) { Reply( p, /*lang*/ "The address and the name of your slot: <b>/ap archipelago.gg:12345 YourSlot</b>, or in the window." ); Connection( p, address, slot ); return; }
 		var room = new ApWorld { Address = address, Slot = slot, Password = password };
 		var known = RoomOf( _world );
 		// the window never shows the password back: left empty, it is the one that worked
@@ -1062,12 +1075,12 @@ public class Archipelago : RustPlugin
 	void Talk( RustPlayer p, string text, bool hint )
 	{
 		if ( text.Trim() == "" || text == "!hint " ) { Reply( p, hint ? "/ap hint <item>" : "/ap say <text>" ); return; }
-		if ( !ApOnline ) { Reply( p, "The room is not connected." ); return; }
+		if ( !ApOnline ) { Reply( p, /*lang*/ "The room is not connected." ); return; }
 		var command = text.TrimStart().StartsWith( "!" );
-		if ( !hint && command && !IsAdmin( p ) ) { Reply( p, "Commands of the room are for the host and the admins." ); return; }
-		if ( AdminMutes.Of( p.SteamId, false ) != null ) { Reply( p, "You are muted." ); return; }
+		if ( !hint && command && !IsAdmin( p ) ) { Reply( p, /*lang*/ "Commands of the room are for the host and the admins." ); return; }
+		if ( AdminMutes.Of( p.SteamId, false ) != null ) { Reply( p, /*lang*/ "You are muted." ); return; }
 		// every player of every game of the room reads it
-		if ( _saidAt.ContainsKey( p.SteamId ) && RealTime.Now - _saidAt[p.SteamId] < 2f ) { Reply( p, "Wait 2 seconds between two lines." ); return; }
+		if ( _saidAt.ContainsKey( p.SteamId ) && RealTime.Now - _saidAt[p.SteamId] < 2f ) { Reply( p, /*lang*/ "Wait 2 seconds between two lines." ); return; }
 		_saidAt[p.SteamId] = RealTime.Now;
 		// the room only knows the slot, and takes a line that starts with "!" for a command, whatever the player's name
 		ApSay( command ? text : $"{p.DisplayName.TrimStart( '!', ' ' )}: {text}" );
@@ -1079,14 +1092,14 @@ public class Archipelago : RustPlugin
 		var menu = new PluginMenu { Title = "Archipelago", Icon = Logo, Color = Lime, Text = text, Wide = true, KeepOpen = true, Refresh = _refreshing };
 		if ( _state != null )
 		{
-			menu.Stats.Add( new PluginMenuStat { Label = "Pot", Value = Money( _state.Bank ), Icon = "payments", Color = Lime } );
-			menu.Stats.Add( new PluginMenuStat { Label = "Recipes", Value = $"{_state.Recipes.Count}/{_state.Seed.recipes.Count}", Icon = "menu_book" } );
-			menu.Stats.Add( new PluginMenuStat { Label = "Room", Value = ApOnline ? "Connected" : "Offline", Icon = ApOnline ? "link" : "link_off" } );
-			menu.Tabs.Add( Tab( "Shop", "shop", "storefront", tab ) );
-			menu.Tabs.Add( Tab( _state.Deliveries.Count > 0 ? $"Deliveries ({_state.Deliveries.Count})" : "Deliveries", "deliveries", "inventory_2", tab ) );
+			menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Pot", Value = Money( _state.Bank ), Icon = "payments", Color = Lime } );
+			menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Recipes", Value = $"{_state.Recipes.Count}/{_state.Seed.recipes.Count}", Icon = "menu_book" } );
+			menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Room", Value = ApOnline ? /*lang*/ "Connected" : /*lang*/ "Offline", Icon = ApOnline ? "link" : "link_off" } );
+			menu.Tabs.Add( Tab( /*lang*/ "Shop", "shop", "storefront", tab ) );
+			menu.Tabs.Add( Tab( _state.Deliveries.Count > 0 ? Lang.Msg( "Deliveries ({0})", _state.Deliveries.Count ) : /*lang*/ "Deliveries", "deliveries", "inventory_2", tab ) );
 		}
-		menu.Tabs.Add( Tab( "Log", "log", "history", tab ) );
-		menu.Tabs.Add( Tab( "Connection", "connection", "link", tab ) );
+		menu.Tabs.Add( Tab( /*lang*/ "Log", "log", "history", tab ) );
+		menu.Tabs.Add( Tab( /*lang*/ "Connection", "connection", "link", tab ) );
 		return menu;
 	}
 
@@ -1096,27 +1109,31 @@ public class Archipelago : RustPlugin
 	/// <summary>Each path: the check to buy now; the one after is in its tooltip.</summary>
 	void Shop( RustPlayer p )
 	{
-		var menu = Window( p, "shop", $"{Goal()}\nEvery check sends an item to someone in the multiworld. The pot and the counters are everyone's.{NextGate()}" );
+		var text = Lang.Msg( "{0}\nEvery check sends an item to someone in the multiworld. The pot and the counters are everyone's.", Goal() );
+		var later = NextGate();
+		var menu = Window( p, "shop", later == "" ? text : Lang.Msg( "{0}\n{1}", text, later ) );
 		foreach ( var path in _state.Seed.paths )
 		{
 			var next = NextOf( path );
 			var at = next == null ? path.slots.Count : path.slots.IndexOf( next );
-			var group = $"{path.name}  {at}/{path.slots.Count}";
-			if ( next == null ) { menu.Buttons.Add( new PluginMenuButton { Label = "All done", Icon = "check", Group = group } ); continue; }
+			var group = Lang.Msg( "{0}  {1}/{2}", NameOf( path ), at, path.slots.Count );
+			if ( next == null ) { menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "All done", Icon = "check", Group = group } ); continue; }
 			var why = WhyNot( next );
 			var gate = Missing( next.segment );
 			var have = Math.Min( Counter( next.key ), next.amount );
+			var tip = why == "" ? Lang.Msg( "Buy it." ) : Lang.Phrase( why );
+			if ( at + 1 < path.slots.Count ) tip = Lang.Msg( "{0} Then: {1}, {2}.", tip, Asks( path.slots[at + 1] ), Money( path.slots[at + 1].price ) );
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Label = $"Check {at + 1}",
-				Description = gate != "" ? $"Needs {gate}" : $"{Asks( next )} ({have:n0}/{next.amount:n0})",
+				Label = Lang.Msg( "Check {0}", at + 1 ),
+				Description = gate != "" ? Lang.Msg( "Needs {0}", gate ) : Lang.Msg( "{0} ({1}/{2})", Asks( next ), $"{have:n0}", $"{next.amount:n0}" ),
 				Note = Money( next.price ),
 				Item = ItemOf( next ),
 				Icon = ItemOf( next ) == "" ? IconOf( next ) : "",
 				Group = group,
 				Command = $"/ap buy {next.id}",
 				Disabled = why != "",
-				Tooltip = (why == "" ? "Buy it." : why) + (at + 1 < path.slots.Count ? $" Then: {Asks( path.slots[at + 1] )}, {Money( path.slots[at + 1].price )}." : ""),
+				Tooltip = tip,
 				Color = why == "" ? Lime : "",
 				Bar = next.amount > 0 ? (float)have / next.amount : 1f,
 			} );
@@ -1124,11 +1141,20 @@ public class Archipelago : RustPlugin
 		ShowMenu( p, menu );
 	}
 
+	/// <summary>The four paths of the Archipelago world: the seed names them in English.</summary>
+	static string NameOf( ApPath path )
+	{
+		if ( path.name == "Gathering" ) return Lang.Msg( "Gathering" );
+		if ( path.name == "Combat" ) return Lang.Msg( "Combat" );
+		if ( path.name == "Building" ) return Lang.Msg( "Building" );
+		return path.name == "Exploration" ? Lang.Msg( "Exploration" ) : path.name;
+	}
+
 	static string ItemOf( ApSlot slot ) => slot.key.StartsWith( "gather:" ) || slot.key.StartsWith( "build:" ) ? slot.key.Substring( slot.key.IndexOf( ':' ) + 1 ) : "";
 
-	string Goal() => _state.Won ? "<b>Goal reached!</b> The shop stays open for the other games."
-		: VaultReady() ? $"Goal: blow up the <b>vault</b> on your map (G) with Explosive Charges ({_state.VaultHits}/{_state.Seed.vault_charges})."
-		: $"Goal: blow up the <b>vault</b> on your map (G) with {Charges( _state.Seed.vault_charges )}. Still to find: {Listed( ToFind() )}.";
+	string Goal() => _state.Won ? Lang.Msg( "<b>Goal reached!</b> The shop stays open for the other games." )
+		: VaultReady() ? Lang.Msg( "Goal: blow up the <b>vault</b> on your map (G) with Explosive Charges ({0}/{1}).", _state.VaultHits, _state.Seed.vault_charges )
+		: Lang.Msg( "Goal: blow up the <b>vault</b> on your map (G) with {0}. Still to find: {1}.", Charges( _state.Seed.vault_charges ), Listed( ToFind() ) );
 
 	/// <summary>The first recipes that hold the paths back; "": none. The gates are the same for the four paths.</summary>
 	string NextGate()
@@ -1137,14 +1163,14 @@ public class Archipelago : RustPlugin
 			foreach ( var s in path.slots )
 			{
 				var gate = Missing( s.segment );
-				if ( gate != "" ) return $"\nFrom check {path.slots.IndexOf( s ) + 1}, every path needs <b>{gate}</b>.";
+				if ( gate != "" ) return Lang.Msg( "From check {0}, every path needs <b>{1}</b>.", path.slots.IndexOf( s ) + 1, gate );
 			}
 		return "";
 	}
 
 	void Deliveries( RustPlayer p )
 	{
-		var menu = Window( p, "deliveries", _state.Deliveries.Count == 0 ? "Packs from the multiworld wait here. Anyone can take them, once." : "Anyone can take these, once." );
+		var menu = Window( p, "deliveries", _state.Deliveries.Count == 0 ? /*lang*/ "Packs from the multiworld wait here. Anyone can take them, once." : /*lang*/ "Anyone can take these, once." );
 		foreach ( var d in _state.Deliveries )
 		{
 			var what = new List<string>();
@@ -1152,16 +1178,16 @@ public class Archipelago : RustPlugin
 			foreach ( var item in d.Items )
 			{
 				if ( first == "" ) first = item.Key;
-				what.Add( $"{item.Value} x {item.Key}" );
+				what.Add( Lang.Msg( "{0} x {1}", item.Value, Lang.Name( item.Key ) ) );
 			}
-			menu.Buttons.Add( new PluginMenuButton { Label = d.Name, Description = string.Join( ", ", what ), Note = $"from {Plain( d.From )}", Item = first, Command = $"/ap take {d.Id}" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = d.Name, Description = Lang.List( what ), Note = Lang.Msg( "from {0}", Plain( d.From ) ), Item = first, Command = $"/ap take {d.Id}" } );
 		}
 		ShowMenu( p, menu );
 	}
 
 	void ShowLog( RustPlayer p )
 	{
-		var menu = Window( p, "log", _log.Count == 0 ? "Nothing yet. <b>/ap hello</b> talks in the room, <b>/ap hint Furnace</b> asks where an item is." : string.Join( "\n", _log ) );
+		var menu = Window( p, "log", _log.Count == 0 ? /*lang*/ "Nothing yet. <b>/ap hello</b> talks in the room, <b>/ap hint Furnace</b> asks where an item is." : Joined( _log, true ) );
 		ShowMenu( p, menu );
 	}
 
@@ -1170,27 +1196,27 @@ public class Archipelago : RustPlugin
 	/// <param name="address">What they typed so far; "": the room of this world.</param>
 	void Connection( RustPlayer p, string address, string slot )
 	{
-		var text = _state != null ? $"This world plays the slot <b>{Plain( _room.Slot )}</b>{(IsAdmin( p ) ? $" on {Plain( _room.Address )}" : "")}."
-			: "Which room does this world play? Its address is on the room's page, the slot name is the one in your YAML file. The world must be <b>new</b>. First time? The guide is on <b>github.com/rustlegacyio/rustlegacy-archipelago</b>";
-		if ( _refusal != "" ) text = _state != null ? $"<b>{Plain( _refusal )}</b>\n{text}" : $"<b>{Plain( _refusal )}</b>";
-		else if ( _room != null && !ApOnline ) text = $"<b>Connecting...</b>\n{text}";
+		var text = _state == null ? Lang.Msg( "Which room does this world play? Its address is on the room's page, the slot name is the one in your YAML file. The world must be <b>new</b>. First time? The guide is on <b>github.com/rustlegacyio/rustlegacy-archipelago</b>" )
+			: IsAdmin( p ) ? Lang.Msg( "This world plays the slot <b>{0}</b> on {1}.", Plain( _room.Slot ), Plain( _room.Address ) ) : Lang.Msg( "This world plays the slot <b>{0}</b>.", Plain( _room.Slot ) );
+		if ( _refusal != "" ) text = _state != null ? Lang.Msg( "<b>{0}</b>\n{1}", Lang.Phrase( Plain( _refusal ) ), text ) : Lang.Msg( "<b>{0}</b>", Lang.Phrase( Plain( _refusal ) ) );
+		else if ( _room != null && !ApOnline ) text = Lang.Msg( "<b>Connecting...</b>\n{0}", text );
 		var clash = new List<string>();
 		foreach ( var name in new string[] { "Economy", "Kits", "Give", "Cases", "Casino", "Quests", "WipeBlock", "NoMobs", "Creative" } ) if ( HasPlugin( name ) ) clash.Add( name );
-		if ( clash.Count > 0 ) text += $"\nThese plugins change what the seed counts on: {string.Join( ", ", clash )}.";
+		if ( clash.Count > 0 ) text = Lang.Msg( "{0}\nThese plugins change what the seed counts on: {1}.", text, string.Join( ", ", clash ) );
 		var menu = Window( p, "connection", text );
-		menu.Footer = "Archipelago logo: Krista Corkos and Christopher Wilson, CC BY-NC 4.0";
+		menu.Footer = /*lang*/ "Archipelago logo: Krista Corkos and Christopher Wilson, CC BY-NC 4.0";
 		if ( !IsAdmin( p ) ) { ShowMenu( p, menu ); return; }
 		var before = Previous();
 		if ( before != null )
-			menu.Buttons.Add( new PluginMenuButton { Label = "Continue this seed in the new world", Description = $"{Plain( before.Slot )}: the pot, the recipes and the checks move here, the old world lets go of them", Icon = "redo", Command = "/ap continue", Color = Lime } );
+			menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Continue this seed in the new world", Description = Lang.Msg( "{0}: the pot, the recipes and the checks move here, the old world lets go of them", Plain( before.Slot ) ), Icon = "redo", Command = "/ap continue", Color = Lime } );
 		if ( _refusal == NotNew && _room != null && _state == null )
-			menu.Buttons.Add( new PluginMenuButton { Label = "Use this world anyway", Description = "Everyone loses the recipes they learned; what is built or stored stays", Icon = "warning", Command = "/ap connect force", Color = "#ff8c42" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Use this world anyway", Description = /*lang*/ "Everyone loses the recipes they learned; what is built or stored stays", Icon = "warning", Command = "/ap connect force", Color = "#ff8c42" } );
 		var room = _room != null ? _room : RoomOf( _world );
-		menu.Fields.Add( new PluginMenuField { Id = "address", Label = "Address and port", Type = "free", Placeholder = "archipelago.gg:12345", Value = address != "" ? address : room != null ? room.Address : "" } );
-		menu.Fields.Add( new PluginMenuField { Id = "slot", Label = "Slot name", Type = "free", Placeholder = "Island", Value = slot != "" ? slot : room != null ? room.Slot : "" } );
-		menu.Fields.Add( new PluginMenuField { Id = "password", Label = "Password", Type = "secret", Hint = "Only if the room has one" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Connect", Icon = "link", Command = "/ap connect {address} {slot} {password}" } );
-		if ( _state != null ) menu.Buttons.Add( new PluginMenuButton { Label = "Disconnect", Description = "This world goes back to the usual game; the seed is kept", Icon = "link_off", Command = "/ap disconnect" } );
+		menu.Fields.Add( new PluginMenuField { Id = "address", Label = /*lang*/ "Address and port", Type = "free", Placeholder = "archipelago.gg:12345", Value = address != "" ? address : room != null ? room.Address : "" } );
+		menu.Fields.Add( new PluginMenuField { Id = "slot", Label = /*lang*/ "Slot name", Type = "free", Placeholder = "Island", Value = slot != "" ? slot : room != null ? room.Slot : "" } );
+		menu.Fields.Add( new PluginMenuField { Id = "password", Label = /*lang*/ "Password", Type = "secret", Hint = /*lang*/ "Only if the room has one" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Connect", Icon = "link", Command = "/ap connect {address} {slot} {password}" } );
+		if ( _state != null ) menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Disconnect", Description = /*lang*/ "This world goes back to the usual game; the seed is kept", Icon = "link_off", Command = "/ap disconnect" } );
 		ShowMenu( p, menu );
 	}
 
@@ -1224,6 +1250,19 @@ public class Archipelago : RustPlugin
 	{
 		_log.Insert( 0, line );
 		if ( _log.Count > 60 ) _log.RemoveAt( 60 );
+	}
+
+	/// <summary>Lines one under the other, or "A and B and C", each part in the reader's language. Two by two: a text can hold others seven deep.</summary>
+	static string Joined( List<string> parts, bool lines )
+	{
+		while ( parts.Count > 1 )
+		{
+			var next = new List<string>();
+			for ( var i = 0; i < parts.Count; i += 2 )
+				next.Add( i + 1 == parts.Count ? parts[i] : lines ? Lang.Msg( "{0}\n{1}", parts[i], parts[i + 1] ) : Lang.Msg( "{0} and {1}", parts[i], parts[i + 1] ) );
+			parts = next;
+		}
+		return parts.Count == 0 ? "" : parts[0];
 	}
 
 	/// <summary>Names and lines from the room are other people's: no tag of theirs in our windows.</summary>

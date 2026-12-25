@@ -174,10 +174,10 @@ public class PropHunt : RustPlugin
 {
 	const string Accent = "#ccff00";
 	const string HunterColor = "#ff5040";
-	const string ServerField = "Server field";
-	const string OpenField = "Open field";
+	const string ServerField = /*lang*/ "Server field";
+	const string OpenField = /*lang*/ "Open field";
 
-	public override string Description => "Hide as a barrel or a crate while the hunters look for you, then swap. /prophunt";
+	public override string Description => /*lang*/ "Hide as a barrel or a crate while the hunters look for you, then swap. /prophunt";
 
 	PropHuntConfig _config;
 	PropHuntData _data;
@@ -194,7 +194,7 @@ public class PropHunt : RustPlugin
 		var waiting = 0;
 		var playing = 0;
 		foreach ( var m in _matches ) { waiting += m.Waiting.Count; playing += m.In.Count; }
-		return waiting > 0 ? $"{waiting} waiting" : playing > 0 ? $"{playing} playing" : "";
+		return waiting > 0 ? Lang.Msg( "{0} waiting", waiting ) : playing > 0 ? Lang.Msg( "{0} playing", playing ) : "";
 	}
 
 	public override void OnLoaded()
@@ -206,8 +206,8 @@ public class PropHunt : RustPlugin
 		_config.TauntCooldown = Math.Clamp( _config.TauntCooldown, 1f, 60f );
 		if ( _config.Props.Count == 0 ) _config.Props.Add( "barrelred" );
 		_data = LoadData<PropHuntData>();
-		AddCommand( "prophunt", OnCommand, "Prop hunt", false, "join | leave | change | taunt" );
-		AddTile( new PluginTile { Label = "Prop Hunt", Command = "/prophunt", Icon = "inventory_2", Category = "Play", Description = "Hide as an object, or hunt them" } );
+		AddCommand( "prophunt", OnCommand, /*lang*/ "Prop hunt", false, "join | leave | change | taunt" );
+		AddTile( new PluginTile { Label = /*lang*/ "Prop Hunt", Command = "/prophunt", Icon = "inventory_2", Category = "Play", Description = /*lang*/ "Hide as an object, or hunt them" } );
 		List();
 		foreach ( var p in Players.ToList() ) GiveOld( p );
 		Every( 1f, Tick );
@@ -268,15 +268,15 @@ public class PropHunt : RustPlugin
 	{
 		var fields = new List<PluginMenuField>();
 		fields.Add( PlaceField( Places(), ServerField, true ) );
-		fields.Add( new PluginMenuField { Id = "rounds", Label = "Rounds", Type = "slider", Min = 1f, Max = Math.Max( 10f, (float)_config.Rounds ), Value = _config.Rounds.ToString() } );
-		fields.Add( new PluginMenuField { Id = "minutes", Label = "Minutes to find them", Type = "slider", Min = 1f, Max = Math.Max( 10f, _config.RoundMinutes ), Step = 0.5f, Value = _config.RoundMinutes.ToString() } );
-		fields.Add( new PluginMenuField { Id = "bots", Label = "Bots", Hint = "They join until there are this many players", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } );
+		fields.Add( new PluginMenuField { Id = "rounds", Label = /*lang*/ "Rounds", Type = "slider", Min = 1f, Max = Math.Max( 10f, (float)_config.Rounds ), Value = _config.Rounds.ToString() } );
+		fields.Add( new PluginMenuField { Id = "minutes", Label = /*lang*/ "Minutes to find them", Type = "slider", Min = 1f, Max = Math.Max( 10f, _config.RoundMinutes ), Step = 0.5f, Value = _config.RoundMinutes.ToString() } );
+		fields.Add( new PluginMenuField { Id = "bots", Label = /*lang*/ "Bots", Hint = /*lang*/ "They join until there are this many players", Type = "slider", Min = 0, Max = _names.Count, Value = _config.Bots.ToString() } );
 		fields.AddRange( SkyFields() );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Prop Hunt", Command = "prophunt", Icon = "inventory_2", Color = Accent, Description = $"Hide as an object, or find the ones that are not. {(_config.Bots > 1 ? "Bots fill the match." : $"It starts by itself with {_config.MinPlayers} players.")} You lose nothing.",
+			Title = /*lang*/ "Prop Hunt", Command = "prophunt", Icon = "inventory_2", Color = Accent, Description = _config.Bots > 1 ? /*lang*/ "Hide as an object, or find the ones that are not. Bots fill the match. You lose nothing." : Lang.Msg( "Hide as an object, or find the ones that are not. It starts by itself with {0} players. You lose nothing.", _config.MinPlayers ),
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = _config.Bots > 1 ? 1 : _config.MinPlayers, MaxPlayers = _config.MaxPlayers,
-			Pages = new List<PluginTile> { new PluginTile { Label = "Settings", Icon = "settings", Command = "/prophunt settings", AdminOnly = true } },
+			Pages = new List<PluginTile> { new PluginTile { Label = /*lang*/ "Settings", Icon = "settings", Command = "/prophunt settings", AdminOnly = true } },
 		} );
 	}
 
@@ -286,7 +286,7 @@ public class PropHunt : RustPlugin
 		foreach ( var m in _matches )
 		{
 			var waits = m.State == "";
-			list.Add( new PluginMatch { Id = m.Id, Place = m.Vote != null ? "Vote" : m.Place, State = waits ? $"waiting {m.Waiting.Count} / {Needed( m )}" : $"round {m.Round} / {m.Rounds}" + (m.Bots.Count == 0 ? "" : m.Bots.Count == 1 ? ", 1 bot" : $", {m.Bots.Count} bots"),
+			list.Add( new PluginMatch { Id = m.Id, Place = m.Vote != null ? "Vote" : m.Place, State = waits ? Lang.Msg( "waiting {0} / {1}", m.Waiting.Count, Needed( m ) ) : Lang.Msg( "round {0} / {1}{2}", m.Round, m.Rounds, m.Bots.Count == 0 ? "" : m.Bots.Count == 1 ? Lang.Msg( ", 1 bot" ) : Lang.Msg( ", {0} bots", m.Bots.Count ) ),
 				Players = waits ? m.Waiting.Count : m.In.Count, MaxPlayers = _config.MaxPlayers, Closed = !waits, Private = m.Private, MayStart = Held( m ) && m.Waiting[0] == player.SteamId,
 				Inside = m.Waiting.Contains( player.SteamId ) || m.In.ContainsKey( player.SteamId ), Room = m.Room } );
 		}
@@ -331,15 +331,15 @@ public class PropHunt : RustPlugin
 			Unregister( player, waits );
 			if ( waits.Waiting.Count == 0 ) Close( waits );
 			else Lobby( waits );
-			Reply( player, "You left the match." );
+			Reply( player, /*lang*/ "You left the match." );
 		}
 		else if ( m != null )
 		{
 			TakeOut( player, m );
-			Reply( player, "Back with your things." );
+			Reply( player, /*lang*/ "Back with your things." );
 			CheckRound( m );
 		}
-		else Reply( player, "You are not playing." );
+		else Reply( player, /*lang*/ "You are not playing." );
 	}
 
 	// ------------------------------------------------------------------ commands
@@ -358,13 +358,13 @@ public class PropHunt : RustPlugin
 		{
 			if ( what == "here" )
 			{
-				if ( RoomOf( p ) != null ) { Reply( p, "Leave the game first, then type it where the field should be." ); return; }
+				if ( RoomOf( p ) != null ) { Reply( p, /*lang*/ "Leave the game first, then type it where the field should be." ); return; }
 				_data.Field = p.WorldPosition;
 			}
 			_data.Placed = what == "here";
 			SaveData( _data );
 			List();
-			Reply( p, _data.Placed ? "The next matches are here." : "The next matches pick a place at random." );
+			Reply( p, _data.Placed ? /*lang*/ "The next matches are here." : /*lang*/ "The next matches pick a place at random." );
 		}
 		else if ( what == "start" ) ForceStart( p );
 		else if ( what == "stop" ) Stop( p );
@@ -373,11 +373,11 @@ public class PropHunt : RustPlugin
 
 	void Settings( RustPlayer p )
 	{
-		var menu = new PluginMenu { Title = "Prop Hunt settings", Icon = "settings", Color = Accent, Text = "The field is for the next matches: those in the list do not change." };
-		menu.Buttons.Add( new PluginMenuButton { Group = "Field", Label = "Where I stand now", Icon = "my_location", Selected = _data.Placed, Command = "/prophunt here" } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Field", Label = "Random place", Icon = "casino", Selected = !_data.Placed, Command = "/prophunt random" } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Matches", Label = "Start now", Description = "The match that waits, or a practice alone", Icon = "play_arrow", Command = "/prophunt start" } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "Matches", Label = "Stop", Description = "The match you play or watch, otherwise all of them", Icon = "stop", Command = "/prophunt stop" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Prop Hunt settings", Icon = "settings", Color = Accent, Text = /*lang*/ "The field is for the next matches: those in the list do not change." };
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Field", Label = /*lang*/ "Where I stand now", Icon = "my_location", Selected = _data.Placed, Command = "/prophunt here" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Field", Label = /*lang*/ "Random place", Icon = "casino", Selected = !_data.Placed, Command = "/prophunt random" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Matches", Label = /*lang*/ "Start now", Description = /*lang*/ "The match that waits, or a practice alone", Icon = "play_arrow", Command = "/prophunt start" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Matches", Label = /*lang*/ "Stop", Description = /*lang*/ "The match you play or watch, otherwise all of them", Icon = "stop", Command = "/prophunt stop" } );
 		ShowMenu( p, menu );
 	}
 
@@ -407,7 +407,7 @@ public class PropHunt : RustPlugin
 			End( m );
 			stopped++;
 		}
-		Reply( p, stopped == 0 ? "No match is running." : stopped == 1 ? "Match stopped." : $"{stopped} matches stopped." );
+		Reply( p, stopped == 0 ? /*lang*/ "No match is running." : stopped == 1 ? /*lang*/ "Match stopped." : Lang.Msg( "{0} matches stopped.", stopped ) );
 	}
 
 	// ------------------------------------------------------------------ before the start
@@ -432,10 +432,10 @@ public class PropHunt : RustPlugin
 	void Vote( RustPlayer p, string number )
 	{
 		var m = WaitingFor( p );
-		if ( m == null || m.Vote == null ) { Reply( p, "No vote now." ); return; }
+		if ( m == null || m.Vote == null ) { Reply( p, /*lang*/ "No vote now." ); return; }
 		var place = m.Vote.Cast( p.SteamId, number );
 		if ( place == "" ) { ShowVote( p, m.Vote, "/prophunt vote", Accent ); return; }
-		Reply( p, $"Your vote: <b>{place}</b>. <b>/prophunt vote</b> to change it." );
+		Reply( p, Lang.Msg( "Your vote: <b>{0}</b>. <b>/prophunt vote</b> to change it.", Lang.Phrase( place ) ) );
 		if ( OnlyBots( m ) ) m.StartsAt = 0f;   // nobody else to wait for
 		Lobby( m );
 	}
@@ -479,7 +479,7 @@ public class PropHunt : RustPlugin
 			if ( !m.Waiting.Contains( p.SteamId ) ) continue;
 			StartCard( p, Held( m ) && m.Waiting[0] == p.SteamId ? m.Waiting.Count : 0, m.StartsAt - RealTime.Now );
 			SetHud( p, "lobby", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "inventory_2", IconSize = 20, Row = true, Color = Accent,
-				Text = Held( m ) ? $"Prop Hunt, private game: {m.Waiting.Count} here" : enough ? "Prop Hunt in <b>{time}</b>, " + (m.Waiting.Count == 1 ? "1 player" : $"{m.Waiting.Count} players") : $"Prop Hunt: {m.Waiting.Count} / {Needed( m )} players, {Needed( m ) - m.Waiting.Count} more needed",
+				Text = Held( m ) ? Lang.Msg( "Prop Hunt, private game: {0} here", m.Waiting.Count ) : enough ? m.Waiting.Count == 1 ? /*lang*/ "Prop Hunt in <b>{time}</b>, 1 player" : Lang.Msg( "Prop Hunt in <b>{time}</b>, {0} players", m.Waiting.Count ) : Lang.Msg( "Prop Hunt: {0} / {1} players, {2} more needed", m.Waiting.Count, Needed( m ), Needed( m ) - m.Waiting.Count ),
 				Countdown = enough ? Math.Max( 1f, m.StartsAt - RealTime.Now ) : 0f } );
 		}
 	}
@@ -489,10 +489,10 @@ public class PropHunt : RustPlugin
 	{
 		if ( RealTime.Now - _saidAt < 60f ) return;
 		_saidAt = RealTime.Now;
-		var text = $"<b>{by.DisplayName}</b> wants to play <color={Accent}>Prop Hunt</color>.";
-		Broadcast( $"{text} <b>/prophunt join</b> to play." );
+		var text = Lang.Msg( "<b>{0}</b> wants to play <color={1}>Prop Hunt</color>.", by.DisplayName, Accent );
+		Broadcast( Lang.Msg( "{0} <b>/prophunt join</b> to play.", Lang.Phrase( text ) ) );
 		foreach ( var p in Players )
-			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = "Prop Hunt", Text = text, Icon = "inventory_2", Color = Accent, Seconds = 12f, Accept = $"/games join prophunt {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null ) Notify( p, new PluginNotice { Id = "invite", Title = /*lang*/ "Prop Hunt", Text = text, Icon = "inventory_2", Color = Accent, Seconds = 12f, Accept = $"/games join prophunt {m.Id}", AcceptText = /*lang*/ "Join", RefuseText = /*lang*/ "Not now" } );
 	}
 
 	/// <summary>Why this player cannot come in now; "" when they can.</summary>
@@ -501,7 +501,7 @@ public class PropHunt : RustPlugin
 		var why = CannotPlay( p );
 		if ( why != "" ) return why;
 		var blocked = CallPlugin( "RaidBlock", "blocked", p.SteamId );
-		return blocked == null || blocked == "" || blocked == "0" ? "" : "Not during a raid.";
+		return blocked == null || blocked == "" || blocked == "0" ? "" : /*lang*/ "Not during a raid.";
 	}
 
 	// ------------------------------------------------------------------ the match
@@ -516,11 +516,11 @@ public class PropHunt : RustPlugin
 			var why = Refusal( p );
 			if ( why == "" ) { ready.Add( p ); continue; }
 			Unregister( p, m );
-			Reply( p, $"You are out of the Prop Hunt match. {why}" );
+			Reply( p, Lang.Msg( "You are out of the Prop Hunt match. {0}", Lang.Phrase( why ) ) );
 		}
 		if ( ready.Count < (forced ? 1 : Needed( m )) )
 		{
-			foreach ( var p in ready ) Reply( p, "Not enough players any more." );
+			foreach ( var p in ready ) Reply( p, /*lang*/ "Not enough players any more." );
 			if ( ready.Count == 0 ) Close( m );
 			else Lobby( m );   // they still wait
 			return;
@@ -531,7 +531,7 @@ public class PropHunt : RustPlugin
 		m.Room = CreateRoom( $"Prop Hunt {m.Id}" );
 		if ( m.Room == null || !PickField( m ) )
 		{
-			foreach ( var p in ready ) Reply( p, "No open field was found. An admin can place one: /prophunt here" );
+			foreach ( var p in ready ) Reply( p, /*lang*/ "No open field was found. An admin can place one: /prophunt here" );
 			Close( m );
 			return;
 		}
@@ -540,8 +540,8 @@ public class PropHunt : RustPlugin
 		m.Room.SetGrass( true );
 		m.Room.NoWear = true;
 		m.Room.EndlessAmmo = true;
-		m.Hunters = m.Room.AddTeam( "Hunters", HunterColor );
-		m.Hidden = m.Room.AddTeam( "Props", Accent );
+		m.Hunters = m.Room.AddTeam( /*lang*/ "Hunters", HunterColor );
+		m.Hidden = m.Room.AddTeam( /*lang*/ "Props", Accent );
 		var field = m.Room.AddZone( "field", m.Center, _config.Radius, 150f );
 		field.Wall = Accent;
 		field.WallStyle = "grid";
@@ -562,7 +562,7 @@ public class PropHunt : RustPlugin
 		if ( m.Kinds.Count == 0 ) m.Kinds.AddRange( _config.Props );
 		foreach ( var p in ready )
 		{
-			if ( !m.Room.Add( p, aside: true ) ) { Reply( p, "You cannot play now." ); continue; }   // the game keeps their things and gives them back
+			if ( !m.Room.Add( p, aside: true ) ) { Reply( p, /*lang*/ "You cannot play now." ); continue; }   // the game keeps their things and gives them back
 			CloseMenu( p );
 			SetCompass( p, true );   // where their team is
 			m.In[p.SteamId] = new PropHuntPlayer { P = p };
@@ -623,7 +623,7 @@ public class PropHunt : RustPlugin
 				SetRole( m, f );
 				f.P.Teleport( f.Hunter ? FarSpot( m ) : Spot( m ) );
 			}
-			Notify( f.P, new PluginNotice { Id = "hunt", Style = "banner", Place = "top", Title = f.Hunter ? "You are a hunter" : "Hide", Text = f.Hunter ? "Shooting a real object costs health" : $"The hunters come in {(int)_config.HideSeconds} seconds", Icon = f.Hunter ? "my_location" : "inventory_2", Color = Accent, Seconds = 7f, Sound = "plugin_start" } );
+			Notify( f.P, new PluginNotice { Id = "hunt", Style = "banner", Place = "top", Title = f.Hunter ? /*lang*/ "You are a hunter" : /*lang*/ "Hide", Text = f.Hunter ? /*lang*/ "Shooting a real object costs health" : Lang.Msg( "The hunters come in {0} seconds", (int)_config.HideSeconds ), Icon = f.Hunter ? "my_location" : "inventory_2", Color = Accent, Seconds = 7f, Sound = "plugin_start" } );
 		}
 	}
 
@@ -654,12 +654,12 @@ public class PropHunt : RustPlugin
 		HideKeys( p );
 		if ( !f.Hunter )
 		{
-			SetButton( p, "taunt", "Taunt", "/prophunt taunt", 4 );
-			SetButton( p, "change", "Change prop", "/prophunt change", 3 );
+			SetButton( p, "taunt", /*lang*/ "Taunt", "/prophunt taunt", 4 );
+			SetButton( p, "change", /*lang*/ "Change prop", "/prophunt change", 3 );
 			ShowKeys( f );
 			return;
 		}
-		if ( m.State == "hide" ) SetHud( p, "blind", new PluginHudBlock { X = 50, Y = 50, Blind = true, Color = Accent, Text = "They are hiding: <b>{time}</b>", Countdown = Math.Max( 1f, m.Until - RealTime.Now ), Animation = "none", Css = "width: 6000px; height: 4000px; font-size: 34px; background-color: #050505; justify-content: center; align-items: center;" } );
+		if ( m.State == "hide" ) SetHud( p, "blind", new PluginHudBlock { X = 50, Y = 50, Blind = true, Color = Accent, Text = /*lang*/ "They are hiding: <b>{time}</b>", Countdown = Math.Max( 1f, m.Until - RealTime.Now ), Animation = "none", Css = "width: 6000px; height: 4000px; font-size: 34px; background-color: #050505; justify-content: center; align-items: center;" } );
 		var gun = ItemDatabase.Find( _config.Gun );
 		if ( gun != null ) p.Inventory.Give( gun, 1, gun.ClipSize );
 		Give( p, _config.Ammo, 500 );
@@ -669,7 +669,7 @@ public class PropHunt : RustPlugin
 	/// <summary>What a hidden player can do, on their screen as long as they hide.</summary>
 	void ShowKeys( PropHuntPlayer f )
 	{
-		SetHud( f.P, "keys", new PluginHudBlock { X = 0, Y = 50, Look = "card", Color = Accent, Rows = new List<string> { $"Taunt|{KeyOf( f.P, "taunt" )}", $"Change prop ({f.Changes} left)|{KeyOf( f.P, "change" )}" } } );
+		SetHud( f.P, "keys", new PluginHudBlock { X = 0, Y = 50, Look = "card", Color = Accent, Rows = new List<string> { $"{Lang.Msg( "Taunt" )}|{KeyOf( f.P, "taunt" )}", $"{Lang.Msg( "Change prop ({0} left)", f.Changes )}|{KeyOf( f.P, "change" )}" } } );
 	}
 
 	/// <summary>The key their button got, by the game's default one, and the command: a key another plugin has stays its own, and the host does not know one the
@@ -679,7 +679,7 @@ public class PropHunt : RustPlugin
 		foreach ( var line in p.PluginButtons )
 		{
 			var button = PluginButton.Parse( line );
-			if ( button.Id == $"{Name}.{what}" && button.Key > 0 ) return $"<b>{"HJKN".Substring( button.Key - 1, 1 )}</b> or /prophunt {what}";
+			if ( button.Id == $"{Name}.{what}" && button.Key > 0 ) return Lang.Msg( "<b>{0}</b> or {1}", "HJKN".Substring( button.Key - 1, 1 ), $"/prophunt {what}" );
 		}
 		return $"/prophunt {what}";
 	}
@@ -853,7 +853,7 @@ public class PropHunt : RustPlugin
 		var found = by != null && by != f;
 		if ( found ) by.Points++;
 		foreach ( var other in m.In.Values )
-			Notify( other.P, new PluginNotice { Title = other == f ? "You are out" : found ? $"{NameOf( by )} found {NameOf( f )}" : $"{NameOf( f )} is out", Text = other == f ? "Watch the others until the next round" : "", Icon = f.Hunter ? "my_location" : "inventory_2", Color = Accent, Seconds = 5f, Sound = found ? "plugin_coin" : "" } );
+			Notify( other.P, new PluginNotice { Title = other == f ? /*lang*/ "You are out" : found ? Lang.Msg( "{0} found {1}", NameOf( by ), NameOf( f ) ) : Lang.Msg( "{0} is out", NameOf( f ) ), Text = other == f ? /*lang*/ "Watch the others until the next round" : "", Icon = f.Hunter ? "my_location" : "inventory_2", Color = Accent, Seconds = 5f, Sound = found ? "plugin_coin" : "" } );
 		// only bots are left: nobody waits three minutes for them
 		if ( m.State == "hunt" && m.In.Values.All( x => x.Out ) ) m.Until = Math.Min( m.Until, RealTime.Now + 10f );
 		After( 0f, () => { if ( _matches.Contains( m ) ) CheckRound( m ); } );
@@ -864,23 +864,23 @@ public class PropHunt : RustPlugin
 	void Change( RustPlayer p )
 	{
 		var m = MatchOf( p );
-		if ( m == null || (m.State != "hide" && m.State != "hunt") ) { Reply( p, "Only during a round." ); return; }
+		if ( m == null || (m.State != "hide" && m.State != "hunt") ) { Reply( p, /*lang*/ "Only during a round." ); return; }
 		var f = m.In[p.SteamId];
-		if ( f.Hunter || f.Out || p.IsDead ) { Reply( p, "Only hidden players change." ); return; }
-		if ( f.Changes < 1 ) { Reply( p, "No change left in this round." ); return; }
+		if ( f.Hunter || f.Out || p.IsDead ) { Reply( p, /*lang*/ "Only hidden players change." ); return; }
+		if ( f.Changes < 1 ) { Reply( p, /*lang*/ "No change left in this round." ); return; }
 		f.Changes--;
 		ShowKeys( f );
 		SetDisguise( p, PathOf( RandomProp( m ) ) );
-		Notify( p, new PluginNotice { Id = "change", Title = "New prop", Text = $"{f.Changes} left in this round", Icon = "autorenew", Color = Accent, Seconds = 3f } );
+		Notify( p, new PluginNotice { Id = "change", Title = /*lang*/ "New prop", Text = Lang.Msg( "{0} left in this round", f.Changes ), Icon = "autorenew", Color = Accent, Seconds = 3f } );
 	}
 
 	/// <summary>A hidden player makes a noise of their own.</summary>
 	void Taunt( RustPlayer p )
 	{
 		var m = MatchOf( p );
-		if ( m == null || (m.State != "hide" && m.State != "hunt") ) { Reply( p, "Only during a round." ); return; }
+		if ( m == null || (m.State != "hide" && m.State != "hunt") ) { Reply( p, /*lang*/ "Only during a round." ); return; }
 		var f = m.In[p.SteamId];
-		if ( f.Hunter || f.Out || p.IsDead ) { Reply( p, "Only hidden players taunt." ); return; }
+		if ( f.Hunter || f.Out || p.IsDead ) { Reply( p, /*lang*/ "Only hidden players taunt." ); return; }
 		if ( RealTime.Now < f.TauntFrom ) return;   // silent: the key is pressed again and again
 		f.TauntFrom = RealTime.Now + _config.TauntCooldown;
 		NextNoise( m, f );
@@ -957,7 +957,7 @@ public class PropHunt : RustPlugin
 	/// <summary>A hidden player sees their next noise come.</summary>
 	void ShowNoise( PropHuntMatch m, PropHuntPlayer f )
 	{
-		if ( f.P != null && m.State == "hunt" ) SetHud( f.P, "noise", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "volume_up", IconSize = 20, Row = true, Color = Accent, Text = "You make a noise in <b>{time}</b>", Countdown = Math.Max( 1f, f.TauntAt - RealTime.Now ) } );
+		if ( f.P != null && m.State == "hunt" ) SetHud( f.P, "noise", new PluginHudBlock { X = 50, Y = 9, Look = "pill", Icon = "volume_up", IconSize = 20, Row = true, Color = Accent, Text = /*lang*/ "You make a noise in <b>{time}</b>", Countdown = Math.Max( 1f, f.TauntAt - RealTime.Now ) } );
 	}
 
 	/// <summary>Between two rounds, everyone sees through the walls those still hidden: the winners, themselves included.</summary>
@@ -979,13 +979,13 @@ public class PropHunt : RustPlugin
 	/// <summary>The card on the right, with their own team for who plays. <paramref name="f"/>: null for who came to watch, who reads no name.</summary>
 	void ShowCard( PropHuntMatch m, RustPlayer p, PropHuntPlayer f )
 	{
-		var rows = new List<string> { $"Hunters|{Left( m, true )}", $"Hidden|{Left( m, false )}" };
+		var rows = new List<string> { $"{Lang.Msg( "Hunters" )}|{Left( m, true )}", $"{Lang.Msg( "Hidden" )}|{Left( m, false )}" };
 		if ( f != null )
 		{
-			rows.Add( $"My points|<color={Accent}>{f.Points}</color>" );
+			rows.Add( $"{Lang.Msg( "My points" )}|<color={Accent}>{f.Points}</color>" );
 			AddMates( m, f, rows );
 		}
-		var title = (m.State == "hide" ? "<b>Hiding</b>" : m.State == "hunt" ? $"<b>Round {m.Round} / {m.Rounds}</b>" : "<b>Next round</b>") + "  {time}";
+		var title = Lang.Msg( "{0}  {time}", m.State == "hide" ? Lang.Msg( "<b>Hiding</b>" ) : m.State == "hunt" ? Lang.Msg( "<b>Round {0} / {1}</b>", m.Round, m.Rounds ) : Lang.Msg( "<b>Next round</b>" ) );
 		var key = $"{m.Id} {m.Round} {title} {string.Join( ";", rows )}";
 		if ( _shown.ContainsKey( p.SteamId ) && _shown[p.SteamId] == key ) return;
 		_shown[p.SteamId] = key;
@@ -998,9 +998,9 @@ public class PropHunt : RustPlugin
 		var mates = new List<PropHuntPlayer>();
 		foreach ( var f in All( m ) ) if ( f != me && f.Hunter == me.Hunter && !f.Out ) mates.Add( f );
 		foreach ( var f in All( m ) ) if ( f != me && f.Hunter == me.Hunter && f.Out ) mates.Add( f );
-		if ( mates.Count > 0 ) rows.Add( "<b>My team</b>|" );
+		if ( mates.Count > 0 ) rows.Add( /*lang*/ "<b>My team</b>|" );
 		for ( var i = 0; i < mates.Count && i < 8; i++ )
-			rows.Add( $"<color={(mates[i].Out ? "#8a8a8a" : me.Hunter ? HunterColor : Accent)}>{Short( NameOf( mates[i] ) )}</color>|{(!mates[i].Out ? "" : me.Hunter ? "out" : "found")}" );
+			rows.Add( $"<color={(mates[i].Out ? "#8a8a8a" : me.Hunter ? HunterColor : Accent)}>{Short( NameOf( mates[i] ) )}</color>|{(!mates[i].Out ? "" : me.Hunter ? Lang.Msg( "fallen" ) : Lang.Msg( "found" ))}" );
 		if ( mates.Count > 8 ) rows.Add( $"+{mates.Count - 8}|" );
 	}
 
@@ -1023,7 +1023,7 @@ public class PropHunt : RustPlugin
 		foreach ( var f in m.In.Values )
 		{
 			if ( f.Hunter && !f.Out ) { SetFrozen( f.P, false ); RemoveHud( f.P, "blind" ); if ( !f.P.IsDead ) f.P.Teleport( Spot( m ) ); }
-			Notify( f.P, new PluginNotice { Id = "hunt", Style = "banner", Place = "top", Title = "The hunt is on", Icon = "my_location", Color = Accent, Seconds = 4f, Sound = "plugin_whistle" } );
+			Notify( f.P, new PluginNotice { Id = "hunt", Style = "banner", Place = "top", Title = /*lang*/ "The hunt is on", Icon = "my_location", Color = Accent, Seconds = 4f, Sound = "plugin_whistle" } );
 			if ( !f.Hunter && Alive( f ) ) ShowNoise( m, f );
 		}
 	}
@@ -1054,26 +1054,26 @@ public class PropHunt : RustPlugin
 			RemoveHud( f.P, "blind" );
 			HideKeys( f.P );
 			ClearArrows( f.P );
-			Notify( f.P, new PluginNotice { Id = "hunt", Style = "banner", Place = "top", Title = found ? "The hunters found everyone" : "The props win the round", Text = found ? "" : "+2 points for everyone still hidden", Icon = found ? "my_location" : "inventory_2", Color = Accent, Seconds = 6f, Sound = f.Hunter == found ? "plugin_win" : "plugin_lose" } );
+			Notify( f.P, new PluginNotice { Id = "hunt", Style = "banner", Place = "top", Title = found ? /*lang*/ "The hunters found everyone" : /*lang*/ "The props win the round", Text = found ? "" : /*lang*/ "+2 points for everyone still hidden", Icon = found ? "my_location" : "inventory_2", Color = Accent, Seconds = 6f, Sound = f.Hunter == found ? "plugin_win" : "plugin_lose" } );
 		}
 	}
 
 	/// <summary>Everyone home, then the scoreboard.</summary>
 	void End( PropHuntMatch m )
 	{
-		var menu = new PluginMenu { Title = "Prop Hunt", Icon = "emoji_events", Color = Accent, Text = "1 point for each prop found, 2 for each round survived." };
+		var menu = new PluginMenu { Title = /*lang*/ "Prop Hunt", Icon = "emoji_events", Color = Accent, Text = /*lang*/ "1 point for each prop found, 2 for each round survived." };
 		var left = All( m );
 		for ( var rank = 1; rank <= 10 && left.Count > 0; rank++ )
 		{
 			var best = left[0];
 			foreach ( var f in left ) if ( f.Points > best.Points ) best = f;
 			left.Remove( best );
-			menu.Buttons.Add( new PluginMenuButton { Label = $"{rank}. {NameOf( best )}", Description = best.Points == 1 ? "1 point" : $"{best.Points} points", Icon = rank == 1 ? "emoji_events" : "military_tech", Color = rank == 1 ? "#ffd200" : "" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = $"{rank}. {NameOf( best )}", Description = best.Points == 1 ? /*lang*/ "1 point" : Lang.Msg( "{0} points", best.Points ), Icon = rank == 1 ? "emoji_events" : "military_tech", Color = rank == 1 ? "#ffd200" : "" } );
 		}
 		var scores = new Dictionary<string, int>();
 		foreach ( var f in m.In.Values ) scores[f.P.SteamId] = f.Points;
 		MatchOver( m.Id, scores );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/prophunt join" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Play again", Icon = "replay", Color = Accent, Bottom = true, Command = "/prophunt join" } );
 		foreach ( var f in new List<PropHuntPlayer>( m.In.Values ) ) { TakeOut( f.P, m ); ShowMenu( f.P, menu ); }
 		Close( m );
 	}
@@ -1117,7 +1117,7 @@ public class PropHunt : RustPlugin
 		if ( old.Wipe != 0 && old.Wipe != LastWipe() ) return;
 		if ( p.IsDead ) Respawn( p );
 		RestoreInventory( p, old.Inventory );
-		Reply( p, "Your things from before the game are back." );
+		Reply( p, /*lang*/ "Your things from before the game are back." );
 	}
 
 	// ------------------------------------------------------------------ hooks
@@ -1134,7 +1134,7 @@ public class PropHunt : RustPlugin
 
 	/// <summary>No /home or /tpa out of the game.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		MatchOf( player ) != null && command != "prophunt" && !IsAdmin( player ) ? "Leave the game first: /prophunt leave" : null;
+		MatchOf( player ) != null && command != "prophunt" && !IsAdmin( player ) ? /*lang*/ "Leave the game first: /prophunt leave" : null;
 
 	RustPlayer PlayerOf( GameObject attacker )
 	{

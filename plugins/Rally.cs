@@ -11,8 +11,8 @@ public class Rally : RustPlugin
 	public override void OnLoaded()
 	{
 		DefineVehicle( new PluginVehicle { Name = "Rally", Base = "Catamount", TopSpeed = 35f, Tint = "#8a1408" } );
-		AddCommand( "rally", OnCommand, "A Rally car in front of you", true );
-		AddTile( new PluginTile { Label = "Rally car", Command = "/rally", Icon = "directions_car", AdminOnly = true, Description = "A car in front of you" } );
+		AddCommand( "rally", OnCommand, /*lang*/ "A Rally car in front of you", true );
+		AddTile( new PluginTile { Label = /*lang*/ "Rally car", Command = "/rally", Icon = "directions_car", AdminOnly = true, Description = /*lang*/ "A car in front of you" } );
 	}
 
 	void OnCommand( ChatCommand cmd )
@@ -24,6 +24,6 @@ public class Rally : RustPlugin
 		if ( ground.Hit ) at = ground.EndPosition;
 		// side on, its driver's door towards you, a little above the ground: it drops onto its wheels
 		var car = SpawnVehicle( "Rally", at + Vector3.Up * 40f, yaw + 90f );
-		Reply( p, car != null ? "Rally spawned in front of you." : "Could not spawn it (see the console)." );
+		Reply( p, car != null ? /*lang*/ "Rally spawned in front of you." : /*lang*/ "Could not spawn it (see the console)." );
 	}
 }

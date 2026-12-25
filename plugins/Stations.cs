@@ -38,34 +38,34 @@ public class StationsConfig
 {
 	public List<StationsLook> Looks { get; set; } = new List<StationsLook>
 	{
-		new StationsLook { Name = "Merchant", Group = "People", Body = "Pilot" },
-		new StationsLook { Name = "Guard", Group = "People", Body = "Soldier" },
-		new StationsLook { Name = "Survivor", Group = "People", Kit = new Dictionary<string, int> { ["Leather Vest"] = 1, ["Leather Pants"] = 1, ["Leather Boots"] = 1 } },
-		new StationsLook { Name = "Gate", Group = "Gates", Model = "models/plugins/outpost/portal.vmdl", Veil = "models/plugins/outpost/portal_glow.vmdl", Walk = true },
-		new StationsLook { Name = "Sign only", Group = "No body", Body = "None" },
-		new StationsLook { Name = "Floating item", Group = "No body", Body = "None", Item = "M4" },
-		new StationsLook { Name = "Winners board", Group = "No body", Body = "None", Board = true },
-		new StationsLook { Name = "Crate", Group = "Boxes", Model = "models/legacy/woodboxlarge/woodboxlarge.vmdl", Turn = 90f },
-		new StationsLook { Name = "Supply crate", Group = "Boxes", Model = "models/legacy/supplycrate/supplycrate_box.vmdl" },
-		new StationsLook { Name = "Weapon box", Group = "Boxes", Model = "models/legacy/weaponlootbox/weaponlootbox.vmdl" },
-		new StationsLook { Name = "Medical box", Group = "Boxes", Model = "models/legacy/medicallootbox/medicallootbox.vmdl" },
-		new StationsLook { Name = "Ammo box", Group = "Boxes", Model = "models/legacy/ammolootbox/ammolootbox.vmdl" },
-		new StationsLook { Name = "Loot box", Group = "Boxes", Model = "models/legacy/boxloot/boxloot.vmdl" },
-		new StationsLook { Name = "Sack", Group = "Boxes", Model = "models/legacy/lootsack/lootsack.vmdl" },
-		new StationsLook { Name = "Workbench", Group = "Furniture", Model = "models/legacy/workbench/workbench.vmdl", Turn = 90f },
-		new StationsLook { Name = "Repair bench", Group = "Furniture", Model = "models/legacy/repairbench/repairbench.vmdl" },
-		new StationsLook { Name = "Furnace", Group = "Furniture", Model = "models/legacy/furnace/furnace.vmdl" },
-		new StationsLook { Name = "Camp fire", Group = "Furniture", Model = "models/legacy/campfire/campfire.vmdl" },
-		new StationsLook { Name = "Bed", Group = "Furniture", Model = "models/legacy/singlebed/singlebed.vmdl" },
-		new StationsLook { Name = "Barrel", Group = "Decor", Model = "models/legacy/barrelgreen/barrelgreen.vmdl" },
-		new StationsLook { Name = "Red barrel", Group = "Decor", Model = "models/legacy/barrelred/barrelred.vmdl" },
-		new StationsLook { Name = "Spool", Group = "Decor", Model = "models/legacy/spool_a1_01/spool_a1_01.vmdl" },
-		new StationsLook { Name = "Tires", Group = "Decor", Model = "models/legacy/tirestack1/tirestack1.vmdl" },
-		new StationsLook { Name = "Pallet", Group = "Decor", Model = "models/legacy/pallet/pallet.vmdl" },
-		new StationsLook { Name = "Wood pile", Group = "Decor", Model = "models/legacy/woodpile/woodpile.vmdl" },
+		new StationsLook { Name = /*lang*/ "Merchant", Group = /*lang*/ "People", Body = "Pilot" },
+		new StationsLook { Name = /*lang*/ "Guard", Group = /*lang*/ "People", Body = "Soldier" },
+		new StationsLook { Name = /*lang*/ "Survivor", Group = /*lang*/ "People", Kit = new Dictionary<string, int> { ["Leather Vest"] = 1, ["Leather Pants"] = 1, ["Leather Boots"] = 1 } },
+		new StationsLook { Name = /*lang*/ "Gate", Group = /*lang*/ "Gates", Model = "models/plugins/outpost/portal.vmdl", Veil = "models/plugins/outpost/portal_glow.vmdl", Walk = true },
+		new StationsLook { Name = /*lang*/ "Sign only", Group = /*lang*/ "No body", Body = "None" },
+		new StationsLook { Name = /*lang*/ "Floating item", Group = /*lang*/ "No body", Body = "None", Item = "M4" },
+		new StationsLook { Name = /*lang*/ "Winners board", Group = /*lang*/ "No body", Body = "None", Board = true },
+		new StationsLook { Name = /*lang*/ "Crate", Group = /*lang*/ "Crates", Model = "models/legacy/woodboxlarge/woodboxlarge.vmdl", Turn = 90f },
+		new StationsLook { Name = /*lang*/ "Supply crate", Group = /*lang*/ "Crates", Model = "models/legacy/supplycrate/supplycrate_box.vmdl" },
+		new StationsLook { Name = /*lang*/ "Weapon box", Group = /*lang*/ "Crates", Model = "models/legacy/weaponlootbox/weaponlootbox.vmdl" },
+		new StationsLook { Name = /*lang*/ "Medical box", Group = /*lang*/ "Crates", Model = "models/legacy/medicallootbox/medicallootbox.vmdl" },
+		new StationsLook { Name = /*lang*/ "Ammo box", Group = /*lang*/ "Crates", Model = "models/legacy/ammolootbox/ammolootbox.vmdl" },
+		new StationsLook { Name = /*lang*/ "Loot box", Group = /*lang*/ "Crates", Model = "models/legacy/boxloot/boxloot.vmdl" },
+		new StationsLook { Name = /*lang*/ "Sack", Group = /*lang*/ "Crates", Model = "models/legacy/lootsack/lootsack.vmdl" },
+		new StationsLook { Name = /*lang*/ "Workbench", Group = /*lang*/ "Furniture", Model = "models/legacy/workbench/workbench.vmdl", Turn = 90f },
+		new StationsLook { Name = /*lang*/ "Repair bench", Group = /*lang*/ "Furniture", Model = "models/legacy/repairbench/repairbench.vmdl" },
+		new StationsLook { Name = /*lang*/ "Furnace", Group = /*lang*/ "Furniture", Model = "models/legacy/furnace/furnace.vmdl" },
+		new StationsLook { Name = /*lang*/ "Camp fire", Group = /*lang*/ "Furniture", Model = "models/legacy/campfire/campfire.vmdl" },
+		new StationsLook { Name = /*lang*/ "Bed", Group = /*lang*/ "Furniture", Model = "models/legacy/singlebed/singlebed.vmdl" },
+		new StationsLook { Name = /*lang*/ "Barrel", Group = /*lang*/ "Decor", Model = "models/legacy/barrelgreen/barrelgreen.vmdl" },
+		new StationsLook { Name = /*lang*/ "Red barrel", Group = /*lang*/ "Decor", Model = "models/legacy/barrelred/barrelred.vmdl" },
+		new StationsLook { Name = /*lang*/ "Spool", Group = /*lang*/ "Decor", Model = "models/legacy/spool_a1_01/spool_a1_01.vmdl" },
+		new StationsLook { Name = /*lang*/ "Tires", Group = /*lang*/ "Decor", Model = "models/legacy/tirestack1/tirestack1.vmdl" },
+		new StationsLook { Name = /*lang*/ "Pallet", Group = /*lang*/ "Decor", Model = "models/legacy/pallet/pallet.vmdl" },
+		new StationsLook { Name = /*lang*/ "Wood pile", Group = /*lang*/ "Decor", Model = "models/legacy/woodpile/woodpile.vmdl" },
 	};
 	/// <summary>The colors to choose from, name → "#rrggbb". "Auto" follows what the station opens: money amber, fights red, games lime, the rest white.</summary>
-	public Dictionary<string, string> Colors { get; set; } = new Dictionary<string, string> { ["Lime"] = "#ccff00", ["White"] = "#f2eade", ["Amber"] = "#ffcc00", ["Orange"] = "#f97316", ["Red"] = "#ff5a4d" };
+	public Dictionary<string, string> Colors { get; set; } = new Dictionary<string, string> { [/*lang*/ "Lime"] = "#ccff00", [/*lang*/ "White"] = "#f2eade", [/*lang*/ "Amber"] = "#ffcc00", [/*lang*/ "Orange"] = "#f97316", [/*lang*/ "Red"] = "#ff5a4d" };
 }
 
 public class StationsPlace
@@ -151,10 +151,10 @@ public class StationsDraft
 public class Stations : RustPlugin
 {
 	const string Accent = "#ccff00";
-	const string BoardTitle = "Most wins";
+	const string BoardTitle = /*lang*/ "Most wins";
 	const float M = 39.37f;
 
-	public override string Description => "People and objects that open the other plugins: walk up, press E. /station places them (admins)";
+	public override string Description => /*lang*/ "People and objects that open the other plugins: walk up, press E. /station places them (admins)";
 
 	StationsConfig _config;
 	StationsData _data;
@@ -184,8 +184,8 @@ public class Stations : RustPlugin
 			_data.Looks2 = true;
 			SaveData( _data );
 		}
-		AddCommand( "station", OnCommand, "Place people and objects that open the plugins", true, "" );
-		AddTile( new PluginTile { Label = "Stations", Command = "/station", Icon = "add_location", AdminOnly = true, Description = "Place people and objects that open the plugins" } );
+		AddCommand( "station", OnCommand, /*lang*/ "Place people and objects that open the plugins", true, "" );
+		AddTile( new PluginTile { Label = /*lang*/ "Stations", Command = "/station", Icon = "add_location", AdminOnly = true, Description = /*lang*/ "Place people and objects that open the plugins" } );
 		foreach ( var place in _data.Places ) Build( place );
 		foreach ( var p in Players ) Show( p );
 		Every( 1f, Watch );
@@ -250,7 +250,7 @@ public class Stations : RustPlugin
 
 	/// <summary>"survivor", "soldier", "none" or "object": the fields its Body tab shows.</summary>
 	string KindOf( StationsLook look ) => look == null ? "" : look.Model != "" ? "object" : look.Body == "None" ? "none" : look.Body == "Survivor" ? "survivor" : "soldier";
-	List<string> Poses( string kind ) => kind == "survivor" ? new List<string> { "Idle", "Crouch", "Work", "Walk", "Run", "Sleep" } : new List<string> { "Idle", "Aim", "Reload", "Crouch", "Walk", "Run" };
+	List<string> Poses( string kind ) => kind == "survivor" ? new List<string> { /*lang*/ "Idle", /*lang*/ "Crouch", /*lang*/ "Work", /*lang*/ "Walk", /*lang*/ "Run", /*lang*/ "Sleep" } : new List<string> { /*lang*/ "Idle", /*lang*/ "Aim", /*lang*/ "Reload", /*lang*/ "Crouch", /*lang*/ "Walk", /*lang*/ "Run" };
 	/// <summary>Meters between a standing head and this one.</summary>
 	float Lower( StationsPlace place, StationsLook look ) => !IsPerson( look ) ? 0f : place.Pose == "Crouch" ? -0.45f : place.Pose == "Sleep" ? -1.3f : 0f;
 
@@ -277,7 +277,7 @@ public class Stations : RustPlugin
 		GameObject prop = null;
 		if ( IsPerson( look ) )
 		{
-			DefineBot( new PluginBot { Name = look.Name, Base = look.Body, Kit = KitOf( place, look ), Pose = PoseOf( place ), Holds = place.Holds, Behavior = "passive", Invulnerable = true, HideName = true, UseLabel = place.Walk ? "" : "Open" } );
+			DefineBot( new PluginBot { Name = look.Name, Base = look.Body, Kit = KitOf( place, look ), Pose = PoseOf( place ), Holds = place.Holds, Behavior = "passive", Invulnerable = true, HideName = true, UseLabel = place.Walk ? "" : /*lang*/ "Open" } );
 			var person = SpawnBot( look.Name, place.Position, place.Yaw );
 			if ( person == null ) return;
 			_people[place.Id] = person;
@@ -289,7 +289,7 @@ public class Stations : RustPlugin
 			prop = look.Model == "" ? SpawnSign( place.Position, null, place.Yaw ) : SpawnProp( look.Model, place.Position, place.Yaw + look.Turn );
 			if ( prop == null ) return;
 			if ( look.Model != "" ) SetPropLook( prop, "#ffffff", place.Scale / 100f );
-			if ( !place.Walk ) SetPropUse( prop, "Open" );
+			if ( !place.Walk ) SetPropUse( prop, /*lang*/ "Open" );
 			SetPropSign( prop, SignOf( place, look ) );
 		}
 		_props[place.Id] = prop;
@@ -356,7 +356,7 @@ public class Stations : RustPlugin
 
 	void Open( RustPlayer p, StationsPlace place )
 	{
-		if ( !RunCommand( p, place.Command ) ) Notify( p, "Closed for now" );   // its plugin is off
+		if ( !RunCommand( p, place.Command ) ) Notify( p, /*lang*/ "Closed for now" );   // its plugin is off
 	}
 
 	bool IsAway( RustPlayer p ) => p.IsDead || p.Watching || RoomOf( p ) != null || Playing( p ) != "";
@@ -409,21 +409,23 @@ public class Stations : RustPlugin
 
 	public override void OnMatchOver( string game, string id, Dictionary<string, int> scores )
 	{
-		var best = "";
-		var even = false;
+		// a team has one score: all of them won, unless nobody lost
+		var best = new List<string>();
+		var top = 0;
 		foreach ( var score in scores )
 		{
-			if ( best != "" && score.Value < scores[best] ) continue;
-			even = best != "" && score.Value == scores[best];
-			best = score.Key;
+			if ( best.Count > 0 && score.Value < top ) continue;
+			if ( best.Count > 0 && score.Value > top ) best.Clear();
+			best.Add( score.Key );
+			top = score.Value;
 		}
-		if ( scores.Count < 2 || even ) return;
+		if ( best.Count == scores.Count ) return;
 		// bots are not in the scores: the best of who lost to them did not win, and these games give their real winner a score of their own. The horde always wins
-		var top = scores[best];
 		if ( game == "horde" || ((game == "br" || game == "lava") && top != 0) || (game == "race" && top != -1) || (game == "arena" && top != int.MaxValue) ) return;
-		var p = FindPlayer( best );
-		var match = p == null ? null : MatchIn( game, p );
-		if ( p == null || (match != null && match.Private) ) return;   // two friends in private would climb as they please
+		var here = new List<RustPlayer>();
+		foreach ( var one in best ) if ( FindPlayer( one ) != null ) here.Add( FindPlayer( one ) );
+		var match = here.Count == 0 ? null : MatchIn( game, here[0] );
+		if ( here.Count == 0 || (match != null && match.Private) ) return;   // two friends in private would climb as they please
 		if ( scores.Count == 2 )
 		{
 			// nor in public: a win counts once per pair and per half hour, whoever wins (as Duel's own ranking)
@@ -433,9 +435,12 @@ public class Stations : RustPlugin
 			if ( _rated.ContainsKey( pair ) && RealTime.Now < _rated[pair] ) return;
 			_rated[pair] = RealTime.Now + 1800f;
 		}
-		if ( !_data.Winners.ContainsKey( best ) ) _data.Winners[best] = new StationsWinner();
-		_data.Winners[best].Name = p.DisplayName.Replace( "|", "" );   // it cuts the cells of a board
-		_data.Winners[best].Wins++;
+		foreach ( var p in here )
+		{
+			if ( !_data.Winners.ContainsKey( p.SteamId ) ) _data.Winners[p.SteamId] = new StationsWinner();
+			_data.Winners[p.SteamId].Name = p.DisplayName.Replace( "|", "" );   // it cuts the cells of a board
+			_data.Winners[p.SteamId].Wins++;
+		}
 		SaveData( _data );
 		foreach ( var place in _data.Places )
 		{
@@ -464,31 +469,31 @@ public class Stations : RustPlugin
 
 	PluginMenu Window( string tab )
 	{
-		var menu = new PluginMenu { Title = "Stations", Icon = "add_location", Color = Accent, KeepOpen = true };
-		menu.Tabs.Add( new PluginMenuButton { Label = "New", Icon = "add", Command = "/station", Selected = tab == "new" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = $"Placed ({_data.Places.Count})", Icon = "list", Command = "/station list", Selected = tab == "list" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Stations", Icon = "add_location", Color = Accent, KeepOpen = true };
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "New", Icon = "add", Command = "/station", Selected = tab == "new" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = Lang.Msg( "Placed ({0})", _data.Places.Count ), Icon = "list", Command = "/station list", Selected = tab == "list" } );
 		return menu;
 	}
 
 	void New( RustPlayer p )
 	{
 		var menu = Window( "new" );
-		menu.Text = "Click what it opens: it goes on the ground you look at. Its look comes next.";
+		menu.Text = /*lang*/ "Click what it opens: it goes on the ground you look at. Its look comes next.";
 		menu.Search = true;
-		if ( _config.Looks.Count == 0 ) { Reply( p, "No look in plugins/config/Stations.json." ); return; }
-		menu.Fields.Add( new PluginMenuField { Id = "own", Label = "Other command", Hint = "Without the /", Placeholder = "info rules" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Place the other command", Icon = "terminal", Bottom = true, Command = "/station own {own}" } );
+		if ( _config.Looks.Count == 0 ) { Reply( p, /*lang*/ "No look in plugins/config/Stations.json." ); return; }
+		menu.Fields.Add( new PluginMenuField { Id = "own", Label = /*lang*/ "Other command", Hint = /*lang*/ "Without the /", Placeholder = "info rules" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Place the other command", Icon = "terminal", Bottom = true, Command = "/station own {own}" } );
 		foreach ( var tile in Tiles( p ) )
-			if ( !tile.AdminOnly ) menu.Buttons.Add( new PluginMenuButton { Group = "Plugins", Label = tile.Label, Icon = tile.Icon, Tooltip = tile.Command, Command = "/station place " + tile.Label } );
+			if ( !tile.AdminOnly ) menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Plugins", Label = tile.Label, Icon = tile.Icon, Tooltip = tile.Command, Command = "/station place " + tile.Label } );
 		ShowMenu( p, menu );
 	}
 
 	void List( RustPlayer p )
 	{
 		var menu = Window( "list" );
-		menu.Text = _data.Places.Count == 0 ? "None yet." : "Click one to change its sign, move it or remove it.";
+		menu.Text = _data.Places.Count == 0 ? /*lang*/ "None yet." : /*lang*/ "Click one to change its sign, move it or remove it.";
 		foreach ( var place in _data.Places )
-			menu.Buttons.Add( new PluginMenuButton { Label = place.Text, Description = $"{place.Look}, map {MapCell( place.Position )}, {Meters( p.WorldPosition, place.Position ):#,0} m {Compass( p.WorldPosition, place.Position )}", Icon = place.Icon, Note = place.Command, Command = $"/station edit {place.Id}" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = place.Text, Description = Lang.Msg( "{0}, map {1}, {2} m {3}", Lang.Phrase( place.Look ), MapCell( place.Position ), $"{Meters( p.WorldPosition, place.Position ):#,0}", Lang.Phrase( Compass( p.WorldPosition, place.Position ) ) ), Icon = place.Icon, Note = place.Command, Command = $"/station edit {place.Id}" } );
 		ShowMenu( p, menu );
 	}
 
@@ -499,13 +504,13 @@ public class Stations : RustPlugin
 		for ( var i = 2; i < args.Length; i++ ) label += " " + args[i];
 		foreach ( var tile in Tiles( p ) )
 			if ( tile.Label == label && !tile.AdminOnly ) { Place( p, tile.Command, tile.Label, tile.Icon, tile.Category ); return; }
-		Notify( p, "That plugin is off" );
+		Notify( p, /*lang*/ "That plugin is off" );
 	}
 
 	/// <summary>It looks like the last one placed, until the window that opens changes it.</summary>
 	void Place( RustPlayer p, string command, string label, string icon, string category )
 	{
-		if ( command.Trim() == "" ) { Notify( p, "Write the command" ); return; }
+		if ( command.Trim() == "" ) { Notify( p, /*lang*/ "Write the command" ); return; }
 		var look = _data.Places.Count > 0 ? LookOf( _data.Places[_data.Places.Count - 1].Look ) : null;
 		if ( look == null || look.Board ) look = _config.Looks[0];
 		var aim = Ground( p );
@@ -517,7 +522,7 @@ public class Stations : RustPlugin
 		SaveData( _data );
 		Build( place );
 		foreach ( var other in Players ) Show( other );
-		Notify( p, $"{place.Text} placed" );
+		Notify( p, Lang.Msg( "{0} placed", place.Text ) );
 		Edit( p, place );
 	}
 
@@ -525,7 +530,7 @@ public class Stations : RustPlugin
 	{
 		var aim = Aim( p, 8f );
 		if ( aim != null && (aim.Kind == "world" || aim.Kind == "building") && aim.Normal.z >= 0.7f ) return aim;
-		Notify( p, "Look at the ground or a floor, within 8 m" );
+		Notify( p, /*lang*/ "Look at the ground or a floor, within 8 m" );
 		return null;
 	}
 
@@ -576,52 +581,52 @@ public class Stations : RustPlugin
 	{
 		var place = draft.Place;
 		var look = LookOf( place.Look );
-		var menu = new PluginMenu { Title = "Stations", Icon = "add_location", Color = Accent, KeepOpen = true, Text = look != null && look.Board ? "The five players who won the most matches of the mini-games. Nothing to press." : $"<b>{place.Text}</b> opens {place.Command}." };
-		menu.Tabs.Add( new PluginMenuButton { Label = $"Placed ({_data.Places.Count})", Icon = "list", Command = "/station list" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Look", Icon = "view_in_ar", Command = "/station tab look", Selected = draft.Tab == "look" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Body", Icon = "accessibility", Command = "/station tab body", Selected = draft.Tab == "body" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Sign", Icon = "signpost", Command = "/station tab sign", Selected = draft.Tab == "sign" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Item", Icon = "category", Command = "/station tab item", Selected = draft.Tab == "item" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Light", Icon = "lightbulb", Command = "/station tab light", Selected = draft.Tab == "light" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Stations", Icon = "add_location", Color = Accent, KeepOpen = true, Text = look != null && look.Board ? /*lang*/ "The five players who won the most matches of the mini-games. Nothing to press." : Lang.Msg( "<b>{0}</b> opens {1}.", place.Text, place.Command ) };
+		menu.Tabs.Add( new PluginMenuButton { Label = Lang.Msg( "Placed ({0})", _data.Places.Count ), Icon = "list", Command = "/station list" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Look", Icon = "view_in_ar", Command = "/station tab look", Selected = draft.Tab == "look" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Body", Icon = "accessibility", Command = "/station tab body", Selected = draft.Tab == "body" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Sign", Icon = "signpost", Command = "/station tab sign", Selected = draft.Tab == "sign" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Item", Icon = "category", Command = "/station tab item", Selected = draft.Tab == "item" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Light", Icon = "lightbulb", Command = "/station tab light", Selected = draft.Tab == "light" } );
 		if ( look != null ) menu.Preview = PreviewOf( place, look );
-		var colors = new List<string> { "Auto" };
+		var colors = new List<string> { /*lang*/ "Auto" };
 		foreach ( var color in _config.Colors.Keys ) colors.Add( color );
-		var glows = new List<string> { "None" };
+		var glows = new List<string> { /*lang*/ "None" };
 		glows.AddRange( colors );
 		if ( draft.Tab == "sign" )
 		{
 			menu.Changed = "/station try sign {text} {note} {color} {style} {side} {letters} {raise} {right} {forward} {around} {opacity} {glow}";
-			menu.Fields.Add( new PluginMenuField { Id = "text", Label = "Name", Value = place.Text } );
-			menu.Fields.Add( new PluginMenuField { Id = "note", Label = "Small line", Value = place.Note, Placeholder = "None" } );
-			AddChoice( menu, "color", "Color", colors, place.Color );
-			AddChoice( menu, "style", "Style", new List<string> { "Plate", "Text" }, place.Style );
-			AddChoice( menu, "side", "Where", new List<string> { "Above", "Front" }, place.Side );
-			AddSlider( menu, "letters", "Letters", "Centimeters", 5f, 60f, 1f, place.Letters );
-			AddSlider( menu, "raise", "Higher or lower", "Centimeters", -150f, 150f, 5f, place.Raise );
-			AddSlider( menu, "right", "Left or right", "Centimeters", -150f, 150f, 5f, place.Right );
-			AddSlider( menu, "forward", "Back or forward", "Centimeters", -150f, 150f, 5f, place.Forward );
-			AddSlider( menu, "around", "Turn", "Degrees, a Front sign", -180f, 180f, 5f, place.Around );
-			AddSlider( menu, "opacity", "Plate opacity", "Percent", 0f, 100f, 5f, place.Opacity );
-			AddSlider( menu, "glow", "Halo of the sign", "Percent", 0f, 100f, 5f, place.Glow );
+			menu.Fields.Add( new PluginMenuField { Id = "text", Label = /*lang*/ "Name", Value = place.Text } );
+			menu.Fields.Add( new PluginMenuField { Id = "note", Label = /*lang*/ "Small line", Value = place.Note, Placeholder = /*lang*/ "None" } );
+			AddChoice( menu, "color", /*lang*/ "Color", colors, place.Color );
+			AddChoice( menu, "style", /*lang*/ "Style", new List<string> { /*lang*/ "Plate", /*lang*/ "Text" }, place.Style );
+			AddChoice( menu, "side", /*lang*/ "Where", new List<string> { /*lang*/ "Above", /*lang*/ "Front" }, place.Side );
+			AddSlider( menu, "letters", /*lang*/ "Letters", /*lang*/ "Centimeters", 5f, 60f, 1f, place.Letters );
+			AddSlider( menu, "raise", /*lang*/ "Higher or lower", /*lang*/ "Centimeters", -150f, 150f, 5f, place.Raise );
+			AddSlider( menu, "right", /*lang*/ "Left or right", /*lang*/ "Centimeters", -150f, 150f, 5f, place.Right );
+			AddSlider( menu, "forward", /*lang*/ "Back or forward", /*lang*/ "Centimeters", -150f, 150f, 5f, place.Forward );
+			AddSlider( menu, "around", /*lang*/ "Turn", /*lang*/ "Degrees, a Front sign", -180f, 180f, 5f, place.Around );
+			AddSlider( menu, "opacity", /*lang*/ "Plate opacity", /*lang*/ "Percent", 0f, 100f, 5f, place.Opacity );
+			AddSlider( menu, "glow", /*lang*/ "Halo of the sign", /*lang*/ "Percent", 0f, 100f, 5f, place.Glow );
 		}
 		else if ( draft.Tab == "item" )
 		{
 			menu.Changed = "/station try item {item} {style} {size} {raise} {forward} {speed}";
-			menu.Fields.Add( new PluginMenuField { Id = "item", Label = "Floating item", Type = "item", Value = place.Item, Placeholder = "None" } );
-			AddChoice( menu, "style", "Shown as", new List<string> { "Turning", "Still", "Icon" }, place.ItemStyle );
-			AddSlider( menu, "size", "Size", "Centimeters", 10f, 200f, 5f, place.ItemSize );
-			AddSlider( menu, "raise", "Higher or lower", "Centimeters", -150f, 150f, 5f, place.ItemRaise );
-			AddSlider( menu, "forward", "Back or forward", "Centimeters", -150f, 150f, 5f, place.ItemForward );
-			AddSlider( menu, "speed", "Speed", "Degrees a second", -360f, 360f, 10f, place.ItemSpeed );
-			menu.Footer = "Wood, ammo, clothes and other items without a 3D model show their icon.";
+			menu.Fields.Add( new PluginMenuField { Id = "item", Label = /*lang*/ "Floating item", Type = "item", Value = place.Item, Placeholder = /*lang*/ "None" } );
+			AddChoice( menu, "style", /*lang*/ "Shown as", new List<string> { /*lang*/ "Turning", /*lang*/ "Still", /*lang*/ "Icon" }, place.ItemStyle );
+			AddSlider( menu, "size", /*lang*/ "Size", /*lang*/ "Centimeters", 10f, 200f, 5f, place.ItemSize );
+			AddSlider( menu, "raise", /*lang*/ "Higher or lower", /*lang*/ "Centimeters", -150f, 150f, 5f, place.ItemRaise );
+			AddSlider( menu, "forward", /*lang*/ "Back or forward", /*lang*/ "Centimeters", -150f, 150f, 5f, place.ItemForward );
+			AddSlider( menu, "speed", /*lang*/ "Speed", /*lang*/ "Degrees a second", -360f, 360f, 10f, place.ItemSpeed );
+			menu.Footer = /*lang*/ "Wood, ammo, clothes and other items without a 3D model show their icon.";
 		}
 		else if ( draft.Tab == "light" )
 		{
 			menu.Changed = "/station try light {halo} {width} {light} {meters}";
-			AddChoice( menu, "halo", "Halo", glows, place.Halo );
-			AddSlider( menu, "width", "Halo width", "Percent. The halo shows in the world, once saved", 5f, 100f, 5f, place.HaloWidth );
-			AddChoice( menu, "light", "Light", glows, place.Light );
-			AddSlider( menu, "meters", "Light reach", "Meters", 1f, 15f, 1f, place.LightMeters );
+			AddChoice( menu, "halo", /*lang*/ "Halo", glows, place.Halo );
+			AddSlider( menu, "width", /*lang*/ "Halo width", /*lang*/ "Percent. The halo shows in the world, once saved", 5f, 100f, 5f, place.HaloWidth );
+			AddChoice( menu, "light", /*lang*/ "Light", glows, place.Light );
+			AddSlider( menu, "meters", /*lang*/ "Light reach", /*lang*/ "Meters", 1f, 15f, 1f, place.LightMeters );
 		}
 		else if ( draft.Tab == "body" )
 		{
@@ -631,20 +636,20 @@ public class Stations : RustPlugin
 			{
 				var poses = new List<PluginPreview>();
 				foreach ( var pose in Poses( kind ) ) poses.Add( new PluginPreview { Body = look.Body, Wears = Worn( place, look ), Pose = pose.ToLowerInvariant(), Holds = pose == "Work" ? "Hatchet" : pose == "Aim" || pose == "Reload" ? "M4" : "" } );
-				menu.Fields.Add( new PluginMenuField { Id = "pose", Label = "Pose", Type = "choice", Options = Poses( kind ), Pictures = poses, Value = place.Pose } );
+				menu.Fields.Add( new PluginMenuField { Id = "pose", Label = /*lang*/ "Pose", Type = "choice", Options = Poses( kind ), Pictures = poses, Value = place.Pose } );
 			}
 			if ( kind == "survivor" )
 			{
-				var sets = new List<string> { "Default", "Nothing", "Cloth", "Leather", "Kevlar", "Rad Suit" };
+				var sets = new List<string> { /*lang*/ "Default", /*lang*/ "Nothing", /*lang*/ "Cloth", /*lang*/ "Leather", /*lang*/ "Kevlar", /*lang*/ "Rad Suit" };
 				var dressed = new List<PluginPreview>();
 				foreach ( var set in sets ) dressed.Add( new PluginPreview { Body = look.Body, Wears = Worn( new StationsPlace { Wears = set }, look ) } );
-				menu.Fields.Add( new PluginMenuField { Id = "wears", Label = "Wears", Type = "choice", Options = sets, Pictures = dressed, Value = place.Wears } );
+				menu.Fields.Add( new PluginMenuField { Id = "wears", Label = /*lang*/ "Wears", Type = "choice", Options = sets, Pictures = dressed, Value = place.Wears } );
 			}
-			if ( look != null && IsPerson( look ) ) menu.Fields.Add( new PluginMenuField { Id = "holds", Label = "Holds", Hint = kind == "survivor" ? "Work needs a tool" : "", Type = "item", Options = Hands, Value = place.Holds, Placeholder = "Nothing" } );
-			AddSlider( menu, "turn", "Turn", "Degrees", 0f, 355f, 5f, MathF.Round( (place.Yaw % 360f + 360f) % 360f / 5f ) * 5f % 360f );
-			if ( kind == "object" ) AddSlider( menu, "scale", "Size", "Percent", 25f, 300f, 5f, place.Scale );
-			menu.Fields.Add( new PluginMenuField { Id = "map", Label = "On the map", Type = "toggle", Value = place.Map ? "1" : "0" } );
-			if ( look != null && !look.Board ) menu.Fields.Add( new PluginMenuField { Id = "walk", Label = "Walk through", Hint = "Opens to whoever walks into it, no E", Type = "toggle", Value = place.Walk ? "1" : "0" } );
+			if ( look != null && IsPerson( look ) ) menu.Fields.Add( new PluginMenuField { Id = "holds", Label = /*lang*/ "Holds", Hint = kind == "survivor" ? /*lang*/ "Work needs a tool" : "", Type = "item", Options = Hands, Value = place.Holds, Placeholder = /*lang*/ "Nothing" } );
+			AddSlider( menu, "turn", /*lang*/ "Turn", /*lang*/ "Degrees", 0f, 355f, 5f, MathF.Round( (place.Yaw % 360f + 360f) % 360f / 5f ) * 5f % 360f );
+			if ( kind == "object" ) AddSlider( menu, "scale", /*lang*/ "Size", /*lang*/ "Percent", 25f, 300f, 5f, place.Scale );
+			menu.Fields.Add( new PluginMenuField { Id = "map", Label = /*lang*/ "On the map", Type = "toggle", Value = place.Map ? "1" : "0" } );
+			if ( look != null && !look.Board ) menu.Fields.Add( new PluginMenuField { Id = "walk", Label = /*lang*/ "Walk through", Hint = /*lang*/ "Opens to whoever walks into it, no E", Type = "toggle", Value = place.Walk ? "1" : "0" } );
 		}
 		else
 		{
@@ -654,15 +659,15 @@ public class Stations : RustPlugin
 			{
 				field.Options.Add( l.Name );
 				field.Groups.Add( l.Group );
-				var bare = new StationsPlace { Text = "Sign", Icon = "", ItemStyle = "Still" };
+				var bare = new StationsPlace { Text = /*lang*/ "Sign", Icon = "", ItemStyle = "Still" };
 				field.Pictures.Add( new PluginPreview { Model = l.Model, Body = l.Body, Wears = Worn( bare, l ), Item = ItemOf( bare, l ), Sign = SignAlone( bare, l ) ? SignOf( bare, l ) : null } );
 			}
 			menu.Fields.Add( field );
 		}
-		menu.Buttons.Add( new PluginMenuButton { Label = "Save", Bottom = true, Icon = "check", Color = Accent, Command = "/station save" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Same style for all", Bottom = true, Icon = "format_paint", Tooltip = "Saves, and gives this sign style, halo and light to every station", Command = "/station all" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Move here", Bottom = true, Icon = "open_with", Tooltip = "To the ground you are looking at, facing you", Command = "/station move" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Remove", Bottom = true, Icon = "delete", Color = "#ff5a4d", Command = $"/station remove {draft.Id}" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Save", Bottom = true, Icon = "check", Color = Accent, Command = "/station save" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Same style for all", Bottom = true, Icon = "format_paint", Tooltip = /*lang*/ "Saves, and gives this sign style, halo and light to every station", Command = "/station all" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Move here", Bottom = true, Icon = "open_with", Tooltip = /*lang*/ "To the ground you are looking at, facing you", Command = "/station move" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Remove", Bottom = true, Icon = "delete", Color = "#ff5a4d", Command = $"/station remove {draft.Id}" } );
 		ShowMenu( p, menu );
 	}
 
@@ -744,7 +749,7 @@ public class Stations : RustPlugin
 		}
 		SaveData( _data );
 		foreach ( var other in Players ) Show( other );
-		Notify( p, all ? "Every station changed" : "Station saved" );
+		Notify( p, all ? /*lang*/ "Every station changed" : /*lang*/ "Station saved" );
 		Page( p, draft );
 	}
 

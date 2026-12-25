@@ -250,7 +250,7 @@ public class RaidTraining : RustPlugin
 	/// <summary>Of the 500 of a wooden door: twenty-four blows of a hatchet, about 20 seconds.</summary>
 	const float WornHealth = 60f;
 
-	public override string Description => "Learn to raid: eight short raids from a shack to a clan base, three stars each for the time, the sulfur and the loot. /raidtraining";
+	public override string Description => /*lang*/ "Learn to raid: eight short raids from a shack to a clan base, three stars each for the time, the sulfur and the loot. /raidtraining";
 
 	RaidTrainingConfig _config;
 	RaidTrainingData _data;
@@ -271,7 +271,7 @@ public class RaidTraining : RustPlugin
 	{
 		new RaidScenario
 		{
-			Label = "Worn door", Lesson = "A hatchet opens a wooden door. Slow, but it costs nothing.",
+			Label = /*lang*/ "Worn door", Lesson = /*lang*/ "A hatchet opens a wooden door. Slow, but it costs nothing.",
 			Kind = "Wood", Floors = new List<string> { "+w+/#.B/+O+/#.#/+#+" },
 			Furniture = new List<string> { "Camp Fire|0|0|0|-y|0", "Sleeping Bag|1|0|0|-y|0", "Furnace|1|0|0|+y|0.6" },
 			Boxes = new List<string> { "1|0|0|+x|0|Gunpowder|250|main", "0|0|0|+y|0.7|9mm Ammo|50|worth" },
@@ -280,7 +280,7 @@ public class RaidTraining : RustPlugin
 		},
 		new RaidScenario
 		{
-			Label = "Metal door", Lesson = "2 C4 open a metal door. The metal wall beside it takes 4.",
+			Label = /*lang*/ "Metal door", Lesson = /*lang*/ "2 C4 open a metal door. The metal wall beside it takes 4.",
 			Floors = new List<string> { "+M+B+/#.O.#/+#+#+" },
 			Furniture = new List<string> { "Workbench|0|0|0|+x|0", "Furnace|0|0|0|-y|-0.5", "Bed|0|1|0|+y|0" },
 			Boxes = new List<string> { "0|1|0|+x|0|Explosive Charge|4|main", "0|0|0|-y|0.8|556 Ammo|40|worth" },
@@ -289,7 +289,7 @@ public class RaidTraining : RustPlugin
 		},
 		new RaidScenario
 		{
-			Label = "Wrong door", Lesson = "Metal doors, but wooden walls: 2 C4 each. Walk around it first.",
+			Label = /*lang*/ "Wrong door", Lesson = /*lang*/ "Metal doors, but wooden walls: 2 C4 each. Walk around it first.",
 			Kind = "Wood", Floors = new List<string> { "+M+B+/#.O.#/+M+#+/#.M.#/+#+B+" },
 			Furniture = new List<string> { "Workbench|0|1|0|+x|0", "Furnace|0|0|0|-y|0", "Camp Fire|0|1|0|+y|0", "Large Wood Storage|1|0|0|-y|0", "Sleeping Bag|1|0|0|+x|0" },
 			Boxes = new List<string> { "1|1|0|-x|0|Explosive Charge|5|main", "1|1|0|-x|0.9|Gunpowder|150|worth" },
@@ -298,7 +298,7 @@ public class RaidTraining : RustPlugin
 		},
 		new RaidScenario
 		{
-			Label = "Three rooms", Lesson = "Only one room is worth your C4. Look through the windows first.",
+			Label = /*lang*/ "Three rooms", Lesson = /*lang*/ "Only one room is worth your C4. Look through the windows first.",
 			Floors = new List<string> { "+#+M+#+/#.O.O.#/+M+M+M+/B.#.#.B/+B+B+B+" },
 			Furniture = new List<string> { "Furnace|0|0|0|-y|0", "Workbench|0|0|0|-x|0", "Repair Bench|0|2|0|-x|0", "Bed|0|2|0|+y|0", "Sleeping Bag|1|0|0|-y|0.4", "Large Wood Storage|1|1|0|-y|0.4", "Sleeping Bag|1|2|0|+y|0.4" },
 			Boxes = new List<string> { "1|0|0|+y|-0.9|Explosive Charge|8|main", "1|1|0|+y|-0.9|9mm Ammo|20|poor", "1|2|0|-y|-0.9|Gunpowder|40|poor" }, Shuffled = true,
@@ -307,7 +307,7 @@ public class RaidTraining : RustPlugin
 		},
 		new RaidScenario
 		{
-			Label = "The roof", Lesson = "Four metal doors inside, one wooden door on the roof. Build a ramp up to it.",
+			Label = /*lang*/ "The roof", Lesson = /*lang*/ "Four metal doors inside, one wooden door on the roof. Build a ramp up to it.",
 			Kind = "Wood", Floors = new List<string> { "+M+B+/#.M.#/+#+M+/#> .#/+#+#+", "+ +B+/  D.#/+#+M+/#. .B/+#+#+" },
 			Furniture = new List<string> { "Furnace|0|0|0|-y|0", "Workbench|0|1|0|-x|0", "Large Wood Storage|1|1|0|+y|0", "Bed|1|1|1|+x|0" },
 			Boxes = new List<string> { "0|1|1|+y|0|Explosive Charge|4|main", "0|1|1|-x|0.8|556 Ammo|50|worth" },
@@ -316,7 +316,7 @@ public class RaidTraining : RustPlugin
 		},
 		new RaidScenario
 		{
-			Label = "Honeycomb", Lesson = "Empty rooms all around the loot. Each wall takes 4 C4, each door 2.",
+			Label = /*lang*/ "Honeycomb", Lesson = /*lang*/ "Empty rooms all around the loot. Each wall takes 4 C4, each door 2.",
 			Floors = new List<string> { "+M+#+#+/#.OhO.B/+O+#+M+/#.#.M.#/+M+#+#+/BhOhOh#/+#+#+#+" },
 			Furniture = new List<string> { "Furnace|0|0|0|-y|0", "Workbench|1|0|0|-y|0", "Repair Bench|0|2|0|-x|0", "Bed|1|2|0|+y|0", "Large Wood Storage|1|1|0|-y|0" },
 			Boxes = new List<string> { "1|1|0|+x|0|Explosive Charge|12|main", "0|2|0|+y|0.6|556 Ammo|60|worth" },
@@ -325,7 +325,7 @@ public class RaidTraining : RustPlugin
 		},
 		new RaidScenario
 		{
-			Label = "Clan base", Lesson = "Every blast wakes the next room. Clear it, then plant.", Manned = true,
+			Label = /*lang*/ "Clan base", Lesson = /*lang*/ "Every blast wakes the next room. Clear it, then plant.", Manned = true,
 			Floors = new List<string> { "+B+M+B+/#.O.O.#/+#+M+#+/#.O. <#/+#+#+#+", "+ + + +/       /+B+B+#+/#.M. .#/+B+#+B+" },
 			Furniture = new List<string> { "Furnace|0|0|0|-y|0", "Furnace|0|0|0|-x|0.8", "Workbench|0|2|0|+y|0", "Repair Bench|0|2|0|+x|0", "Large Wood Storage|1|0|0|-y|0", "Bed|1|1|1|+x|0", "Bed|1|0|1|-y|-0.6" },
 			Boxes = new List<string> { "1|0|1|+x|0|Explosive Charge|12|main", "1|0|0|+x|0|F1 Grenade|5|worth" },
@@ -334,7 +334,7 @@ public class RaidTraining : RustPlugin
 		},
 		new RaidScenario
 		{
-			Label = "Online raid", Lesson = "They repair, and come back from their beds. Plant all your C4 at once.", Manned = true, Owners = true,
+			Label = /*lang*/ "Online raid", Lesson = /*lang*/ "They repair, and come back from their beds. Plant all your C4 at once.", Manned = true, Owners = true,
 			Floors = new List<string> { "+#+M+#+/BhO.OhB/+#+M+#+/#.M.M.#/+#+ +#+/Bh#^#hB/+#+#+#+", "+ + + +/       /+B+#+B+/#.M.M.#/+#+ +#+/  #.#  /+ +#+ +" },
 			Furniture = new List<string> { "Furnace|1|0|0|-y|0.6", "Furnace|1|0|0|-y|-0.6", "Workbench|1|0|0|-x|0", "Bed|1|2|0|+y|-0.6", "Bed|1|2|0|+y|0.6", "Large Wood Storage|1|2|0|+x|0" },
 			Boxes = new List<string> { "1|0|1|-y|0|Explosive Charge|16|main", "1|2|1|+y|0|F1 Grenade|20|worth" },
@@ -345,20 +345,20 @@ public class RaidTraining : RustPlugin
 	/// <summary>Outside and first room: the raid's Tier, one further each room; the loot room two further. No shotgun: across a 5 m room it kills in one shot.</summary>
 	readonly List<RaidDefender> _defenders = new List<RaidDefender>
 	{
-		new RaidDefender { Called = "Rookie", Gun = "9mm Pistol", Ammo = "9mm Ammo", Armor = "Cloth", Health = 60f, Accuracy = 0.1f },
-		new RaidDefender { Called = "Watchman", Gun = "Revolver", Ammo = "9mm Ammo", Armor = "Cloth", Health = 80f, Accuracy = 0.2f },
-		new RaidDefender { Called = "Gunman", Gun = "P250", Ammo = "9mm Ammo", Armor = "Leather", Health = 100f, Accuracy = 0.3f },
-		new RaidDefender { Called = "Enforcer", Gun = "MP5A4", Ammo = "9mm Ammo", Armor = "Leather", Health = 100f, Accuracy = 0.35f },
-		new RaidDefender { Called = "Veteran", Gun = "MP5A4", Ammo = "9mm Ammo", Armor = "Kevlar", Health = 110f, Accuracy = 0.4f },
-		new RaidDefender { Called = "Soldier", Gun = "M4", Ammo = "556 Ammo", Armor = "Leather", Health = 120f, Accuracy = 0.4f },
-		new RaidDefender { Called = "Warden", Gun = "M4", Ammo = "556 Ammo", Armor = "Kevlar", Health = 140f, Accuracy = 0.5f },
+		new RaidDefender { Called = /*lang*/ "Rookie", Gun = "9mm Pistol", Ammo = "9mm Ammo", Armor = "Cloth", Health = 60f, Accuracy = 0.1f },
+		new RaidDefender { Called = /*lang*/ "Watchman", Gun = "Revolver", Ammo = "9mm Ammo", Armor = "Cloth", Health = 80f, Accuracy = 0.2f },
+		new RaidDefender { Called = /*lang*/ "Gunman", Gun = "P250", Ammo = "9mm Ammo", Armor = "Leather", Health = 100f, Accuracy = 0.3f },
+		new RaidDefender { Called = /*lang*/ "Enforcer", Gun = "MP5A4", Ammo = "9mm Ammo", Armor = "Leather", Health = 100f, Accuracy = 0.35f },
+		new RaidDefender { Called = /*lang*/ "Veteran", Gun = "MP5A4", Ammo = "9mm Ammo", Armor = "Kevlar", Health = 110f, Accuracy = 0.4f },
+		new RaidDefender { Called = /*lang*/ "Soldier", Gun = "M4", Ammo = "556 Ammo", Armor = "Leather", Health = 120f, Accuracy = 0.4f },
+		new RaidDefender { Called = /*lang*/ "Warden", Gun = "M4", Ammo = "556 Ammo", Armor = "Kevlar", Health = 140f, Accuracy = 0.5f },
 	};
 
 	public override string TileNote( RustPlayer player )
 	{
 		var raiding = 0;
 		foreach ( var m in _matches ) raiding += m.In.Count;
-		return raiding > 0 ? $"{raiding} raiding" : "";
+		return raiding > 0 ? Lang.Msg( "{0} raiding", raiding ) : "";
 	}
 
 	public override void OnLoaded()
@@ -370,22 +370,22 @@ public class RaidTraining : RustPlugin
 		_config.DeathSeconds = Math.Clamp( _config.DeathSeconds, 0f, 120f );
 		_config.KillSeconds = Math.Clamp( _config.KillSeconds, 0f, 60f );
 		_data = LoadData<RaidTrainingData>();
-		AddCommand( "raidtraining", OnCommand, "Learn to raid, eight bases against the clock", false, "join | leave | retry | next | raids | top" );
-		AddTile( new PluginTile { Label = "Raid training", Command = "/raidtraining", Icon = "construction", Category = "Play", Description = "Eight bases to raid, three stars each" } );
-		var which = new PluginMenuField { Id = "base", Label = "Raid", Type = "choice", Value = Numbered( _raids[0] ), Hint = "From the easiest to the hardest; one key goes on to the next" };
-		foreach ( var r in _raids ) which.Options.Add( Numbered( r ) );
+		AddCommand( "raidtraining", OnCommand, /*lang*/ "Learn to raid, eight bases against the clock", false, "join | leave | retry | next | raids | top" );
+		AddTile( new PluginTile { Label = /*lang*/ "Raid training", Command = "/raidtraining", Icon = "construction", Category = "Play", Description = /*lang*/ "Eight bases to raid, three stars each" } );
+		var which = new PluginMenuField { Id = "base", Label = /*lang*/ "Raid", Type = "choice", Value = _raids[0].Label, Hint = /*lang*/ "From the easiest to the hardest; one key goes on to the next" };
+		foreach ( var r in _raids ) which.Options.Add( r.Label );
 		var fields = new List<PluginMenuField> { which };
-		if ( _config.Defenders ) fields.Add( new PluginMenuField { Id = "defenders", Label = "Defenders", Type = "toggle", Value = "0", Hint = "Armed bots in the base and around it. The last two raids always have them" } );
+		if ( _config.Defenders ) fields.Add( new PluginMenuField { Id = "defenders", Label = /*lang*/ "Defenders", Type = "toggle", Value = "0", Hint = /*lang*/ "Armed bots in the base and around it. The last two raids always have them" } );
 		ListGame( new PluginGameInfo
 		{
-			Title = "Raid training", Command = "raidtraining", Icon = "construction", Color = Accent,
-			Description = "Learn to raid: eight short raids, from a worn door to a defended clan base. Take the loot, bring it back, and spend as little sulfur as you can. Alone or as a team. You lose nothing, and come back where you were.",
+			Title = /*lang*/ "Raid training", Command = "raidtraining", Icon = "construction", Color = Accent,
+			Description = /*lang*/ "Learn to raid: eight short raids, from a worn door to a defended clan base. Take the loot, bring it back, and spend as little sulfur as you can. Alone or as a team. You lose nothing, and come back where you were.",
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields,
 			Pages = new List<PluginTile>
 			{
-				new PluginTile { Label = "Your stars", Icon = "star", Command = "/raidtraining raids", Description = "The eight raids, and what each one teaches" },
-				new PluginTile { Label = "Records", Icon = "emoji_events", Command = "/raidtraining top", Description = "Best time and least sulfur of each raid" },
-				new PluginTile { Label = "Stop", Icon = "stop", Command = "/raidtraining stop", Description = "The raid you are in or watch, else all of them", AdminOnly = true },
+				new PluginTile { Label = /*lang*/ "Your stars", Icon = "star", Command = "/raidtraining raids", Description = /*lang*/ "The eight raids, and what each one teaches" },
+				new PluginTile { Label = /*lang*/ "Records", Icon = "emoji_events", Command = "/raidtraining top", Description = /*lang*/ "Best time and least sulfur of each raid" },
+				new PluginTile { Label = /*lang*/ "Stop", Icon = "stop", Command = "/raidtraining stop", Description = /*lang*/ "The raid you are in or watch, else all of them", AdminOnly = true },
 			},
 		} );
 		Every( 1f, Tick );
@@ -419,7 +419,7 @@ public class RaidTraining : RustPlugin
 	float Clock( RaidMatch m ) => (float)(RealTime.NowDouble - m.GoAt);
 	string Short( string name ) => (name.Length > 16 ? name.Substring( 0, 16 ) : name).Replace( "|", " " );
 	/// <summary>"2. Metal door".</summary>
-	string Numbered( RaidScenario raid ) => $"{_raids.IndexOf( raid ) + 1}. {raid.Label}";
+	string Numbered( RaidScenario raid ) => Lang.Msg( "{0}. {1}", _raids.IndexOf( raid ) + 1, Lang.Phrase( raid.Label ) );
 	string Plain( string item ) => item == C4 ? "C4" : item;
 	float ParOf( RaidMatch m ) => m.Defended ? m.Raid.ParDefended : m.Raid.Par;
 
@@ -479,7 +479,7 @@ public class RaidTraining : RustPlugin
 		return null;
 	}
 
-	string StarsOf( int stars ) => $"<color={Gold}>{"★★★".Substring( 0, stars )}</color><color=#5a5a5a>{"★★★".Substring( stars )}</color>";
+	string StarsOf( int stars ) => Lang.Msg( "<color={0}>{1}</color><color=#5a5a5a>{2}</color>", Gold, "★★★".Substring( 0, stars ), "★★★".Substring( stars ) );
 
 	int BestStars( string steamId, RaidScenario raid )
 	{
@@ -504,7 +504,7 @@ public class RaidTraining : RustPlugin
 	{
 		var list = new List<PluginMatch>();
 		foreach ( var m in _matches )
-			list.Add( new PluginMatch { Id = m.Id, Mode = m.Defended ? $"{m.Raid.Label}, defended" : m.Raid.Label, Place = MapCell( m.Start ), State = m.State == "raid" ? "raiding" : m.State == "ready" ? "about to start" : "between two raids", Players = m.In.Count, MaxPlayers = _config.MaxPlayers,
+			list.Add( new PluginMatch { Id = m.Id, Mode = m.Defended ? Lang.Msg( "{0}, defended", Lang.Phrase( m.Raid.Label ) ) : m.Raid.Label, Place = MapCell( m.Start ), State = m.State == "raid" ? /*lang*/ "raiding" : m.State == "ready" ? /*lang*/ "about to start" : /*lang*/ "between two raids", Players = m.In.Count, MaxPlayers = _config.MaxPlayers,
 				Closed = m.State == "raid", Private = m.Private, Inside = MatchOf( player ) == m, Room = m.Room } );
 		return list;
 	}
@@ -516,9 +516,9 @@ public class RaidTraining : RustPlugin
 		if ( TooSoon( player ) ) return;
 		_lastId++;
 		var m = new RaidMatch { Id = _lastId.ToString(), Private = isPrivate, Raid = _raids[0], Leader = player.SteamId };
-		foreach ( var r in _raids ) if ( Numbered( r ) == options["base"] ) m.Raid = r;
+		foreach ( var r in _raids ) if ( r.Label == options["base"] ) m.Raid = r;
 		m.Asked = _config.Defenders && options["defenders"] == "1";
-		if ( !Build( m ) ) { Reply( player, "No flat ground was found for the base. Try again." ); return; }
+		if ( !Build( m ) ) { Reply( player, /*lang*/ "No flat ground was found for the base. Try again." ); return; }
 		_matches.Add( m );
 		Join( player, m );
 		if ( m.In.Count == 0 ) { Close( m ); return; }
@@ -534,9 +534,9 @@ public class RaidTraining : RustPlugin
 	public override void OnMatchLeave( RustPlayer player )
 	{
 		var m = MatchOf( player );
-		if ( m == null ) { Reply( player, "You are not raiding." ); return; }
+		if ( m == null ) { Reply( player, /*lang*/ "You are not raiding." ); return; }
 		Leave( m, player );
-		Reply( player, "Back with your things." );
+		Reply( player, /*lang*/ "Back with your things." );
 	}
 
 	/// <summary>Everyone, once a minute at most; the game asks a leader's team each time.</summary>
@@ -544,10 +544,10 @@ public class RaidTraining : RustPlugin
 	{
 		if ( m.Private || RealTime.Now - _saidAt < 60f ) return;
 		_saidAt = RealTime.Now;
-		var text = $"<b>{by.DisplayName}</b> starts a training raid: {m.Raid.Label}.";
+		var text = Lang.Msg( "<b>{0}</b> starts a training raid: {1}.", by.DisplayName, Lang.Phrase( m.Raid.Label ) );
 		foreach ( var p in Players )
 			if ( p != by && !p.IsDead && Playing( p ) == "" && RoomOf( p ) == null )
-				Notify( p, new PluginNotice { Id = "invite", Title = "Raid training", Text = text, Icon = "construction", Color = Accent, Seconds = Math.Clamp( _config.ReadySeconds - 2f, 5f, 20f ), Accept = $"/games join raidtraining {m.Id}", AcceptText = "Join", RefuseText = "Not now" } );
+				Notify( p, new PluginNotice { Id = "invite", Title = /*lang*/ "Raid training", Text = text, Icon = "construction", Color = Accent, Seconds = Math.Clamp( _config.ReadySeconds - 2f, 5f, 20f ), Accept = $"/games join raidtraining {m.Id}", AcceptText = /*lang*/ "Join", RefuseText = /*lang*/ "Not now" } );
 	}
 
 	// ------------------------------------------------------------------ commands
@@ -568,11 +568,11 @@ public class RaidTraining : RustPlugin
 			foreach ( var m in _matches.ToList() )
 			{
 				if ( RoomOf( p ) != null && RoomOf( p ) != m.Room ) continue;
-				m.Room.NotifyAll( new PluginNotice { Id = "raid", Style = "banner", Place = "top", Title = "An admin stopped the raid", Icon = "construction", Color = Red, Seconds = 5f } );
+				m.Room.NotifyAll( new PluginNotice { Id = "raid", Style = "banner", Place = "top", Title = /*lang*/ "An admin stopped the raid", Icon = "construction", Color = Red, Seconds = 5f } );
 				Finish( m );
 				stopped++;
 			}
-			Reply( p, stopped == 0 ? "No raid now." : stopped == 1 ? "1 raid stopped." : $"{stopped} raids stopped." );
+			Reply( p, stopped == 0 ? /*lang*/ "No raid now." : stopped == 1 ? /*lang*/ "1 raid stopped." : Lang.Msg( "{0} raids stopped.", stopped ) );
 		}
 		else ShowGames( p );
 	}
@@ -593,7 +593,7 @@ public class RaidTraining : RustPlugin
 	{
 		var m = MatchOf( p );
 		if ( m == null ) { ShowGames( p ); return; }
-		if ( m.State != "over" && m.Leader != p.SteamId ) { Reply( p, $"{m.In[m.Leader].P.DisplayName} opened this raid, and starts it." ); return; }
+		if ( m.State != "over" && m.Leader != p.SteamId ) { Reply( p, Lang.Msg( "{0} opened this raid, and starts it.", m.In[m.Leader].P.DisplayName ) ); return; }
 		var old = m.Raid;
 		var raid = number == "next" ? NextOf( old ) : RaidOf( number );
 		if ( raid == null ) raid = old;
@@ -607,13 +607,13 @@ public class RaidTraining : RustPlugin
 		m.Raid = raid;
 		if ( Build( m ) ) { Ready( m, 4f ); return; }
 		m.Raid = old;
-		Reply( p, "No flat ground was found for the base. Try again." );
+		Reply( p, /*lang*/ "No flat ground was found for the base. Try again." );
 	}
 
 	bool TooSoon( RustPlayer p )
 	{
 		var left = _builtAt.ContainsKey( p.SteamId ) ? _builtAt[p.SteamId] + 4f - RealTime.Now : 0f;
-		if ( left > 0f ) { Reply( p, $"The next base can be built in {Math.Ceiling( left )} s." ); return true; }
+		if ( left > 0f ) { Reply( p, Lang.Msg( "The next base can be built in {0} s.", Math.Ceiling( left ) ) ); return true; }
 		_builtAt[p.SteamId] = RealTime.Now;
 		return false;
 	}
@@ -624,12 +624,12 @@ public class RaidTraining : RustPlugin
 		var m = MatchOf( p );
 		var total = 0;
 		foreach ( var r in _raids ) total += BestStars( p.SteamId, r );
-		var menu = new PluginMenu { Title = "Raid training", Icon = "construction", Color = Accent, Text = "A star each for the time, the sulfur and the loot." };
-		menu.Stats.Add( new PluginMenuStat { Label = "Your stars", Value = $"{total} / {3 * _raids.Count}", Icon = "star", Color = Gold } );
+		var menu = new PluginMenu { Title = /*lang*/ "Raid training", Icon = "construction", Color = Accent, Text = /*lang*/ "A star each for the time, the sulfur and the loot." };
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Your stars", Value = $"{total} / {3 * _raids.Count}", Icon = "star", Color = Gold } );
 		foreach ( var r in _raids )
 			menu.Buttons.Add( new PluginMenuButton { Label = Numbered( r ), Description = r.Lesson, Note = StarsOf( BestStars( p.SteamId, r ) ), Icon = r.Manned ? "shield" : "home", Selected = m != null && m.Raid == r, Command = m != null ? $"/raidtraining retry {_raids.IndexOf( r ) + 1}" : "/raidtraining" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Records", Icon = "emoji_events", Bottom = true, Command = "/raidtraining top" } );
-		if ( m != null ) menu.Buttons.Add( new PluginMenuButton { Label = "Leave", Icon = "logout", Bottom = true, Command = "/raidtraining leave" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Records", Icon = "emoji_events", Bottom = true, Command = "/raidtraining top" } );
+		if ( m != null ) menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Leave", Icon = "logout", Bottom = true, Command = "/raidtraining leave" } );
 		ShowMenu( p, menu );
 	}
 
@@ -649,12 +649,12 @@ public class RaidTraining : RustPlugin
 		if ( shown == null ) shown = m != null ? m.Raid : _raids[0];
 		var defended = shown.Manned || kind == "defended" || (kind != "open" && m != null && m.Defended);
 		var all = BestOf( shown, defended );
-		var menu = new PluginMenu { Title = shown.Manned || !defended ? "Raid training records" : "Raid training records, defended", Icon = "emoji_events", Color = Accent, Text = all.Count == 0 ? "Nobody has brought the loot of this base back yet." : "The best of each team. Private raids do not count." };
+		var menu = new PluginMenu { Title = shown.Manned || !defended ? /*lang*/ "Raid training records" : /*lang*/ "Raid training records, defended", Icon = "emoji_events", Color = Accent, Text = all.Count == 0 ? /*lang*/ "Nobody has brought the loot of this base back yet." : /*lang*/ "The best of each team. Private raids do not count." };
 		for ( var i = 0; i < _raids.Count; i++ ) menu.Tabs.Add( new PluginMenuButton { Label = Numbered( _raids[i] ), Icon = _raids[i].Manned ? "shield" : "home", Command = $"/raidtraining top {i + 1} {(defended && !shown.Manned ? "defended" : "open")}", Selected = _raids[i] == shown } );
 		AddRanks( menu, p, all, false );
 		AddRanks( menu, p, all, true );
-		if ( !shown.Manned && _config.Defenders ) menu.Buttons.Add( new PluginMenuButton { Label = defended ? "Without defenders" : "With defenders", Icon = "shield", Bottom = true, Command = $"/raidtraining top {_raids.IndexOf( shown ) + 1} {(defended ? "open" : "defended")}" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Back", Icon = "arrow_back", Bottom = true, Command = "/raidtraining" } );
+		if ( !shown.Manned && _config.Defenders ) menu.Buttons.Add( new PluginMenuButton { Label = defended ? /*lang*/ "Without defenders" : /*lang*/ "With defenders", Icon = "shield", Bottom = true, Command = $"/raidtraining top {_raids.IndexOf( shown ) + 1} {(defended ? "open" : "defended")}" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Back", Icon = "arrow_back", Bottom = true, Command = "/raidtraining" } );
 		ShowMenu( p, menu );
 	}
 
@@ -664,7 +664,7 @@ public class RaidTraining : RustPlugin
 		foreach ( var r in Ranked( all, fewest, 10 ) )
 		{
 			rank++;
-			menu.Buttons.Add( new PluginMenuButton { Group = fewest ? "Least sulfur" : "Best times", Label = $"{rank}. {r.Names}", Description = fewest ? Span( r.FewestSeconds ) : $"{Money( r.Explosives )} sulfur", Note = fewest ? Money( r.Fewest ) : Span( r.Seconds ),
+			menu.Buttons.Add( new PluginMenuButton { Group = fewest ? /*lang*/ "Least sulfur" : /*lang*/ "Best times", Label = $"{rank}. {r.Names}", Description = fewest ? Span( r.FewestSeconds ) : Lang.Msg( "{0} sulfur", Money( r.Explosives ) ), Note = fewest ? Money( r.Fewest ) : Span( r.Seconds ),
 				Icon = rank == 1 ? "emoji_events" : fewest ? "local_fire_department" : "timer", Color = rank == 1 ? Gold : "", Selected = r.Key.Contains( p.SteamId ) } );
 		}
 	}
@@ -808,7 +808,7 @@ public class RaidTraining : RustPlugin
 		room.EndlessAmmo = true;   // a raider out of ammo could only die
 		room.Building = raid.Builds;
 		m.Field = field;
-		m.Side = room.AddTeam( "Raiders", Accent );
+		m.Side = room.AddTeam( /*lang*/ "Raiders", Accent );
 		m.Start = site.Start;
 		Raise( m, room, site );
 
@@ -877,7 +877,7 @@ public class RaidTraining : RustPlugin
 	/// <summary>What is in a box, over it; above the sill when the windows must tell.</summary>
 	PluginFloat IconOf( RaidMatch m, RaidBox box ) => new PluginFloat { Item = box.Item, Style = "icon", Size = 40f, Raise = m.Raid.Shuffled ? 0.9f : 0f };
 
-	string TakeLabel( RaidBox box ) => $"Take {box.Amount} {Plain( box.Item )} ({Money( box.Value )} sulfur)";
+	string TakeLabel( RaidBox box ) => Lang.Msg( "Take {0} {1} ({2} sulfur)", box.Amount, Lang.Name( Plain( box.Item ) ), Money( box.Value ) );
 
 	void RaisePiece( RaidScenario raid, StructureMaster built, int floor, int pass, int x, int y )
 	{
@@ -1093,7 +1093,7 @@ public class RaidTraining : RustPlugin
 			foreach ( var part in new List<GameObject>( m.Hurt.Keys ) )
 			{
 				if ( part != null && part.IsValid() && RealTime.Now - m.Hurt[part] < RepairSeconds ) continue;
-				if ( part != null && part.IsValid() && Repaired( part ) ) m.Room.NotifyAll( new PluginNotice { Id = "owners", Title = "They repaired it", Text = "Plant all your C4 at once", Icon = "build", Color = Red, Seconds = 5f } );
+				if ( part != null && part.IsValid() && Repaired( part ) ) m.Room.NotifyAll( new PluginNotice { Id = "owners", Title = /*lang*/ "They repaired it", Text = /*lang*/ "Plant all your C4 at once", Icon = "build", Color = Red, Seconds = 5f } );
 				m.Hurt.Remove( part );
 			}
 		for ( var i = m.Beds.Count - 1; i >= 0; i-- ) if ( m.Beds[i] == null || !m.Beds[i].IsValid() ) m.Beds.RemoveAt( i );
@@ -1107,7 +1107,7 @@ public class RaidTraining : RustPlugin
 			m.Outside.Add( bot );   // the next blast sends it
 			m.Returned++;
 			m.ReturnAt = RealTime.Now + ReturnSeconds;
-			m.Room.NotifyAll( new PluginNotice { Id = "owners", Title = "One is back from their bed", Text = "A C4 on their beds ends it", Icon = "hotel", Color = Red, Seconds = 5f } );
+			m.Room.NotifyAll( new PluginNotice { Id = "owners", Title = /*lang*/ "One is back from their bed", Text = /*lang*/ "A C4 on their beds ends it", Icon = "hotel", Color = Red, Seconds = 5f } );
 		}
 	}
 
@@ -1151,9 +1151,9 @@ public class RaidTraining : RustPlugin
 	void Mark( RaidMatch m, RustPlayer p )
 	{
 		var main = MainBox( m );
-		if ( main.By != "" ) SetMarker( p, "loot", m.Start + Vector3.Up * 60f, "Get out", "directions_run", Green );
-		else if ( m.Raid.Shuffled ) SetMarker( p, "loot", m.Field.WorldPosition + Vector3.Up * 180f, "One of three rooms", "search", Gold );
-		else SetMarker( p, "loot", main.Prop.WorldPosition + Vector3.Up * 50f, "Loot", "inventory_2", Gold );
+		if ( main.By != "" ) SetMarker( p, "loot", m.Start + Vector3.Up * 60f, /*lang*/ "Get out", "directions_run", Green );
+		else if ( m.Raid.Shuffled ) SetMarker( p, "loot", m.Field.WorldPosition + Vector3.Up * 180f, /*lang*/ "One of three rooms", "search", Gold );
+		else SetMarker( p, "loot", main.Prop.WorldPosition + Vector3.Up * 50f, /*lang*/ "Loot", "inventory_2", Gold );
 	}
 
 	/// <summary>What is missing of the gun, the armor and the medkits: all of it at the start, what was used up after a death.</summary>
@@ -1187,6 +1187,9 @@ public class RaidTraining : RustPlugin
 		foreach ( var f in m.In.Values )
 		{
 			CloseMenu( f.P );
+			// answered by a mate, or by a button: an answer now would throw this raid away
+			CloseNotice( f.P, "next" );
+			CloseNotice( f.P, "empty" );
 			Place( m, f );
 		}
 		m.Room.NotifyAll( new PluginNotice { Id = "lesson", Style = "banner", Place = "top", Title = Numbered( m.Raid ), Text = m.Raid.Lesson, Icon = "construction", Color = Accent, Seconds = Math.Clamp( seconds + 4f, 8f, 20f ) } );
@@ -1199,10 +1202,10 @@ public class RaidTraining : RustPlugin
 		var ready = m.State == "ready";
 		foreach ( var p in Audience( m ) )
 		{
-			if ( ready ) Show( p, new PluginHudBlock { X = 50, Y = 33, Look = "pill", Icon = "timer", IconSize = 20, Row = true, Color = Accent, Text = "Raid in <b>{time}</b>", Countdown = Math.Max( 1f, m.Until - RealTime.Now ) } );
+			if ( ready ) Show( p, new PluginHudBlock { X = 50, Y = 33, Look = "pill", Icon = "timer", IconSize = 20, Row = true, Color = Accent, Text = /*lang*/ "Raid in <b>{time}</b>", Countdown = Math.Max( 1f, m.Until - RealTime.Now ) } );
 			if ( !m.In.ContainsKey( p.SteamId ) ) continue;
 			if ( ready && m.Leader != p.SteamId ) RemoveButton( p, "again" );
-			else SetButton( p, "again", ready ? "Start now" : "Raid again", "/raidtraining retry", 4 );
+			else SetButton( p, "again", ready ? /*lang*/ "Start now" : /*lang*/ "Raid again", "/raidtraining retry", 4 );
 		}
 	}
 
@@ -1234,12 +1237,12 @@ public class RaidTraining : RustPlugin
 			Place( m, f );   // whoever walked up to the door starts with the others
 			Equip( m, f );
 			f.SafeUntil = RealTime.Now + SafeSeconds;
-			if ( m.Leader == f.P.SteamId ) SetButton( f.P, "again", "Start again", "/raidtraining retry", 4 );
+			if ( m.Leader == f.P.SteamId ) SetButton( f.P, "again", /*lang*/ "Start again", "/raidtraining retry", 4 );
 			else RemoveButton( f.P, "again" );
 		}
 		m.Names = string.Join( ", ", names );
 		m.GoAt = RealTime.NowDouble;
-		m.Room.NotifyAll( new PluginNotice { Id = "go", Style = "big", Place = "center", Title = "GO", Color = Green, Seconds = 1.5f, Sound = "plugin_whistle" } );
+		m.Room.NotifyAll( new PluginNotice { Id = "go", Style = "big", Place = "center", Title = /*lang*/ "GO", Color = Green, Seconds = 1.5f, Sound = "plugin_whistle" } );
 		ShowCards( m );
 	}
 
@@ -1273,10 +1276,10 @@ public class RaidTraining : RustPlugin
 	{
 		var first = Ranked( BestOf( m.Raid, m.Defended ), false, 1 );
 		var seconds = (int)Clock( m );
-		var rows = new List<string> { $"Sulfur|{Money( Sulfur( Used( m ) ) )}", $"Loot|{Money( Loot( m ) )}", $"Record|{(first.Count == 0 ? "-" : Span( first[0].Seconds ))}" };
-		if ( m.Defended ) rows.Add( $"Kills|{m.Downed}" );
+		var rows = new List<string> { $"{Lang.Msg( "Sulfur" )}|{Money( Sulfur( Used( m ) ) )}", $"{Lang.Msg( "Loot" )}|{Money( Loot( m ) )}", $"{Lang.Msg( "Record" )}|{(first.Count == 0 ? "-" : Span( first[0].Seconds ))}" };
+		if ( m.Defended ) rows.Add( $"{Lang.Msg( "Kills" )}|{m.Downed}" );
 		foreach ( var p in Audience( m ) )
-			Show( p, new PluginHudBlock { X = 100, Y = 50, Look = "card", Color = Accent, Text = $"<b>{Numbered( m.Raid )}</b>  {seconds / 60}:{seconds % 60:00}", Rows = rows } );
+			Show( p, new PluginHudBlock { X = 100, Y = 50, Look = "card", Color = Accent, Text = Lang.Msg( "<b>{0}</b>  {1}:{2}", Lang.Phrase( Numbered( m.Raid ) ), seconds / 60, (seconds % 60).ToString( "00" ) ), Rows = rows } );
 	}
 
 	/// <summary>Ten times a second: whoever carries the main loot reaches the start, and the raid is over.</summary>
@@ -1302,7 +1305,7 @@ public class RaidTraining : RustPlugin
 		m.State = "over";
 		Dismiss( m );
 		m.Until = RealTime.Now + IdleSeconds;
-		m.Score.Note = m.Score.Won ? "" : "The loot never came out.";
+		m.Score.Note = m.Score.Won ? "" : /*lang*/ "The loot never came out.";
 		if ( m.Score.Won )
 		{
 			var more = false;
@@ -1311,12 +1314,12 @@ public class RaidTraining : RustPlugin
 			if ( !m.Private ) Rank( m );
 		}
 		ShowWait( m );
-		m.Room.NotifyAll( new PluginNotice { Id = "lesson", Style = "banner", Place = "top", Title = m.Score.Won ? "The loot is out" : "Time is up", Text = m.Score.Note, Icon = m.Score.Won ? "emoji_events" : "timer", Color = m.Score.Won ? Gold : Red, Seconds = 6f, Sound = m.Score.Won ? "plugin_win" : "plugin_lose" } );
+		m.Room.NotifyAll( new PluginNotice { Id = "lesson", Style = "banner", Place = "top", Title = m.Score.Won ? /*lang*/ "The loot is out" : /*lang*/ "Time is up", Text = m.Score.Note, Icon = m.Score.Won ? "emoji_events" : "timer", Color = m.Score.Won ? Gold : Red, Seconds = 6f, Sound = m.Score.Won ? "plugin_win" : "plugin_lose" } );
 		foreach ( var f in m.In.Values )
 		{
 			RemoveMarker( f.P, "loot" );
 			var next = NextOf( m.Raid );
-			Notify( f.P, new PluginNotice { Id = "next", Place = "bottom", Title = $"Next: {next.Label}", Icon = "skip_next", Color = Accent, Seconds = IdleSeconds - 1f, Progress = true, Accept = "/raidtraining next", AcceptText = "Next raid", Refuse = "/raidtraining retry", RefuseText = "Again" } );
+			Notify( f.P, new PluginNotice { Id = "next", Place = "bottom", Title = Lang.Msg( "Next: {0}", Lang.Phrase( next.Label ) ), Icon = "skip_next", Color = Accent, Seconds = IdleSeconds - 1f, Progress = true, Accept = "/raidtraining next", AcceptText = /*lang*/ "Next raid", Refuse = "/raidtraining retry", RefuseText = /*lang*/ "Again" } );
 		}
 		foreach ( var p in Audience( m ) ) ShowResult( m, p );
 	}
@@ -1331,7 +1334,7 @@ public class RaidTraining : RustPlugin
 		var record = first.Count == 0 || Ahead( run, first[0], false );
 		var faster = own == null || Ahead( run, own, false );
 		var fewer = own == null || Ahead( run, own, true );
-		m.Score.Note = record ? "The best time of this raid." : faster ? "Your best time here." : fewer ? "Your cheapest raid here." : "";
+		m.Score.Note = record ? /*lang*/ "The best time of this raid." : faster ? /*lang*/ "Your best time here." : fewer ? /*lang*/ "Your cheapest raid here." : "";
 		if ( own == null ) all.Add( run );
 		else
 		{
@@ -1340,7 +1343,7 @@ public class RaidTraining : RustPlugin
 			if ( fewer ) { own.Fewest = run.Fewest; own.FewestSeconds = run.FewestSeconds; }
 		}
 		if ( faster || fewer ) SaveData( _data );
-		if ( record && first.Count > 0 ) Broadcast( $"<color={Gold}><b>{m.Names}</b></color> did the training raid {m.Raid.Label}{(m.Asked && !m.Raid.Manned ? ", defended," : "")} in {Span( run.Seconds )}: the new best time." );
+		if ( record && first.Count > 0 ) Broadcast( m.Asked && !m.Raid.Manned ? Lang.Msg( "<color={0}><b>{1}</b></color> did the training raid {2}, defended, in {3}: the new best time.", Gold, m.Names, Lang.Phrase( m.Raid.Label ), Span( run.Seconds ) ) : Lang.Msg( "<color={0}><b>{1}</b></color> did the training raid {2} in {3}: the new best time.", Gold, m.Names, Lang.Phrase( m.Raid.Label ), Span( run.Seconds ) ) );
 	}
 
 	/// <summary>Theirs beside the cheapest way and the record: no window, they can walk around the ruin.</summary>
@@ -1352,16 +1355,16 @@ public class RaidTraining : RustPlugin
 		var cheap = Ranked( all, true, 1 );
 		var rows = new List<string>
 		{
-			"|You|Goal|Record",
-			$"Time|{Tint( s.TimeStar && s.Won, Span( s.Seconds ) )}|{Span( ParOf( m ) ).Split( '.' )[0]}|{(fast.Count == 0 ? "-" : Span( fast[0].Seconds ))}",
-			$"Sulfur|{Tint( s.SulfurStar && s.Won, Money( s.Sulfur ) )}|{Money( Sulfur( C4, m.Raid.Charges ) )}|{(cheap.Count == 0 ? "-" : Money( cheap[0].Fewest ))}",
-			$"Loot|{Tint( s.LootStar && s.Won, Money( s.Loot ) )}|{Money( Worth( m ) )}|",
-			$"Explosives|{s.Spent}|{(m.Raid.Charges == 0 ? "none" : $"{m.Raid.Charges} C4")}|",
+			/*lang*/ "|You|Goal|Record",
+			$"{Lang.Msg( "Time" )}|{Lang.Phrase( Tint( s.TimeStar && s.Won, Span( s.Seconds ) ) )}|{Span( ParOf( m ) ).Split( '.' )[0]}|{(fast.Count == 0 ? "-" : Span( fast[0].Seconds ))}",
+			$"{Lang.Msg( "Sulfur" )}|{Lang.Phrase( Tint( s.SulfurStar && s.Won, Money( s.Sulfur ) ) )}|{Money( Sulfur( C4, m.Raid.Charges ) )}|{(cheap.Count == 0 ? "-" : Money( cheap[0].Fewest ))}",
+			$"{Lang.Msg( "Loot" )}|{Lang.Phrase( Tint( s.LootStar && s.Won, Money( s.Loot ) ) )}|{Money( Worth( m ) )}|",
+			$"{Lang.Msg( "Explosives" )}|{s.Spent}|{(m.Raid.Charges == 0 ? "none" : $"{m.Raid.Charges} C4")}|",
 		};
-		Show( p, new PluginHudBlock { X = 50, Y = 42, Look = "card", Color = s.Won ? Gold : Red, Text = $"<b>{Numbered( m.Raid )}</b>  <size=30>{StarsOf( s.Won ? s.Stars : 0 )}</size>", Header = true, Rows = rows, Countdown = IdleSeconds } );
+		Show( p, new PluginHudBlock { X = 50, Y = 42, Look = "card", Color = s.Won ? Gold : Red, Text = Lang.Msg( "<b>{0}</b>  <size=30>{1}</size>", Lang.Phrase( Numbered( m.Raid ) ), Lang.Phrase( StarsOf( s.Won ? s.Stars : 0 ) ) ), Header = true, Rows = rows, Countdown = IdleSeconds } );
 	}
 
-	string Tint( bool star, string text ) => star ? $"<color={Gold}><b>{text}</b></color>" : $"<color={Red}>{text}</color>";
+	string Tint( bool star, string text ) => star ? Lang.Msg( "<color={0}><b>{1}</b></color>", Gold, Lang.Phrase( text ) ) : Lang.Msg( "<color={0}>{1}</color>", Red, Lang.Phrase( text ) );
 
 	/// <summary>Every second.</summary>
 	void Tick()
@@ -1400,7 +1403,7 @@ public class RaidTraining : RustPlugin
 		if ( m.EmptyAt == 0f ) { m.EmptyAt = RealTime.Now; return; }
 		if ( RealTime.Now - m.EmptyAt < 12f ) return;
 		m.EmptyAt = -1f;
-		if ( m.In.ContainsKey( m.Leader ) ) Notify( m.In[m.Leader].P, new PluginNotice { Id = "empty", Title = "No C4 left", Text = "Take the loot if the way is open, or start again", Icon = "restart_alt", Color = Accent, Seconds = 12f, Accept = "/raidtraining retry", AcceptText = "Again", RefuseText = "Go on" } );
+		if ( m.In.ContainsKey( m.Leader ) ) Notify( m.In[m.Leader].P, new PluginNotice { Id = "empty", Title = /*lang*/ "No C4 left", Text = /*lang*/ "Take the loot if the way is open, or start again", Icon = "restart_alt", Color = Accent, Seconds = 12f, Accept = "/raidtraining retry", AcceptText = /*lang*/ "Again", RefuseText = /*lang*/ "Go on" } );
 	}
 
 	// ------------------------------------------------------------------ in and out
@@ -1411,14 +1414,14 @@ public class RaidTraining : RustPlugin
 		var why = CannotPlay( p );
 		if ( why != "" ) return why;
 		var blocked = CallPlugin( "RaidBlock", "blocked", p.SteamId );
-		return blocked == null || blocked == "" || blocked == "0" ? "" : "Not during a raid.";
+		return blocked == null || blocked == "" || blocked == "0" ? "" : /*lang*/ "Not during a raid.";
 	}
 
 	void Join( RustPlayer p, RaidMatch m )
 	{
 		var why = Refusal( p );
 		if ( why != "" ) { Reply( p, why ); return; }
-		if ( !m.Room.Add( p, aside: true ) ) { Reply( p, "You cannot play now." ); return; }   // the game keeps their things and gives them back
+		if ( !m.Room.Add( p, aside: true ) ) { Reply( p, /*lang*/ "You cannot play now." ); return; }   // the game keeps their things and gives them back
 		CloseMenu( p );
 		m.In[p.SteamId] = new RaidRaider { P = p };
 		m.Side.Add( p );
@@ -1440,7 +1443,7 @@ public class RaidTraining : RustPlugin
 		if ( m.Leader != p.SteamId || m.In.Count == 0 ) return;
 		foreach ( var id in m.In.Keys ) { m.Leader = id; break; }
 		if ( m.State != "raid" ) ShowWait( m );
-		else SetButton( m.In[m.Leader].P, "again", "Start again", "/raidtraining retry", 4 );
+		else SetButton( m.In[m.Leader].P, "again", /*lang*/ "Start again", "/raidtraining retry", 4 );
 	}
 
 	/// <summary>Out of the room, which puts them back where they were, with their own things.</summary>
@@ -1479,18 +1482,18 @@ public class RaidTraining : RustPlugin
 		foreach ( var b in m.Boxes ) if ( b.Prop == prop ) box = b;
 		if ( box == null || box.By != "" ) return;
 		// judged by the host: the E key alone reaches through a wall
-		if ( RoomAt( m, player.WorldPosition ) != box.Cell ) { Reply( player, "Get into its room first." ); return; }
+		if ( RoomAt( m, player.WorldPosition ) != box.Cell ) { Reply( player, /*lang*/ "Get into its room first." ); return; }
 		foreach ( var bot in m.Guards )
-			if ( Alive( bot ) && RoomAt( m, bot.WorldPosition ) == box.Cell ) { Notify( player, "Clear the room first" ); return; }
+			if ( Alive( bot ) && RoomAt( m, bot.WorldPosition ) == box.Cell ) { Notify( player, /*lang*/ "Clear the room first" ); return; }
 		box.By = player.SteamId;
 		SetPropUse( box.Prop, "" );
 		SetPropItem( box.Prop, null );
-		Notify( player, new PluginNotice { Style = "gain", Title = $"{box.Amount} x {Plain( box.Item )}" } );
+		Notify( player, new PluginNotice { Style = "gain", Text = Lang.Msg( "{0} x {1}", box.Amount, Lang.Name( Plain( box.Item ) ) ) } );
 		if ( box.What == "main" )
 		{
 			SetLight( box.Prop, "" );
 			foreach ( var f in m.In.Values ) Mark( m, f.P );
-			m.Room.NotifyAll( new PluginNotice { Id = "lesson", Style = "banner", Place = "top", Title = "Get out", Text = "Back to the start with the loot", Icon = "directions_run", Color = Green, Seconds = 5f } );
+			m.Room.NotifyAll( new PluginNotice { Id = "lesson", Style = "banner", Place = "top", Title = /*lang*/ "Get out", Text = /*lang*/ "Back to the start with the loot", Icon = "directions_run", Color = Green, Seconds = 5f } );
 		}
 		ShowCards( m );
 	}
@@ -1568,7 +1571,7 @@ public class RaidTraining : RustPlugin
 		m.Downed++;
 		m.GoAt = Math.Min( RealTime.NowDouble, m.GoAt + _config.KillSeconds );
 		var healed = !killer.IsDead && CountItem( killer, Medkit ) < 5 && Give( killer, Medkit, 1 ) == 0;
-		Notify( killer, new PluginNotice { Id = "kill", Title = $"{bot.DisplayName} killed", Text = healed ? $"-{_config.KillSeconds:0} s, and a medkit" : $"-{_config.KillSeconds:0} s", Icon = "my_location", Color = Green, Seconds = 3f } );
+		Notify( killer, new PluginNotice { Id = "kill", Title = Lang.Msg( "{0} killed", bot.DisplayName ), Text = healed ? Lang.Msg( "-{0} s, and a medkit", _config.KillSeconds.ToString( "0" ) ) : Lang.Msg( "-{0} s", _config.KillSeconds.ToString( "0" ) ), Icon = "my_location", Color = Green, Seconds = 3f } );
 	}
 
 	public override void OnPlayerDisconnected( RustPlayer player )
@@ -1579,7 +1582,7 @@ public class RaidTraining : RustPlugin
 
 	/// <summary>No /home or /tpa out of the game.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		MatchOf( player ) != null && command != "raidtraining" && !IsAdmin( player ) ? "Leave the game first: /raidtraining leave" : null;
+		MatchOf( player ) != null && command != "raidtraining" && !IsAdmin( player ) ? /*lang*/ "Leave the game first: /raidtraining leave" : null;
 
 	/// <summary>Raiders are hurt by themselves and by the defenders, and only while the clock runs.</summary>
 	public override bool? CanTakeDamage( RustPlayer victim, RustLegacy.DamageInfo info )
@@ -1607,7 +1610,7 @@ public class RaidTraining : RustPlugin
 			foreach ( var bot in m.Outside ) if ( Alive( bot ) ) bot.GoTo = bot.Home;   // not at the start, waiting for them
 		}
 		Respawn( player );
-		Notify( player, new PluginNotice { Title = "You died", Text = m.Defended ? $"Back to the start, +{_config.DeathSeconds:0} s" : "Back to the start: the clock runs on", Icon = "favorite", Color = Red, Seconds = 4f } );
+		Notify( player, new PluginNotice { Title = /*lang*/ "You died", Text = m.Defended ? Lang.Msg( "Back to the start, +{0} s", _config.DeathSeconds.ToString( "0" ) ) : /*lang*/ "Back to the start: the clock runs on", Icon = "favorite", Color = Red, Seconds = 4f } );
 	}
 
 	public override Vector3? OnPlayerRespawn( RustPlayer player )
@@ -1637,7 +1640,7 @@ public class RaidTraining : RustPlugin
 	public override bool? CanUseDoor( RustPlayer player, GameObject door )
 	{
 		if ( MatchOf( player ) == null ) return null;
-		Notify( player, "Locked: break it" );
+		Notify( player, /*lang*/ "Locked: break it" );
 		return false;
 	}
 

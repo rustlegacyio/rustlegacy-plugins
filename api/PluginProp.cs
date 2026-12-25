@@ -60,7 +60,9 @@ public sealed class PluginProp : Component, IRoomed
 
 	ModelRenderer _renderer;
 	Collider _collider;
-	string _look = "", _textSeen = "";
+	// values, not texts put together: a match or a map has hundreds of props, looked at every frame on every machine
+	(string, float)? _look;
+	(string, string, float)? _textSeen;
 	TextRenderer _text;
 	float _textMeters = 30f;
 	/// <summary>On this screen: worn by the one whose eyes it looks through, or by someone nobody sees.</summary>
@@ -136,11 +138,11 @@ public sealed class PluginProp : Component, IRoomed
 	const float SmokeStrength = 12f;
 
 	SoundHandle _loop;
-	string _loopKey = "";
+	(string, float)? _loopKey;
 
 	void Hum()
 	{
-		var key = $"{Loop} {LoopMeters}";
+		var key = (Loop, LoopMeters);
 		if ( key != _loopKey )
 		{
 			_loop?.Stop( 0.3f );
@@ -287,7 +289,7 @@ public sealed class PluginProp : Component, IRoomed
 				_collider.Flags |= ComponentFlags.NotNetworked;
 			}
 		}
-		var look = $"{Tint} {Size}";
+		var look = (Tint, Size);
 		if ( look == _look ) return;
 		_look = look;
 		_renderer.Tint = Color.TryParse( Tint ?? "", out var c ) ? c : Color.White;
@@ -388,7 +390,7 @@ public sealed class PluginProp : Component, IRoomed
 
 	void ShowText()
 	{
-		var seen = $"{Text}\t{TextLook}\t{Size}";
+		var seen = (Text, TextLook, Size);
 		if ( seen != _textSeen )
 		{
 			_textSeen = seen;
@@ -411,11 +413,11 @@ public sealed class PluginProp : Component, IRoomed
 			_text.Scale = Read( f[1] ) / 2.54f / 64f / MathF.Max( 0.05f, Size );
 		}
 		if ( !_text.IsValid() || !Scene.Camera.IsValid() ) return;
-		_text.Enabled = !_wornUnseen && Scene.Camera.WorldPosition.Distance( WorldPosition ) < _textMeters * 39.37f;
+		_text.Enabled = !_wornUnseen && !RustPlayer.HiddenByPlayer && Scene.Camera.WorldPosition.Distance( WorldPosition ) < _textMeters * 39.37f;
 	}
 
 	PluginFloat _float;
-	string _floatSeen = "";
+	(string, string, float, string, bool)? _floatSeen;
 	GameObject _item;
 	Vector3 _itemAt;
 
@@ -427,7 +429,7 @@ public sealed class PluginProp : Component, IRoomed
 	/// size of the item answers the aim (the host checks it too, dedicated servers included).</summary>
 	void ShowFloat()
 	{
-		var key = $"{Float}\t{Sign}\t{Size}\t{UseLabel}\t{_renderer.IsValid()}";
+		var key = (Float, Sign, Size, UseLabel, _renderer.IsValid());
 		if ( key != _floatSeen )
 		{
 			_floatSeen = key;
@@ -498,7 +500,7 @@ public sealed class PluginProp : Component, IRoomed
 	}
 
 	PluginSign _sign;
-	string _signSeen = "";
+	(string, string, float, bool)? _signSeen;
 	PluginSignPanel _signPanel;
 
 	/// <summary>A preview's own camera (<see cref="PluginPreviewView"/>); null: the player's.</summary>
@@ -535,7 +537,7 @@ public sealed class PluginProp : Component, IRoomed
 	/// <summary>Built once the model is there: the sign sits on its top or its front.</summary>
 	void ShowSign()
 	{
-		var key = $"{Sign}\t{Float}\t{Size}\t{_renderer.IsValid()}";
+		var key = (Sign, Float, Size, _renderer.IsValid());
 		if ( key != _signSeen )
 		{
 			_signSeen = key;

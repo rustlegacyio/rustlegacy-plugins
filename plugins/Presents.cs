@@ -50,8 +50,8 @@ public class Presents : RustPlugin
 		_config = LoadConfig<PresentsConfig>();
 		UsePackage( _config.Model );   // mounted now: players download it while they join
 		UsePackage( _config.Sound );
-		AddCommand( "presents", OnCommand, "Christmas presents on the island", false, "[spawn | clear]" );
-		AddTile( new PluginTile { Label = "Presents", Command = "/presents", Icon = "redeem", Category = "World", Description = "Christmas presents on the island" } );
+		AddCommand( "presents", OnCommand, /*lang*/ "Christmas presents on the island", false, "[spawn | clear]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Presents", Command = "/presents", Icon = "redeem", Category = "World", Description = /*lang*/ "Christmas presents on the island" } );
 		Fill();
 		Every( 1f, Check );
 		Every( _config.RefillMinutes * 60f, Fill );
@@ -101,24 +101,24 @@ public class Presents : RustPlugin
 			var loot = _config.Loot[Game.Random.Int( 0, _config.Loot.Count - 1 )];
 			var amount = Game.Random.Int( loot.Min, Math.Max( loot.Min, loot.Max ) );
 			var left = Give( p, loot.Item, amount );
-			if ( left > 0 && ItemImage( loot.Item ) != "" ) Give( SpawnLootBag( p.WorldPosition + Vector3.Up * 20f, "Present" ), loot.Item, left );
-			got.Add( $"{amount} x {loot.Item}" );
+			if ( left > 0 && ItemImage( loot.Item ) != "" ) Give( SpawnLootBag( p.WorldPosition + Vector3.Up * 20f, /*lang*/ "Present" ), loot.Item, left );
+			got.Add( Lang.Msg( "{0} x {1}", amount, Lang.Name( loot.Item ) ) );
 		}
-		Notify( p, new PluginNotice { Title = "Present", Text = $"{string.Join( ", ", got )}\n{_boxes.Count} left on the island", Icon = "redeem", Color = "#e8423a", Seconds = 6f } );
+		Notify( p, new PluginNotice { Title = /*lang*/ "Present", Text = Lang.Msg( "{0}\n{1} left on the island", Lang.List( got ), _boxes.Count ), Icon = "redeem", Color = "#e8423a", Seconds = 6f } );
 	}
 
 	void OnCommand( ChatCommand cmd )
 	{
 		var p = cmd.Player;
 		Prune();
-		if ( cmd.Arg( 0 ) == "spawn" && IsAdmin( p ) ) { Fill(); Reply( p, $"{_boxes.Count} presents on the island." ); return; }
+		if ( cmd.Arg( 0 ) == "spawn" && IsAdmin( p ) ) { Fill(); Reply( p, Lang.Msg( "{0} presents on the island.", _boxes.Count ) ); return; }
 		if ( cmd.Arg( 0 ) == "clear" && IsAdmin( p ) )
 		{
 			foreach ( var box in _boxes ) RemoveProp( box );
 			_boxes.Clear();
-			Reply( p, "Presents removed until the next refill." );
+			Reply( p, /*lang*/ "Presents removed until the next refill." );
 			return;
 		}
-		Reply( p, _boxes.Count == 0 ? "No presents left: more come soon." : $"Presents on the island: {_boxes.Count}. Walk onto one to open it." );
+		Reply( p, _boxes.Count == 0 ? /*lang*/ "No presents left: more come soon." : Lang.Msg( "Presents on the island: {0}. Walk onto one to open it.", _boxes.Count ) );
 	}
 }

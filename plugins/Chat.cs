@@ -25,8 +25,8 @@ public class ChatConfig
 {
 	public List<ChatTag> Tags { get; set; } = new List<ChatTag>
 	{
-		new ChatTag { Group = "admin", Text = "[Admin]", Color = "#ff5a3c" },
-		new ChatTag { Group = "vip", Text = "[VIP]", Color = "#ffd200", Icon = "star" },
+		new ChatTag { Group = "admin", Text = /*lang*/ "[Admin]", Color = "#ff5a3c" },
+		new ChatTag { Group = "vip", Text = /*lang*/ "[VIP]", Color = "#ffd200", Icon = "star" },
 	};
 	public List<string> BannedWords { get; set; } = new List<string>();
 }
@@ -46,8 +46,8 @@ public class Chat : RustPlugin
 	{
 		_config = LoadConfig<ChatConfig>();
 		_data = LoadData<ChatData>();
-		AddCommand( "mute", OnMute, "Mute a player in the public chat", true, "<player> [minutes]" );
-		AddCommand( "unmute", OnUnmute, "Let a muted player talk again", true, "<player>" );
+		AddCommand( "mute", OnMute, /*lang*/ "Mute a player in the public chat", true, "<player> [minutes]" );
+		AddCommand( "unmute", OnUnmute, /*lang*/ "Let a muted player talk again", true, "<player>" );
 		foreach ( var p in Players ) Tag( p );
 		Every( 30f, () => { foreach ( var p in Players ) Tag( p ); } );   // a player put in a group gets their tag
 		AddEmojis( "emojis" );
@@ -76,7 +76,7 @@ public class Chat : RustPlugin
 		long until = 0;
 		if ( _data.Muted.TryGetValue( player.SteamId, out until ) && until > Now() )
 		{
-			Reply( player, $"You are muted for {(until - Now() + 59) / 60} more min." );
+			Reply( player, Lang.Msg( "You are muted for {0} more min.", (until - Now() + 59) / 60 ) );
 			return "";
 		}
 		return Filter( message );
@@ -108,24 +108,24 @@ public class Chat : RustPlugin
 		string last = words.Count > 1 ? words[words.Count - 1] : "";
 		if ( int.TryParse( last, out minutes ) ) words.RemoveAt( words.Count - 1 );
 		else minutes = 60;
-		if ( words.Count == 0 ) { Reply( cmd.Player, "Usage: /mute <player> [minutes]" ); return; }
+		if ( words.Count == 0 ) { Reply( cmd.Player, /*lang*/ "Usage: /mute <player> [minutes]" ); return; }
 		var target = FindPlayer( string.Join( " ", words ) );
-		if ( target == null ) { Reply( cmd.Player, "No such player online: their name or SteamID." ); return; }
-		if ( target != cmd.Player && IsAdmin( target ) && !AdminMenu.IsOwnerConnection( cmd.Player.Network.Owner ) ) { Reply( cmd.Player, "Admins are out of reach." ); return; }
+		if ( target == null ) { Reply( cmd.Player, /*lang*/ "No such player online: their name or SteamID." ); return; }
+		if ( target != cmd.Player && IsAdmin( target ) && !AdminMenu.IsOwnerConnection( cmd.Player.Network.Owner ) ) { Reply( cmd.Player, /*lang*/ "Admins are out of reach." ); return; }
 		_data.Muted[target.SteamId] = Now() + Math.Max( 1, minutes ) * 60L;
 		SaveData( _data );
-		Reply( cmd.Player, $"{target.DisplayName} is muted for {Math.Max( 1, minutes )} min." );
-		Reply( target, $"An admin muted you for {Math.Max( 1, minutes )} min." );
+		Reply( cmd.Player, Lang.Msg( "{0} is muted for {1} min.", target.DisplayName, Math.Max( 1, minutes ) ) );
+		Reply( target, Lang.Msg( "An admin muted you for {0} min.", Math.Max( 1, minutes ) ) );
 	}
 
 	void OnUnmute( ChatCommand cmd )
 	{
 		var who = string.Join( " ", cmd.Args );
 		var target = who != "" ? FindPlayer( who ) : null;
-		if ( !_data.Muted.Remove( target != null ? target.SteamId : who ) ) { Reply( cmd.Player, $"Usage: /unmute <player or SteamID>. {StillMuted()}" ); return; }
+		if ( !_data.Muted.Remove( target != null ? target.SteamId : who ) ) { Reply( cmd.Player, Lang.Msg( "Usage: /unmute <player or SteamID>. {0}", Lang.Phrase( StillMuted() ) ) ); return; }
 		SaveData( _data );
-		Reply( cmd.Player, $"{(target != null ? target.DisplayName : who)} can talk again." );
-		if ( target != null ) Reply( target, "You can talk again." );
+		Reply( cmd.Player, Lang.Msg( "{0} can talk again.", target != null ? target.DisplayName : who ) );
+		if ( target != null ) Reply( target, /*lang*/ "You can talk again." );
 	}
 
 	/// <summary>A muted player who left has only their SteamID.</summary>
@@ -138,6 +138,6 @@ public class Chat : RustPlugin
 			var online = FindPlayer( id );
 			names.Add( online != null ? online.DisplayName : id );
 		}
-		return names.Count == 0 ? "Nobody is muted." : $"Muted: {string.Join( ", ", names )}.";
+		return names.Count == 0 ? /*lang*/ "Nobody is muted." : Lang.Msg( "Muted: {0}.", string.Join( ", ", names ) );
 	}
 }

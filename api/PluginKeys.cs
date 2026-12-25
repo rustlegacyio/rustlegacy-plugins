@@ -50,6 +50,15 @@ public static class PluginKeys
 		return _keys.GetValueOrDefault( id ?? "" ) ?? "";
 	}
 
+	/// <summary>"{key:menu}" and "{key:id}" in a plugin's text, as this player set them; "?": they have none for it yet.</summary>
+	internal static string Fill( string text )
+	{
+		if ( text?.Contains( "{key:" ) != true ) return text;
+		text = text.Replace( "{key:menu}", PluginNoticePanel.KeyName( "PluginMenu" ) ?? "?" );
+		foreach ( var bind in All ) text = text.Replace( $"{{key:{bind.Id[(bind.Id.IndexOf( '.' ) + 1)..]}}}", KeyOf( bind.Id ) is { Length: > 0 } key ? key : "?" );
+		return text;
+	}
+
 	static bool Free => !ChatBox.IsTyping && !PauseMenu.IsPaused && InputFocus.Current is not TextEntry && _capturing is null;
 
 	internal static IEnumerable<PluginKeyBind> All => (RustPlayer.Local?.PluginOwnKeys.Select( PluginKeyBind.Parse ) ?? [])

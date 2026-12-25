@@ -318,7 +318,7 @@ Hunt bandits to become a hero, or kill unarmed players and end up a Warlord. You
 <a href="plugins/RaidBlock.cs"><img src=".github/assets/screenshots/RaidBlock.jpg" alt="RaidBlock"></a>
 
 ### 🚨 [RaidBlock](plugins/RaidBlock.cs)
-Nobody teleports, shops or takes a kit near a raid for 5 minutes, and the owner gets an alert. Optional raid hours and raids per day.<br>
+Nobody teleports, shops, opens a case or takes a kit near a raid for 5 minutes, and the owner gets an alert. Optional raid hours and raids per day.<br>
 <code>/raid</code>
 </td>
 <td valign="top">
@@ -630,8 +630,7 @@ Everyone can fly, and stays in the air after a respawn. Can be kept to admins.<b
 <a href="plugins/ReservedSlots.cs"><img src=".github/assets/screenshots/ReservedSlots.jpg" alt="ReservedSlots"></a>
 
 ### 🎟️ [ReservedSlots](plugins/ReservedSlots.cs)
-The last slots of the server are kept for VIPs and admins: everyone else is refused with a message when only those are
-left.<br>
+VIPs go first in the queue of a full server. Without a queue, its last slots are kept for them.<br>
 <code>reservedslots.use</code> permission
 </td>
 <td valign="top">

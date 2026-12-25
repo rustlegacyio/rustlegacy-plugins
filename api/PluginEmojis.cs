@@ -91,23 +91,28 @@ public static class PluginEmojis
 		PluginHost.SyncSoon();
 	}
 
-	/// <summary>The pictures a player's machine asks for, by name, as many as fit in a batch: it asks again for the others. Size 0: no such picture.</summary>
-	internal static void Send( RustPlayer player, string names )
+	/// <summary>The pictures a player's machine asks for, by name, as many as fit in a batch: it asks again for the others. Size 0: no such picture.
+	/// Three times each at most (<paramref name="given"/>): a modified client could have them sent without end.</summary>
+	internal static void Send( RustPlayer player, string names, Dictionary<string, int> given )
 	{
 		var lines = new List<string>();
 		var bytes = new List<byte>();
 		foreach ( var name in names.Split( ' ', StringSplitOptions.RemoveEmptyEntries ).Take( MaxNames ) )
 		{
 			var picture = Array.Empty<byte>();
+			var times = given.GetValueOrDefault( name );
+			if ( times >= 3 ) continue;
 			if ( _all.GetValueOrDefault( name ) is { File: { } file } )
 			{
 				try { if ( FileSystem.Data.FileSize( file ) <= MaxBytes ) picture = FileSystem.Data.ReadAllBytes( file ).ToArray(); }
 				catch ( Exception e ) { Log.Warning( $"[Plugins] emoji {file}: {e.Message}" ); }
 			}
 			if ( bytes.Count > 0 && bytes.Count + picture.Length > MaxBatch ) break;
+			if ( _all.ContainsKey( name ) ) given[name] = times + 1;
 			lines.Add( $"{name}\t{picture.Length}" );
 			bytes.AddRange( picture );
 		}
+		if ( lines.Count == 0 ) return;
 		player.ReceiveEmojis( string.Join( '\n', lines ), bytes.ToArray() );
 	}
 

@@ -72,8 +72,6 @@ public class LevelsSkill
 	public string Title { get; set; } = "";
 	public string Icon { get; set; } = "";
 	public int PerRank { get; set; }
-	/// <summary>{0}: PerRank times the rank.</summary>
-	public string Text { get; set; } = "";
 }
 
 /// <summary>What a player's XP bar shows: gains add up while it is on screen.</summary>
@@ -89,7 +87,7 @@ public class Levels : RustPlugin
 	const string Accent = "#ccff00";
 	const int MaxRank = 5;
 
-	public override string Description => "Levels earned by gathering, crafting, hunting and fighting, and skill points to spend. /skills";
+	public override string Description => /*lang*/ "Levels earned by gathering, crafting, hunting and fighting, and skill points to spend. /skills";
 
 	LevelsConfig _config;
 	LevelsData _data;
@@ -107,7 +105,7 @@ public class Levels : RustPlugin
 	/// <summary>SteamID → the speed Runner last set.</summary>
 	readonly Dictionary<string, float> _speed = new Dictionary<string, float>();
 
-	public override string TileNote( RustPlayer player ) => Points( Of( player ) ) > 0 ? $"{Points( Of( player ) )} to spend" : $"Level {Of( player ).Level}";
+	public override string TileNote( RustPlayer player ) => Points( Of( player ) ) > 0 ? Lang.Msg( "{0} to spend", Points( Of( player ) ) ) : Lang.Msg( "Level {0}", Of( player ).Level );
 
 	public override void OnLoaded()
 	{
@@ -115,16 +113,16 @@ public class Levels : RustPlugin
 		_config.XpPerLevel = Math.Max( 1, _config.XpPerLevel );
 		_config.MaxLevel = Math.Max( 2, _config.MaxLevel );
 		_data = LoadData<LevelsData>();
-		AddSkill( "lumberjack", "Lumberjack", "forest", 10, "+{0}% wood" );
-		AddSkill( "miner", "Miner", "terrain", 10, "+{0}% ore and stones" );
-		AddSkill( "hunter", "Hunter", "pets", 10, "+{0}% from carcasses" );
-		AddSkill( "runner", "Runner", "directions_run", 3, "+{0}% speed" );
-		AddSkill( "skin", "Tough skin", "shield", 3, "-{0}% damage from animals and zombies" );
-		AddSkill( "medic", "Medic", "healing", 2, "+{0} health from a bandage or a medkit" );
-		AddSkill( "scavenger", "Scavenger", "inventory_2", 4, "{0}% chance of an extra find in a crate" );
-		AddCommand( "skills", OnSkills, "Your level and skills", false, "[top | earn]" );
-		AddCommand( "level", OnSkills, "Your level and skills" );
-		AddTile( new PluginTile { Label = "Skills", Command = "/skills", Icon = "trending_up", Category = "Money", Description = "Your level and skills" } );
+		AddSkill( "lumberjack", /*lang*/ "Lumberjack", "forest", 10 );
+		AddSkill( "miner", /*lang*/ "Miner", "terrain", 10 );
+		AddSkill( "hunter", /*lang*/ "Hunter", "pets", 10 );
+		AddSkill( "runner", /*lang*/ "Runner", "directions_run", 3 );
+		AddSkill( "skin", /*lang*/ "Tough skin", "shield", 3 );
+		AddSkill( "medic", /*lang*/ "Medic", "healing", 2 );
+		AddSkill( "scavenger", /*lang*/ "Scavenger", "inventory_2", 4 );
+		AddCommand( "skills", OnSkills, /*lang*/ "Your level and skills", false, "[top | earn]" );
+		AddCommand( "level", OnSkills, /*lang*/ "Your level and skills" );
+		AddTile( new PluginTile { Label = /*lang*/ "Skills", Command = "/skills", Icon = "trending_up", Category = "Money", Description = /*lang*/ "Your level and skills" } );
 		foreach ( var p in Players ) Welcome( p );
 		Every( 1f, ShowBars );
 		Every( 5f, RunAll );
@@ -132,8 +130,21 @@ public class Levels : RustPlugin
 		Every( 600f, Forget );
 	}
 
-	void AddSkill( string id, string title, string icon, int perRank, string text ) =>
-		_skills.Add( new LevelsSkill { Id = id, Title = title, Icon = icon, PerRank = perRank, Text = text } );
+	void AddSkill( string id, string title, string icon, int perRank ) =>
+		_skills.Add( new LevelsSkill { Id = id, Title = title, Icon = icon, PerRank = perRank } );
+
+	/// <summary>What a skill gives at this rank.</summary>
+	string Gives( LevelsSkill skill, int rank )
+	{
+		var n = rank * skill.PerRank;
+		if ( skill.Id == "lumberjack" ) return Lang.Msg( "+{0}% wood", n );
+		if ( skill.Id == "miner" ) return Lang.Msg( "+{0}% ore and stones", n );
+		if ( skill.Id == "hunter" ) return Lang.Msg( "+{0}% from carcasses", n );
+		if ( skill.Id == "runner" ) return Lang.Msg( "+{0}% speed", n );
+		if ( skill.Id == "skin" ) return Lang.Msg( "-{0}% damage from animals and zombies", n );
+		if ( skill.Id == "medic" ) return Lang.Msg( "+{0} health from a bandage or a medkit", n );
+		return Lang.Msg( "{0}% chance of an extra find in a crate", n );
+	}
 
 	public override void OnUnloaded() => Save();
 
@@ -209,7 +220,7 @@ public class Levels : RustPlugin
 		if ( d.Level == before ) return;
 		Tag( p );
 		var points = Points( d );
-		Notify( p, new PluginNotice { Id = "level", Title = $"Level {d.Level}", Text = points == 0 ? "" : $"{points} skill point{(points == 1 ? "" : "s")} to spend", Accept = points == 0 ? "" : "/skills", AcceptText = "Skills", RefuseText = "Not now",
+		Notify( p, new PluginNotice { Id = "level", Title = Lang.Msg( "Level {0}", d.Level ), Text = points == 0 ? "" : points == 1 ? Lang.Msg( "{0} skill point to spend", points ) : Lang.Msg( "{0} skill points to spend", points ), Accept = points == 0 ? "" : "/skills", AcceptText = /*lang*/ "Skills", RefuseText = /*lang*/ "Not now",
 			Icon = "military_tech", Color = Accent, Seconds = 7, Sound = "plugin_level" } );
 	}
 
@@ -242,7 +253,7 @@ public class Levels : RustPlugin
 		SetHud( p, "xp", new PluginHudBlock
 		{
 			X = 50, Y = 88, Look = "pill", Color = Accent, Bar = d.Level >= _config.MaxLevel ? 1f : d.Xp / Needed( d ),
-			Text = $"<color={Accent}>Lv {d.Level}</color>" + (gained >= 1f ? $"   +{(int)gained:#,0} XP" : ""),
+			Text = gained >= 1f ? Lang.Msg( "<color={0}>Lv {1}</color>   +{2} XP", Accent, d.Level, $"{(int)gained:#,0}" ) : Lang.Msg( "<color={0}>Lv {1}</color>", Accent, d.Level ),
 			TextCss = "font-size: 15px", BarCss = "width: 170px; height: 3px; border-width: 0px",
 		} );
 	}
@@ -293,7 +304,7 @@ public class Levels : RustPlugin
 		var lost = d.Xp * Math.Clamp( _config.DeathLoss, 0f, 1f );
 		d.Xp -= lost;
 		_dirty = true;
-		if ( lost >= 1f ) Reply( player, $"This death cost you <color=#ff7a6b>{(int)lost:#,0} XP</color>." );
+		if ( lost >= 1f ) Reply( player, Lang.Msg( "This death cost you <color=#ff7a6b>{0} XP</color>.", $"{(int)lost:#,0}" ) );
 
 		var killer = info.Attacker != null ? info.Attacker.Components.GetInAncestorsOrSelf<RustPlayer>() : null;
 		if ( killer == null || killer == player || player.LifeSeconds < 120f || Playing( killer ) != "" ) return;   // a fresh spawn is no prize
@@ -363,7 +374,7 @@ public class Levels : RustPlugin
 		var find = _config.Finds[Game.Random.Int( 0, _config.Finds.Count - 1 )];
 		var found = find.Amount - Give( player, find.Item, find.Amount );
 		if ( found > 0 )
-			Notify( player, new PluginNotice { Title = "Scavenger", Text = $"You also found {found} x {find.Item}", Icon = find.Item, Color = Accent, Seconds = 4 } );
+			Notify( player, new PluginNotice { Title = /*lang*/ "Scavenger", Text = Lang.Msg( "You also found {0} x {1}", found, Lang.Name( find.Item ) ), Icon = find.Item, Color = Accent, Seconds = 4 } );
 		return null;
 	}
 
@@ -384,7 +395,7 @@ public class Levels : RustPlugin
 			int.TryParse( cmd.Arg( 2 ), out amount );
 			if ( target == null || amount < 1 || amount > 1000000 ) { Reply( p, "/skills xp <player> <1 to 1000000>" ); return; }
 			AddXp( target, amount );
-			Reply( p, $"{target.DisplayName} is level <b>{Of( target ).Level}</b>." );
+			Reply( p, Lang.Msg( "{0} is level <b>{1}</b>.", target.DisplayName, Of( target ).Level ) );
 		}
 		else Skills( p );
 	}
@@ -392,13 +403,13 @@ public class Levels : RustPlugin
 	PluginMenu Window( RustPlayer p, string tab )
 	{
 		var d = Of( p );
-		var menu = new PluginMenu { Title = "Skills", Icon = "trending_up", Color = Accent, Wide = true, KeepOpen = true };
-		menu.Tabs.Add( new PluginMenuButton { Label = "Skills", Icon = "bolt", Command = "/skills", Selected = tab == "skills" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Top players", Icon = "leaderboard", Command = "/skills top", Selected = tab == "top" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "How to earn", Icon = "school", Command = "/skills earn", Selected = tab == "earn" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Level", Value = d.Level.ToString(), Icon = "military_tech" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "XP to the next level", Value = d.Level >= _config.MaxLevel ? "Max" : $"{(int)d.Xp:#,0} / {(int)Needed( d ):#,0}", Icon = "trending_up" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Skill points", Value = Points( d ).ToString(), Icon = "bolt", Color = Points( d ) > 0 ? "#ccff00" : "" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Skills", Icon = "trending_up", Color = Accent, Wide = true, KeepOpen = true };
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Skills", Icon = "bolt", Command = "/skills", Selected = tab == "skills" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Top players", Icon = "leaderboard", Command = "/skills top", Selected = tab == "top" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "How to earn", Icon = "school", Command = "/skills earn", Selected = tab == "earn" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Level", Value = d.Level.ToString(), Icon = "military_tech" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "XP to the next level", Value = d.Level >= _config.MaxLevel ? /*lang*/ "Max" : $"{(int)d.Xp:#,0} / {(int)Needed( d ):#,0}", Icon = "trending_up" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Skill points", Value = Points( d ).ToString(), Icon = "bolt", Color = Points( d ) > 0 ? "#ccff00" : "" } );
 		return menu;
 	}
 
@@ -415,25 +426,25 @@ public class Levels : RustPlugin
 		{
 			var rank = Rank( d, skill.Id );
 			if ( rank > 0 ) spent = true;
-			var now = skill.Text.Replace( "{0}", (rank * skill.PerRank).ToString() );
-			var next = skill.Text.Replace( "{0}", ((rank + 1) * skill.PerRank).ToString() );
+			var now = Gives( skill, rank );
+			var next = Gives( skill, rank + 1 );
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Label = $"<b>{skill.Title}</b>",
-				Description = rank == 0 ? $"Next: {next}" : rank >= MaxRank ? now : $"{now}   <color=#8a8a8a>next: {next}</color>",
+				Label = Lang.Msg( "<b>{0}</b>", Lang.Phrase( skill.Title ) ),
+				Description = rank == 0 ? Lang.Msg( "Next: {0}", next ) : rank >= MaxRank ? now : Lang.Msg( "{0}   <color=#8a8a8a>next: {1}</color>", now, next ),
 				Note = $"{rank} / {MaxRank}",
 				Icon = skill.Icon,
 				Bar = (float)rank / MaxRank,
 				Command = rank >= MaxRank || points == 0 ? "" : $"/skills up {skill.Id}",   // no point: a list to read
-				Tooltip = rank >= MaxRank ? "Highest rank" : points == 0 ? "No point left: level up" : "Spend 1 point",
+				Tooltip = rank >= MaxRank ? /*lang*/ "Highest rank" : points == 0 ? /*lang*/ "No point left: level up" : /*lang*/ "Spend 1 point",
 			} );
 		}
 		if ( spent )
-			menu.Buttons.Add( new PluginMenuButton { Label = "Take back all my points", Icon = "restart_alt", Color = "#ff7a6b", Group = "Reset", Command = "/skills reset",
-				Wait = d.ResetDay == Now() / 86400 ? 86400 - Now() % 86400 : 0, Tooltip = "Free, once a day" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Take back all my points", Icon = "restart_alt", Color = "#ff7a6b", Group = /*lang*/ "Start over", Command = "/skills reset",
+				Wait = d.ResetDay == Now() / 86400 ? 86400 - Now() % 86400 : 0, Tooltip = /*lang*/ "Free, once a day" } );
 		var full = true;
 		foreach ( var skill in _skills ) if ( Rank( d, skill.Id ) < MaxRank ) full = false;
-		menu.Footer = full ? "Every skill is at its highest rank." : points > 0 ? "Click a skill to spend a point." : "Each level gives a point.";
+		menu.Footer = full ? /*lang*/ "Every skill is at its highest rank." : points > 0 ? /*lang*/ "Click a skill to spend a point." : /*lang*/ "Each level gives a point.";
 		ShowMenu( p, menu );
 	}
 
@@ -446,7 +457,7 @@ public class Levels : RustPlugin
 			d.Skills[id] = Rank( d, id ) + 1;
 			_dirty = true;
 			Run( p );
-			Notify( p, new PluginNotice { Id = "up", Title = skill.Title, Text = skill.Text.Replace( "{0}", (d.Skills[id] * skill.PerRank).ToString() ), Icon = skill.Icon, Color = Accent, Seconds = 3, Sound = "plugin_coin" } );
+			Notify( p, new PluginNotice { Id = "up", Title = skill.Title, Text = Gives( skill, d.Skills[id] ), Icon = skill.Icon, Color = Accent, Seconds = 3, Sound = "plugin_coin" } );
 		}
 		Skills( p );
 	}
@@ -480,7 +491,7 @@ public class Levels : RustPlugin
 			var d = _data.Players[id];
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Label = $"<b>#{i + 1}</b>  {d.Name}", Description = $"{(int)d.Xp:#,0} XP in this level", Note = $"Level {d.Level}", Selected = id == p.SteamId,
+				Label = $"<b>#{i + 1}</b>  {d.Name}", Description = Lang.Msg( "{0} XP in this level", $"{(int)d.Xp:#,0}" ), Note = Lang.Msg( "Level {0}", d.Level ), Selected = id == p.SteamId,
 				Bar = d.Level >= _config.MaxLevel ? 1f : d.Xp / Needed( d ), Color = i == 0 ? "#ffd700" : i == 1 ? "#c0c0c0" : i == 2 ? "#cd7f32" : "",
 			} );
 		}
@@ -490,19 +501,22 @@ public class Levels : RustPlugin
 	void Earn( RustPlayer p )
 	{
 		var menu = Window( p, "earn" );
-		Line( menu, "Gathering", "Wood, ore, stones, carcasses", "forest", _config.GatherXpPer100, " per 100" );
-		Line( menu, "Crafting", "Long recipes are worth more", "construction", _config.CraftXpPerMinute, " per minute" );
-		Line( menu, "Small game", "Chickens, rabbits, boars, stags", "pets", _config.SmallAnimalXp, "" );
-		Line( menu, "Predators", "Wolves, bears, mutants", "pets", _config.PredatorXp, "" );
-		Line( menu, "Zombies", "Every kind of them", "coronavirus", _config.ZombieXp, "" );
-		Line( menu, "AI survivors", "The ones who roam the island", "smart_toy", _config.SurvivorXp, "" );
-		Line( menu, "Players", $"The same one again after {_config.SameVictimMinutes:0} min", "my_location", _config.PlayerXp, "" );
-		menu.Footer = $"A death costs {_config.DeathLoss * 100f:0}% of the XP of your level under way, never a level.";
+		Line( menu, /*lang*/ "Gathering", /*lang*/ "Wood, ore, stones, carcasses", "forest", _config.GatherXpPer100, "100" );
+		Line( menu, /*lang*/ "Crafting", /*lang*/ "Long recipes are worth more", "construction", _config.CraftXpPerMinute, "minute" );
+		Line( menu, /*lang*/ "Small game", /*lang*/ "Chickens, rabbits, boars, stags", "pets", _config.SmallAnimalXp, "" );
+		Line( menu, /*lang*/ "Predators", /*lang*/ "Wolves, bears, mutants", "pets", _config.PredatorXp, "" );
+		Line( menu, /*lang*/ "Zombies", /*lang*/ "Every kind of them", "coronavirus", _config.ZombieXp, "" );
+		Line( menu, /*lang*/ "AI survivors", /*lang*/ "The ones who roam the island", "smart_toy", _config.SurvivorXp, "" );
+		Line( menu, /*lang*/ "Players", Lang.Msg( "The same one again after {0} min", $"{_config.SameVictimMinutes:0}" ), "my_location", _config.PlayerXp, "" );
+		menu.Footer = Lang.Msg( "A death costs {0}% of the XP of your level under way, never a level.", $"{_config.DeathLoss * 100f:0}" );
 		ShowMenu( p, menu );
 	}
 
+	/// <summary><paramref name="per"/>: "100" units, a "minute", or "" for each.</summary>
 	void Line( PluginMenu menu, string label, string text, string icon, float xp, string per )
 	{
-		if ( xp > 0f ) menu.Buttons.Add( new PluginMenuButton { Label = $"<b>{label}</b>", Description = text, Icon = icon, Note = $"+{xp:0.#} XP{per}" } );
+		var n = $"{xp:0.#}";
+		if ( xp > 0f ) menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "<b>{0}</b>", Lang.Phrase( label ) ), Description = text, Icon = icon,
+			Note = per == "100" ? Lang.Msg( "+{0} XP per 100", n ) : per == "minute" ? Lang.Msg( "+{0} XP per minute", n ) : Lang.Msg( "+{0} XP", n ) } );
 	}
 }

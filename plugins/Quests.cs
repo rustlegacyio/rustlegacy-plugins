@@ -44,16 +44,16 @@ public class QuestsConfig
 	public float SameVictimMinutes { get; set; } = 30f;
 	public List<QuestsQuest> Quests { get; set; } = new List<QuestsQuest>
 	{
-		Q( "wolves", "Wolf pack", "Kill 15 wolves", "pets", "kill", "Wolf,Mutant Wolf", 15, 150, "9mm Ammo", 60, "Large Medkit", 1 ),
-		Q( "bears", "Bear hunt", "Kill 5 bears", "pets", "kill", "Bear,Mutant Bear", 5, 150, "Shotgun Shells", 30, "Leather", 20 ),
-		Q( "monsters", "Rad town cleaner", "Kill 10 zombies or mutants", "coronavirus", "kill", "zombie,mutant", 10, 200, "556 Ammo", 50, "Anti-Radiation Pills", 5 ),
-		Q( "survivors", "Trouble on the road", "Kill 5 AI survivors", "smart_toy", "kill", "survivor", 5, 200, "P250", 1, "9mm Ammo", 40 ),
-		Q( "wood", "Lumber order", "Gather 2,000 wood", "Wood", "gather", "Wood", 2000, 120, "Low Quality Metal", 15, "", 0 ),
-		Q( "metal", "Metal order", "Gather 1,000 metal ore", "Metal Ore", "gather", "Metal Ore", 1000, 150, "Low Quality Metal", 25, "", 0 ),
-		Q( "sulfur", "Sulfur order", "Gather 1,000 sulfur ore", "Sulfur Ore", "gather", "Sulfur Ore", 1000, 200, "Gunpowder", 150, "", 0 ),
-		Q( "ammo", "Ammo order", "Craft 250 rounds of 9mm or 556", "9mm Ammo", "craft", "9mm Ammo,556 Ammo", 250, 150, "Low Quality Metal", 20, "", 0 ),
-		Q( "crates", "Scavenger", "Open 15 crates", "inventory_2", "loot", "", 15, 120, "Research Kit 1", 1, "", 0 ),
-		Q( "players", "Gun for hire", "Kill 3 players", "my_location", "player", "", 3, 300, "556 Ammo", 100, "Kevlar Vest", 1 ),
+		Q( "wolves", /*lang*/ "Wolf pack", /*lang*/ "Kill 15 wolves", "pets", "kill", "Wolf,Mutant Wolf", 15, 150, "9mm Ammo", 60, "Large Medkit", 1 ),
+		Q( "bears", /*lang*/ "Bear hunt", /*lang*/ "Kill 5 bears", "pets", "kill", "Bear,Mutant Bear", 5, 150, "Shotgun Shells", 30, "Leather", 20 ),
+		Q( "monsters", /*lang*/ "Rad town cleaner", /*lang*/ "Kill 10 zombies or mutants", "coronavirus", "kill", "zombie,mutant", 10, 200, "556 Ammo", 50, "Anti-Radiation Pills", 5 ),
+		Q( "survivors", /*lang*/ "Trouble on the road", /*lang*/ "Kill 5 AI survivors", "smart_toy", "kill", "survivor", 5, 200, "P250", 1, "9mm Ammo", 40 ),
+		Q( "wood", /*lang*/ "Lumber order", /*lang*/ "Gather 2,000 wood", "Wood", "gather", "Wood", 2000, 120, "Low Quality Metal", 15, "", 0 ),
+		Q( "metal", /*lang*/ "Metal order", /*lang*/ "Gather 1,000 metal ore", "Metal Ore", "gather", "Metal Ore", 1000, 150, "Low Quality Metal", 25, "", 0 ),
+		Q( "sulfur", /*lang*/ "Sulfur order", /*lang*/ "Gather 1,000 sulfur ore", "Sulfur Ore", "gather", "Sulfur Ore", 1000, 200, "Gunpowder", 150, "", 0 ),
+		Q( "ammo", /*lang*/ "Ammo order", /*lang*/ "Craft 250 rounds of 9mm or 556", "9mm Ammo", "craft", "9mm Ammo,556 Ammo", 250, 150, "Low Quality Metal", 20, "", 0 ),
+		Q( "crates", /*lang*/ "Scavenger", /*lang*/ "Open 15 crates", "inventory_2", "loot", "", 15, 120, "Research Kit 1", 1, "", 0 ),
+		Q( "players", /*lang*/ "Gun for hire", /*lang*/ "Kill 3 players", "my_location", "player", "", 3, 300, "556 Ammo", 100, "Kevlar Vest", 1 ),
 	};
 	/// <summary>Rewards of the days in a row, the first one first.</summary>
 	public List<QuestsItem> Daily { get; set; } = new List<QuestsItem>
@@ -94,7 +94,7 @@ public class Quests : RustPlugin
 	const string Gold = "#ffc247";
 	const string Green = "#9be15d";
 
-	public override string Description => "Quests with rewards and a daily gift that grows over 7 days in a row. /quests";
+	public override string Description => /*lang*/ "Quests with rewards and a daily gift that grows over 7 days in a row. /quests";
 
 	QuestsConfig _config;
 	QuestsData _data;
@@ -107,16 +107,16 @@ public class Quests : RustPlugin
 	public override string TileNote( RustPlayer player )
 	{
 		var d = Of( player );
-		foreach ( var quest in _config.Quests ) if ( d.Active.ContainsKey( quest.Id ) && d.Active[quest.Id] >= quest.Count ) return "Reward ready";
-		return DailyReady( d ) ? "Daily reward" : "";
+		foreach ( var quest in _config.Quests ) if ( d.Active.ContainsKey( quest.Id ) && d.Active[quest.Id] >= quest.Count ) return /*lang*/ "Reward ready";
+		return DailyReady( d ) ? /*lang*/ "Daily reward" : "";
 	}
 
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<QuestsConfig>();
 		_data = LoadData<QuestsData>();
-		AddCommand( "quests", OnQuests, "Quests and the daily reward", false, "[daily]" );
-		AddTile( new PluginTile { Label = "Quests", Command = "/quests", Icon = "assignment", Category = "Money", Description = "Quests and the daily reward" } );
+		AddCommand( "quests", OnQuests, /*lang*/ "Quests and the daily reward", false, "[daily]" );
+		AddTile( new PluginTile { Label = /*lang*/ "Quests", Command = "/quests", Icon = "assignment", Category = "Money", Description = /*lang*/ "Quests and the daily reward" } );
 		Every( 30f, Save );
 		Every( 600f, Forget );
 	}
@@ -143,7 +143,7 @@ public class Quests : RustPlugin
 	void Remind( RustPlayer p )
 	{
 		if ( !p.IsValid() || !DailyReady( Of( p ) ) ) return;
-		Notify( p, new PluginNotice { Title = "Daily reward", Text = $"Day {NextDay( Of( p ) )}: {Line( _config.Daily[NextDay( Of( p ) ) - 1] )}", Accept = "/quests gift quiet", AcceptText = "Take it", RefuseText = "Not now", Icon = "redeem", Color = Gold, Seconds = 12, Sound = "plugin_coin" } );
+		Notify( p, new PluginNotice { Title = /*lang*/ "Daily reward", Text = Lang.Msg( "Day {0}: {1}", NextDay( Of( p ) ), Line( _config.Daily[NextDay( Of( p ) ) - 1] ) ), Accept = "/quests gift quiet", AcceptText = /*lang*/ "Take it", RefuseText = /*lang*/ "Not now", Icon = "redeem", Color = Gold, Seconds = 12, Sound = "plugin_coin" } );
 	}
 
 	QuestsPlayer Of( RustPlayer p )
@@ -189,7 +189,7 @@ public class Quests : RustPlugin
 			d.Active[quest.Id] = now;
 			_dirty = true;
 			if ( now >= quest.Count )
-				Notify( p, new PluginNotice { Id = quest.Id, Title = quest.Title, Text = "Done, a reward is waiting", Accept = $"/quests claim {quest.Id} quiet", AcceptText = "Take it", RefuseText = "Later", Icon = "check_circle", Color = Green, Seconds = 15, Sound = "plugin_level" } );
+				Notify( p, new PluginNotice { Id = quest.Id, Title = quest.Title, Text = /*lang*/ "Done, a reward is waiting", Accept = $"/quests claim {quest.Id} quiet", AcceptText = /*lang*/ "Take it", RefuseText = /*lang*/ "Later", Icon = "check_circle", Color = Green, Seconds = 15, Sound = "plugin_level" } );
 			else if ( quest.Count <= 20 || before * 4L / quest.Count != now * 4L / quest.Count )   // each kill, each quarter of a long one
 				Notify( p, new PluginNotice { Id = quest.Id, Title = quest.Title, Text = $"{now:#,0} / {quest.Count:#,0}", Icon = quest.Icon, Color = Gold, Seconds = 4 } );
 		}
@@ -274,23 +274,24 @@ public class Quests : RustPlugin
 	PluginMenu Window( RustPlayer p, string tab )
 	{
 		var d = Of( p );
-		var menu = new PluginMenu { Title = "Quests", Icon = "assignment", Color = Gold, Wide = true, KeepOpen = true };
-		menu.Tabs.Add( new PluginMenuButton { Label = "Quests", Icon = "assignment", Command = "/quests", Selected = tab == "quests" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Daily", Icon = "redeem", Command = "/quests daily", Selected = tab == "daily", Tooltip = DailyReady( d ) ? "A reward is waiting" : "" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Under way", Value = $"{Taken( d )} / {_config.MaxActive}", Icon = "hourglass_top" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Finished", Value = $"{d.Finished:#,0}", Icon = "check_circle" } );
-		menu.Stats.Add( new PluginMenuStat { Label = "Days in a row", Value = (d.LastDay >= Today() - 1 ? d.Streak : 0).ToString(), Icon = "local_fire_department" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Quests", Icon = "assignment", Color = Gold, Wide = true, KeepOpen = true };
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Quests", Icon = "assignment", Command = "/quests", Selected = tab == "quests" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Daily", Icon = "redeem", Command = "/quests daily", Selected = tab == "daily", Tooltip = DailyReady( d ) ? /*lang*/ "A reward is waiting" : "" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Under way", Value = $"{Taken( d )} / {_config.MaxActive}", Icon = "hourglass_top" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Finished", Value = $"{d.Finished:#,0}", Icon = "check_circle" } );
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Days in a row", Value = (d.LastDay >= Today() - 1 ? d.Streak : 0).ToString(), Icon = "local_fire_department" } );
 		return menu;
 	}
 
-	string Line( QuestsItem r ) => $"{r.Amount:#,0} x {r.Item}";
+	string Line( QuestsItem r ) => Lang.Msg( "{0} x {1}", $"{r.Amount:#,0}", Lang.Name( r.Item ) );
 
 	string RewardText( QuestsQuest quest )
 	{
-		var text = "";
-		foreach ( var r in quest.Reward ) text += (text == "" ? "" : ", ") + Line( r );
+		var parts = new List<string>();
+		foreach ( var r in quest.Reward ) parts.Add( Line( r ) );
 		var money = quest.Money > 0 ? CallPlugin( "Economy", "format", quest.Money.ToString() ) : null;
-		return money == null ? text : text == "" ? money : $"{text}, {money}";
+		if ( money != null ) parts.Add( money );
+		return parts.Count == 0 ? "" : Lang.List( parts );
 	}
 
 	void ShowQuests( RustPlayer p )
@@ -302,29 +303,29 @@ public class Quests : RustPlugin
 			if ( !d.Active.ContainsKey( quest.Id ) ) continue;
 			var now = d.Active[quest.Id];
 			var done = now >= quest.Count;
-			var button = Row( quest, "Under way" );
-			button.Note = done ? "<color=#9be15d>Get the reward</color>" : $"{now:#,0} / {quest.Count:#,0}";
+			var button = Row( quest, /*lang*/ "Under way" );
+			button.Note = done ? /*lang*/ "<color=#9be15d>Get the reward</color>" : $"{now:#,0} / {quest.Count:#,0}";
 			button.Bar = (float)now / Math.Max( 1, quest.Count );
 			button.Color = done ? Green : Gold;
 			button.Command = done ? $"/quests claim {quest.Id}" : $"/quests stop {quest.Id}";
-			button.Tooltip = done ? "" : "Click to give it up";
+			button.Tooltip = done ? "" : /*lang*/ "Click to give it up";
 			menu.Buttons.Add( button );
 		}
 		var full = Taken( d ) >= _config.MaxActive;
 		foreach ( var quest in _config.Quests )
 		{
 			if ( d.Active.ContainsKey( quest.Id ) || Wait( d, quest ) > 0 ) continue;
-			var button = Row( quest, "Available" );
-			button.Note = "Take";
+			var button = Row( quest, /*lang*/ "Available" );
+			button.Note = /*lang*/ "Take";
 			button.Disabled = full;
-			button.Tooltip = full ? $"{_config.MaxActive} quests at a time" : "";
+			button.Tooltip = full ? Lang.Msg( "{0} quests at a time", _config.MaxActive ) : "";
 			menu.Buttons.Add( button );
 		}
 		foreach ( var quest in _config.Quests )
 		{
 			if ( d.Active.ContainsKey( quest.Id ) || Wait( d, quest ) == 0 ) continue;
-			var button = Row( quest, "Again later" );
-			button.Note = "Take";
+			var button = Row( quest, /*lang*/ "Again later" );
+			button.Note = /*lang*/ "Take";
 			button.Wait = Wait( d, quest );
 			menu.Buttons.Add( button );
 		}
@@ -333,7 +334,7 @@ public class Quests : RustPlugin
 
 	PluginMenuButton Row( QuestsQuest quest, string group ) => new PluginMenuButton
 	{
-		Group = group, Label = $"<b>{quest.Title}</b>", Description = $"{quest.Text}   <color=#8a8a8a>{RewardText( quest )}</color>", Icon = quest.Icon, Command = $"/quests take {quest.Id}",
+		Group = group, Label = Lang.Msg( "<b>{0}</b>", Lang.Phrase( quest.Title ) ), Description = Lang.Msg( "{0}   <color=#8a8a8a>{1}</color>", Lang.Phrase( quest.Text ), RewardText( quest ) ), Icon = quest.Icon, Command = $"/quests take {quest.Id}",
 	};
 
 	void Take( RustPlayer p, QuestsQuest quest )
@@ -349,9 +350,9 @@ public class Quests : RustPlugin
 
 	void AskDrop( RustPlayer p, QuestsQuest quest )
 	{
-		var menu = new PluginMenu { Title = "Give up this quest?", Icon = "help", Color = Gold, KeepOpen = true, Text = $"<b>{quest.Title}</b>: your progress is lost." };
-		menu.Buttons.Add( new PluginMenuButton { Label = "Keep it", Icon = "arrow_back", Command = "/quests" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Give up", Icon = "close", Color = "#ff5a4d", Command = $"/quests drop {quest.Id}" } );
+		var menu = new PluginMenu { Title = /*lang*/ "Give up this quest?", Icon = "help", Color = Gold, KeepOpen = true, Text = Lang.Msg( "<b>{0}</b>: your progress is lost.", Lang.Phrase( quest.Title ) ) };
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Keep it", Icon = "arrow_back", Command = "/quests" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Give up", Icon = "close", Color = "#ff5a4d", Command = $"/quests drop {quest.Id}" } );
 		ShowMenu( p, menu );
 	}
 
@@ -359,7 +360,7 @@ public class Quests : RustPlugin
 	bool CanReceive( RustPlayer p )
 	{
 		if ( !p.IsDead && Playing( p ) == "" ) return true;
-		Notify( p, p.IsDead ? "Respawn first" : "Not during a game" );
+		Notify( p, p.IsDead ? /*lang*/ "Respawn first" : /*lang*/ "Not during a game" );
 		return false;
 	}
 
@@ -379,7 +380,7 @@ public class Quests : RustPlugin
 		if ( quest.Money > 0 ) CallPlugin( "Economy", "give", p.SteamId, quest.Money.ToString() );
 		Deliver( p, quest.Reward );
 		Notify( p, new PluginNotice { Id = quest.Id, Title = quest.Title, Text = RewardText( quest ), Icon = "emoji_events", Color = Green, Seconds = quiet ? 10 : 6, Sound = "plugin_win",
-			Accept = quiet ? "/quests" : "", AcceptText = "More quests", RefuseText = "Not now" } );
+			Accept = quiet ? "/quests" : "", AcceptText = /*lang*/ "More quests", RefuseText = /*lang*/ "Not now" } );
 		if ( !quiet ) ShowQuests( p );
 	}
 
@@ -392,10 +393,10 @@ public class Quests : RustPlugin
 			if ( ItemImage( r.Item ) == "" ) { Puts( $"no item called '{r.Item}': check the rewards in the settings" ); continue; }
 			var left = Give( p, r.Item, r.Amount );
 			if ( left <= 0 ) continue;
-			if ( bag == null ) bag = RoomOf( p ) != null ? RoomOf( p ).SpawnLootBag( p.WorldPosition, "Reward", "woodland", 600f, 20 ) : SpawnLootBag( p.WorldPosition, "Reward", "woodland", 600f, 20 );
+			if ( bag == null ) bag = RoomOf( p ) != null ? RoomOf( p ).SpawnLootBag( p.WorldPosition, /*lang*/ "Reward", "woodland", 600f, 20 ) : SpawnLootBag( p.WorldPosition, /*lang*/ "Reward", "woodland", 600f, 20 );
 			Give( bag, r.Item, left );
 		}
-		if ( bag != null ) Reply( p, "Your inventory is full: the rest is in the bag at your feet." );
+		if ( bag != null ) Reply( p, /*lang*/ "Your inventory is full: the rest is in the bag at your feet." );
 	}
 
 	// ------------------------------------------------------------------ daily reward
@@ -420,13 +421,13 @@ public class Quests : RustPlugin
 			var mine = day == next && day > received;
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Label = $"<b>Day {day}</b>", Item = reward.Item, Note = day <= received ? "<color=#9be15d>Received</color>" : Line( reward ),
+				Label = Lang.Msg( "<b>Day {0}</b>", day ), Item = reward.Item, Note = day <= received ? /*lang*/ "<color=#9be15d>Received</color>" : Line( reward ),
 				Command = "/quests gift", Selected = ready && mine, Disabled = !mine, Wait = !ready && mine ? 86400 - Now() % 86400 : 0,
 				Color = day <= received ? Green : mine ? Gold : "", Tooltip = Line( reward ),
 			} );
 		}
-		menu.Text = ready ? $"Day {next} is ready: click it." : "Come back tomorrow for the next one.";
-		menu.Footer = "One a day, from midnight UTC. A missed day starts over at day 1.";
+		menu.Text = ready ? Lang.Msg( "Day {0} is ready: click it.", next ) : /*lang*/ "Come back tomorrow for the next one.";
+		menu.Footer = /*lang*/ "One a day, from midnight UTC. A missed day starts over at day 1.";
 		ShowMenu( p, menu );
 	}
 
@@ -444,7 +445,7 @@ public class Quests : RustPlugin
 		SaveData( _data );   // written first: a crash never pays twice
 		var reward = _config.Daily[day - 1];
 		Deliver( p, new List<QuestsItem> { reward } );
-		Notify( p, new PluginNotice { Title = $"Day {day}: {Line( reward )}", Text = $"Tomorrow: {Line( _config.Daily[NextDay( d ) - 1] )}", Icon = reward.Item, Color = Gold, Seconds = 6, Sound = day == _config.Daily.Count ? "plugin_win" : "plugin_coin" } );
+		Notify( p, new PluginNotice { Title = Lang.Msg( "Day {0}: {1}", day, Line( reward ) ), Text = Lang.Msg( "Tomorrow: {0}", Line( _config.Daily[NextDay( d ) - 1] ) ), Icon = reward.Item, Color = Gold, Seconds = 6, Sound = day == _config.Daily.Count ? "plugin_win" : "plugin_coin" } );
 		if ( !quiet ) Daily( p );
 	}
 }

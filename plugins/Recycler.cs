@@ -51,7 +51,7 @@ public class Recycler : RustPlugin
 {
 	const float Meter = 39.37f;
 
-	public override string Description => "A machine that gives back half of what your items cost to craft. Weapons also for Paper. E on it, or /recycle beside it.";
+	public override string Description => /*lang*/ "A machine that gives back half of what your items cost to craft. Weapons also for Paper. E on it, or /recycle beside it.";
 
 	RecyclerConfig _config;
 	RecyclerData _data;
@@ -65,9 +65,9 @@ public class Recycler : RustPlugin
 		_config.WornShare = Math.Clamp( _config.WornShare, 0f, 1f );
 		_data = LoadData<RecyclerData>();
 		foreach ( var place in _data.Places ) Build( place );
-		AddCommand( "recycle", OnRecycle, "Take items apart, next to a recycler" );
-		AddTile( new PluginTile { Label = "Recycler", Command = "/recycle", Icon = "recycling", Category = "Money", Description = "Take items apart, next to a recycler" } );
-		AddCommand( "recycler", OnRecycler, "Place or remove a recycler where you look", true, "add | remove" );
+		AddCommand( "recycle", OnRecycle, /*lang*/ "Take items apart, next to a recycler" );
+		AddTile( new PluginTile { Label = /*lang*/ "Recycler", Command = "/recycle", Icon = "recycling", Category = "Money", Description = /*lang*/ "Take items apart, next to a recycler" } );
+		AddCommand( "recycler", OnRecycler, /*lang*/ "Place or remove a recycler where you look", true, "add | remove" );
 	}
 
 	void Build( RecyclerPlace place )
@@ -75,8 +75,8 @@ public class Recycler : RustPlugin
 		var machine = SpawnProp( _config.Model, place.Position, place.Yaw );
 		SetPropSound( machine, "plugin_machine_loop", 8f );
 		SetPropLook( machine, _config.Tint );
-		SetPropUse( machine, "Recycle" );
-		SetPropSign( machine, new PluginSign { Text = "Recycler", Icon = "recycling", Color = _config.Tint } );
+		SetPropUse( machine, /*lang*/ "Recycle" );
+		SetPropSign( machine, new PluginSign { Text = /*lang*/ "Recycler", Icon = "recycling", Color = _config.Tint } );
 		_machines.Add( machine );
 	}
 
@@ -88,24 +88,24 @@ public class Recycler : RustPlugin
 		if ( cmd.Arg( 0 ) == "add" )
 		{
 			var aim = Aim( p, 8f );
-			if ( aim == null || (aim.Kind != "world" && aim.Kind != "building") || aim.Normal.z < 0.7f ) { Reply( p, "Look at the ground or a floor, within 8 m." ); return; }
+			if ( aim == null || (aim.Kind != "world" && aim.Kind != "building") || aim.Normal.z < 0.7f ) { Reply( p, /*lang*/ "Look at the ground or a floor, within 8 m." ); return; }
 			var place = new RecyclerPlace { Position = aim.Point, Yaw = p.Controller.EyeAngles.yaw + 90f };   // the bench faces its side
 			_data.Places.Add( place );
 			SaveData( _data );
 			Build( place );
-			Reply( p, $"Recycler placed in {MapCell( place.Position )}." );
+			Reply( p, Lang.Msg( "Recycler placed in {0}.", MapCell( place.Position ) ) );
 		}
 		else if ( cmd.Arg( 0 ) == "remove" )
 		{
 			var i = Nearest( p.WorldPosition, 10f );
-			if ( i < 0 ) { Reply( p, "No recycler within 10 m." ); return; }
+			if ( i < 0 ) { Reply( p, /*lang*/ "No recycler within 10 m." ); return; }
 			RemoveProp( _machines[i] );
 			_machines.RemoveAt( i );
 			_data.Places.RemoveAt( i );
 			SaveData( _data );
-			Reply( p, "Recycler removed." );
+			Reply( p, /*lang*/ "Recycler removed." );
 		}
-		else Reply( p, $"/recycler add | remove. {_data.Places.Count} on the island." );
+		else Reply( p, Lang.Msg( "/recycler add | remove. {0} on the island.", _data.Places.Count ) );
 	}
 
 	/// <summary>The place in the list of the nearest machine, -1 when none is that close.</summary>
@@ -128,7 +128,7 @@ public class Recycler : RustPlugin
 	public override void OnPropUse( RustPlayer player, GameObject prop )
 	{
 		if ( !_machines.Contains( prop ) ) return;
-		if ( Playing( player ) != "" ) { Notify( player, "Not during a game" ); return; }
+		if ( Playing( player ) != "" ) { Notify( player, /*lang*/ "Not during a game" ); return; }
 		Window( player );
 	}
 
@@ -136,7 +136,7 @@ public class Recycler : RustPlugin
 	{
 		var p = cmd.Player;
 		if ( p.IsDead ) return;
-		if ( Playing( p ) != "" ) { Notify( p, "Not during a game" ); return; }
+		if ( Playing( p ) != "" ) { Notify( p, /*lang*/ "Not during a game" ); return; }
 		if ( RoomOf( p ) != null || Nearest( p.WorldPosition, _config.Reach ) < 0 ) { CloseMenu( p ); Reply( p, Where( p ) ); return; }
 		if ( cmd.Args.Length >= 2 )
 		{
@@ -152,9 +152,9 @@ public class Recycler : RustPlugin
 	string Where( RustPlayer p )
 	{
 		var near = Nearest( p.WorldPosition, 100000f );
-		if ( near < 0 ) return "No recycler on the island yet." + (IsAdmin( p ) ? " <b>/recycler add</b> puts one on the ground you look at." : "");
+		if ( near < 0 ) return IsAdmin( p ) ? /*lang*/ "No recycler on the island yet. <b>/recycler add</b> puts one on the ground you look at." : /*lang*/ "No recycler on the island yet.";
 		var at = _data.Places[near].Position;
-		return $"Stand next to a recycler. The nearest is {Meters( p.WorldPosition, at ):#,0} m {Compass( p.WorldPosition, at )}, map {MapCell( at )}.";
+		return Lang.Msg( "Stand next to a recycler. The nearest is {0} m {1}, map {2}.", $"{Meters( p.WorldPosition, at ):#,0}", Lang.Phrase( Compass( p.WorldPosition, at ) ), MapCell( at ) );
 	}
 
 	/// <summary>Under half its condition, or partly used (a kit with several uses).</summary>
@@ -195,9 +195,9 @@ public class Recycler : RustPlugin
 
 	string Text( List<RecyclerReturn> returns )
 	{
-		var text = "";
-		foreach ( var r in returns ) text += (text == "" ? "" : ", ") + $"{r.Amount:#,0} x {r.Item}";
-		return text;
+		var parts = new List<string>();
+		foreach ( var r in returns ) parts.Add( Lang.Msg( "{0} x {1}", $"{r.Amount:#,0}", Lang.Name( r.Item ) ) );
+		return Lang.List( parts );
 	}
 
 	/// <summary>A weapon, a tool or armor goes after a second click: one slip would cost the best thing they carry.</summary>
@@ -208,10 +208,10 @@ public class Recycler : RustPlugin
 		var returns = Returns( stack );
 		var paper = Paper( stack );
 		if ( (returns.Count == 0 && paper.Count == 0) || stack.ItemId.ToString() != itemId ) return false;
-		var menu = new PluginMenu { Title = $"Recycle {stack.Definition.Title}?", Icon = "recycling", Color = _config.Tint, KeepOpen = true, Text = stack.UsedModSlots > 0 ? "Its mods are lost." : "" };
-		menu.Buttons.Add( new PluginMenuButton { Label = "Keep it", Icon = "arrow_back", Command = "/recycle" } );
-		if ( returns.Count > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = "Recycle", Description = $"You get {Text( returns )}", Icon = "recycling", Color = "#ff5a4d", Command = $"/recycle {slot} {itemId}" } );
-		if ( paper.Count > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = "Recycle for Paper", Description = $"You get {Text( paper )}", Item = "Paper", Color = "#ff5a4d", Command = $"/recycle {slot} {itemId} paper" } );
+		var menu = new PluginMenu { Title = Lang.Msg( "Recycle {0}?", Lang.Name( stack.Definition.Title ) ), Icon = "recycling", Color = _config.Tint, KeepOpen = true, Text = stack.UsedModSlots > 0 ? /*lang*/ "Its mods are lost." : "" };
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Keep it", Icon = "arrow_back", Command = "/recycle" } );
+		if ( returns.Count > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Recycle", Description = Lang.Msg( "You get {0}", Text( returns ) ), Icon = "recycling", Color = "#ff5a4d", Command = $"/recycle {slot} {itemId}" } );
+		if ( paper.Count > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Recycle for Paper", Description = Lang.Msg( "You get {0}", Text( paper ) ), Item = "Paper", Color = "#ff5a4d", Command = $"/recycle {slot} {itemId} paper" } );
 		ShowMenu( p, menu );
 		return true;
 	}
@@ -233,13 +233,13 @@ public class Recycler : RustPlugin
 		foreach ( var r in returns )
 		{
 			var left = Give( p, r.Item, r.Amount * count );
-			if ( left < r.Amount * count ) Notify( p, new PluginNotice { Style = "gain", Text = $"{r.Amount * count - left} x {r.Item}" } );
+			if ( left < r.Amount * count ) Notify( p, new PluginNotice { Style = "gain", Text = Lang.Msg( "{0} x {1}", r.Amount * count - left, Lang.Name( r.Item ) ) } );
 			if ( left == 0 ) continue;
-			if ( bag == null ) bag = SpawnLootBag( p.WorldPosition + Vector3.Up * 20f, "Recycled", "", 600f, 40 );
+			if ( bag == null ) bag = SpawnLootBag( p.WorldPosition + Vector3.Up * 20f, /*lang*/ "Recycled", "", 600f, 40 );
 			Give( bag, r.Item, left );
 		}
 		PlaySound( "plugin_hammer", p.WorldPosition );
-		if ( bag != null ) Notify( p, "Your inventory is full: the rest is in a bag at your feet" );
+		if ( bag != null ) Notify( p, /*lang*/ "Your inventory is full: the rest is in a bag at your feet" );
 	}
 
 	// ------------------------------------------------------------------ window
@@ -247,7 +247,7 @@ public class Recycler : RustPlugin
 	void Window( RustPlayer p )
 	{
 		if ( p.IsDead ) return;
-		var menu = new PluginMenu { Title = "Recycler", Icon = "recycling", Color = _config.Tint, KeepOpen = true, Footer = $"Gives back {_config.Share * 100f:0} % of the craft cost, {_config.Share * _config.WornShare * 100f:0} % for a worn item." };
+		var menu = new PluginMenu { Title = /*lang*/ "Recycler", Icon = "recycling", Color = _config.Tint, KeepOpen = true, Footer = Lang.Msg( "Gives back {0} % of the craft cost, {1} % for a worn item.", $"{_config.Share * 100f:0}", $"{_config.Share * _config.WornShare * 100f:0}" ) };
 		for ( var i = 0; i < PlayerInventory.ArmorStart; i++ )
 		{
 			var stack = p.Inventory.Get( i );
@@ -255,16 +255,16 @@ public class Recycler : RustPlugin
 			var paper = Paper( stack );
 			if ( returns.Count == 0 && paper.Count == 0 ) continue;
 			var title = stack.Definition.Title;
-			var text = Text( returns ) + (returns.Count > 0 && paper.Count > 0 ? ", or " : "") + Text( paper );
-			if ( stack.UsedModSlots > 0 ) text += "  <color=#ff8a2a>its mods are lost</color>";
+			var text = returns.Count > 0 && paper.Count > 0 ? Lang.Msg( "{0}, or {1}", Text( returns ), Text( paper ) ) : Text( returns.Count > 0 ? returns : paper );
+			if ( stack.UsedModSlots > 0 ) text = Lang.Msg( "{0}  <color=#ff8a2a>its mods are lost</color>", text );
 			menu.Buttons.Add( new PluginMenuButton
 			{
-				Label = stack.Amount > 1 ? $"{title}  <color=#a8a8a8>x{stack.Amount}</color>" : title, Description = text, Item = title,
-				Note = Worn( stack ) ? "<color=#ff8a2a>Worn</color>" : "Recycle", Command = $"/recycle {i} {stack.ItemId}" + (stack.Definition.MaxStack <= 1 || paper.Count > 0 ? " ask" : ""),
+				Label = stack.Amount > 1 ? Lang.Msg( "{0}  <color=#a8a8a8>{1}</color>", Lang.Name( title ), $"x{stack.Amount}" ) : title, Description = text, Item = title,
+				Note = Worn( stack ) ? /*lang*/ "<color=#ff8a2a>Worn</color>" : /*lang*/ "Recycle", Command = $"/recycle {i} {stack.ItemId}" + (stack.Definition.MaxStack <= 1 || paper.Count > 0 ? " ask" : ""),
 			} );
-			if ( stack.Amount > 1 && returns.Count > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = $"All {stack.Amount}", Icon = "done_all", Command = $"/recycle {i} {stack.ItemId} all", Tooltip = $"Recycle the whole stack of {title}" } );
+			if ( stack.Amount > 1 && returns.Count > 0 ) menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "All {0}", stack.Amount ), Icon = "done_all", Command = $"/recycle {i} {stack.ItemId} all", Tooltip = Lang.Msg( "Recycle the whole stack of {0}", Lang.Name( title ) ) } );
 		}
-		menu.Text = menu.Buttons.Count == 0 ? "You carry nothing it can take apart." : "Click an item to recycle one.";
+		menu.Text = menu.Buttons.Count == 0 ? /*lang*/ "You carry nothing it can take apart." : /*lang*/ "Click an item to recycle one.";
 		ShowMenu( p, menu );
 	}
 }

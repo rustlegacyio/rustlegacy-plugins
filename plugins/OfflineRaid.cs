@@ -63,14 +63,14 @@ public class OfflineRaid : RustPlugin
 	/// <summary>The thing DamagePercent is being taken from, let through.</summary>
 	GameObject _hurting;
 
-	public override string Description => "Bases take no damage while their owners are offline. /offline";
+	public override string Description => /*lang*/ "Bases take no damage while their owners are offline. /offline";
 
 	public override void OnLoaded()
 	{
 		_config = LoadConfig<OfflineRaidConfig>();
 		_data = LoadData<OfflineRaidData>();
-		AddCommand( "offline", OnCommand, "Is the base you look at protected while its owners are offline?", false, "" );
-		AddTile( new PluginTile { Label = "Offline protection", Command = "/offline", Icon = "shield", Category = "Fights and raids", Description = "Is the base you look at protected?" } );
+		AddCommand( "offline", OnCommand, /*lang*/ "Is the base you look at protected while its owners are offline?", false, "" );
+		AddTile( new PluginTile { Label = /*lang*/ "Offline protection", Command = "/offline", Icon = "shield", Category = "Fights and raids", Description = /*lang*/ "Is the base you look at protected?" } );
 		Every( 60f, Save );
 	}
 
@@ -207,14 +207,13 @@ public class OfflineRaid : RustPlugin
 		fight.Until = Now() + _config.FightMinutes * 60;
 	}
 
-	string Rule() => _config.DamagePercent > 0 ? $"only {_config.DamagePercent}% of the damage" : "no damage";
-
 	void Tell( GameObject attacker )
 	{
 		var player = attacker != null && attacker.IsValid() ? attacker.Components.GetInAncestorsOrSelf<RustPlayer>() : null;
 		if ( player == null || (_told.ContainsKey( player.SteamId ) && Now() - _told[player.SteamId] < 20) ) return;
 		_told[player.SteamId] = Now();
-		Reply( player, $"<color={Green}>Protected base</color>: its owners are offline, it takes {Rule()}. /offline" );
+		Reply( player, _config.DamagePercent > 0 ? Lang.Msg( "<color={0}>Protected base</color>: its owners are offline, it takes only {1}% of the damage. /offline", Green, _config.DamagePercent )
+			: Lang.Msg( "<color={0}>Protected base</color>: its owners are offline, it takes no damage. /offline", Green ) );
 	}
 
 	/// <summary>A charge that would do nothing stays in the player's inventory.</summary>
@@ -233,22 +232,23 @@ public class OfflineRaid : RustPlugin
 		var target = Aimed( p, 30f );
 		var home = BaseOf( target );
 		var safe = Protected( target );
-		var menu = new PluginMenu { Title = "Offline protection", Icon = "shield", Color = Green };
-		menu.Stats.Add( new PluginMenuStat { Label = "The base you look at", Value = home == null ? "None" : safe ? "Protected" : "Can be raided", Icon = safe ? "shield" : "lock_open", Color = home == null ? "" : safe ? Green : Red } );
+		var menu = new PluginMenu { Title = /*lang*/ "Offline protection", Icon = "shield", Color = Green };
+		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "The base you look at", Value = home == null ? /*lang*/ "No base" : safe ? /*lang*/ "Protected" : /*lang*/ "Can be raided", Icon = safe ? "shield" : "lock_open", Color = home == null ? "" : safe ? Green : Red } );
 		// who is online is nobody else's business: the others only learn if the base is protected
 		if ( home != null && !safe && (IsAdmin( p ) || Related( home.Owners, new List<string> { p.SteamId } )) )
 		{
 			var fight = FightAt( home.Owners, target.WorldPosition );
-			menu.Stats.Add( new PluginMenuStat { Label = "Why", Icon = "info",
-				Value = fight != null ? $"Raided, open {Clock( fight.Until - Now() )}" : RaidHour() ? "Raid hours" : home.Owners[0].StartsWith( "bot:" ) ? "Bots" : "Online or just left" } );
+			menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Why", Icon = "info",
+				Value = fight != null ? Lang.Msg( "Raided, open {0}", Clock( fight.Until - Now() ) ) : RaidHour() ? /*lang*/ "Raid hours" : home.Owners[0].StartsWith( "bot:" ) ? /*lang*/ "Bots" : /*lang*/ "Online or just left" } );
 		}
-		menu.Buttons.Add( new PluginMenuButton { Label = $"{_config.OfflineMinutes} min after you leave", Icon = "logout",
-			Description = $"Your base and your boxes take {Rule()}, if nobody of your team or clan is online" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Leaving does not stop a raid", Icon = "local_fire_department",
-			Description = $"A base under attack stays open {_config.FightMinutes} min after the last hit" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "{0} min after you leave", _config.OfflineMinutes ), Icon = "logout",
+			Description = _config.DamagePercent > 0 ? Lang.Msg( "Your base and your boxes take only {0}% of the damage, if nobody of your team or clan is online", _config.DamagePercent )
+				: /*lang*/ "Your base and your boxes take no damage, if nobody of your team or clan is online" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Leaving does not stop a raid", Icon = "local_fire_department",
+			Description = Lang.Msg( "A base under attack stays open {0} min after the last hit", _config.FightMinutes ) } );
 		if ( _config.RaidHoursOn )
-			menu.Buttons.Add( new PluginMenuButton { Label = "Raid hours", Icon = "schedule", Note = RaidHour() ? "Now" : "", Color = RaidHour() ? Red : "",
-				Description = $"Every day, {_config.RaidFromHour:00}:00 to {_config.RaidToHour:00}:00 UTC: no base is protected" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Raid hours", Icon = "schedule", Note = RaidHour() ? /*lang*/ "Now" : "", Color = RaidHour() ? Red : "",
+				Description = Lang.Msg( "Every day, {0}:00 to {1}:00 UTC: no base is protected", $"{_config.RaidFromHour:00}", $"{_config.RaidToHour:00}" ) } );
 		ShowMenu( p, menu );
 	}
 }

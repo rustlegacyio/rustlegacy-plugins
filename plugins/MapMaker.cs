@@ -87,7 +87,7 @@ public class MapMaker : RustPlugin
 	/// <summary>Race refuses two checkpoints closer than this.</summary>
 	const float CheckpointMeters = 25f;
 
-	public override string Description => "Build arenas and race tracks in the game, save them, and the mini-games use them";
+	public override string Description => /*lang*/ "Build arenas and race tracks in the game, save them, and the mini-games use them";
 
 	MapMakerConfig _config;
 	MapMakerData _data;
@@ -105,8 +105,8 @@ public class MapMaker : RustPlugin
 		AddObjects();
 		foreach ( var more in _config.MoreObjects ) if ( more.Name != "" && more.Model != "" ) _objects.Add( more );
 		RegisterPermission( MayBuild );
-		AddCommand( "mapmaker", OnCommand, "Build arenas and race tracks for the mini-games (admins)" );
-		AddTile( new PluginTile { Label = "Map maker", Command = "/mapmaker", Icon = "map", AdminOnly = true, Permission = MayBuild, Description = "Build arenas and race tracks for the mini-games" } );
+		AddCommand( "mapmaker", OnCommand, /*lang*/ "Build arenas and race tracks for the mini-games (admins)" );
+		AddTile( new PluginTile { Label = /*lang*/ "Map maker", Command = "/mapmaker", Icon = "map", AdminOnly = true, Permission = MayBuild, Description = /*lang*/ "Build arenas and race tracks for the mini-games" } );
 		Every( 5f, Tick );
 		ReadMaps();
 	}
@@ -114,29 +114,29 @@ public class MapMaker : RustPlugin
 	/// <summary>All of them are in the game's package: the island or an item uses them.</summary>
 	void AddObjects()
 	{
-		O( "Cover", "Barrel", "barrelgreen" ); O( "Cover", "Red barrel", "barrelred" ); O( "Cover", "Rusty barrel", "barrelwhiterust1" ); O( "Cover", "Tires", "tirestack1" );
-		O( "Cover", "Pallet", "pallet" ); O( "Cover", "Long pallet", "longpallet" ); O( "Cover", "Spool", "spool_a1_01" ); O( "Cover", "Wood box", "woodbox" );
-		O( "Cover", "Large wood box", "woodboxlarge" ); O( "Cover", "Barricade", "barricade_fence_deployable" ); O( "Cover", "Spike wall", "woodspikewall" );
-		O( "Cover", "Large spike wall", "largewoodspikewall" );
-		O( "Walls", "Concrete wall", "concretewall2" ); O( "Walls", "Long concrete wall", "concretewall1" ); O( "Walls", "Fence", "fence_g1_01" );
-		O( "Walls", "Container", "containerredclosed" ); O( "Walls", "Gateway", "woodgateway" );
-		O( "Buildings", "Shelter", "wood_shelter" ); O( "Buildings", "Bunker", "bunker" ); O( "Buildings", "Brick shack", "shackbrick" ); O( "Buildings", "Concrete shack", "shackconcrete" );
-		O( "Buildings", "Guard tower", "guardtower" ); O( "Buildings", "Barn", "barn01" ); O( "Buildings", "Garage", "shedgarage" ); O( "Buildings", "Warehouse", "warehouse1" );
-		O( "Buildings", "Hangar", "hangar1" ); O( "Buildings", "Oil tank", "oiltank1" ); O( "Buildings", "Water tank", "watertank2" );
-		O( "Furniture", "Workbench", "workbench" ); O( "Furniture", "Repair bench", "repairbench" ); O( "Furniture", "Furnace", "furnace" ); O( "Furniture", "Camp fire", "campfire" );
-		O( "Furniture", "Bed", "singlebed" );
-		O( "Wood", "Wood foundation", "wood_foundation", "center" ); O( "Wood", "Wood wall", "wood_wall", "edge" ); O( "Wood", "Wood doorway", "wood_doorway", "edge" );
-		O( "Wood", "Wood window", "wood_window", "edge" ); O( "Wood", "Wood ceiling", "wood_ceiling", "center" ); O( "Wood", "Wood pillar", "wood_pillar", "corner" );
-		O( "Wood", "Wood stairs", "wood_stairs", "center" ); O( "Wood", "Wood ramp", "wood_ramp", "center" );
-		O( "Metal", "Metal foundation", "metal_foundation", "center" ); O( "Metal", "Metal wall", "metal_wall", "edge" ); O( "Metal", "Metal doorway", "metal_doorway", "edge" );
-		O( "Metal", "Metal window", "metal_window", "edge" ); O( "Metal", "Metal ceiling", "metal_ceiling", "center" ); O( "Metal", "Metal pillar", "metal_pillar", "corner" );
-		O( "Metal", "Metal stairs", "metal_stairs", "center" ); O( "Metal", "Metal ramp", "metal_ramp", "center" );
+		O( /*lang*/ "Cover", /*lang*/ "Barrel", "barrelgreen" ); O( /*lang*/ "Cover", /*lang*/ "Red barrel", "barrelred" ); O( /*lang*/ "Cover", /*lang*/ "Rusty barrel", "barrelwhiterust1" ); O( /*lang*/ "Cover", /*lang*/ "Tires", "tirestack1" );
+		O( /*lang*/ "Cover", /*lang*/ "Pallet", "pallet" ); O( /*lang*/ "Cover", /*lang*/ "Long pallet", "longpallet" ); O( /*lang*/ "Cover", /*lang*/ "Spool", "spool_a1_01" ); O( /*lang*/ "Cover", /*lang*/ "Wood box", "woodbox" );
+		O( /*lang*/ "Cover", /*lang*/ "Large wood box", "woodboxlarge" ); O( /*lang*/ "Cover", /*lang*/ "Barricade", "barricade_fence_deployable" ); O( /*lang*/ "Cover", /*lang*/ "Spike wall", "woodspikewall" );
+		O( /*lang*/ "Cover", /*lang*/ "Large spike wall", "largewoodspikewall" );
+		O( /*lang*/ "Walls", /*lang*/ "Concrete wall", "concretewall2" ); O( /*lang*/ "Walls", /*lang*/ "Long concrete wall", "concretewall1" ); O( /*lang*/ "Walls", /*lang*/ "Fence", "fence_g1_01" );
+		O( /*lang*/ "Walls", /*lang*/ "Container", "containerredclosed" ); O( /*lang*/ "Walls", /*lang*/ "Gateway", "woodgateway" );
+		O( /*lang*/ "Buildings", /*lang*/ "Shelter", "wood_shelter" ); O( /*lang*/ "Buildings", /*lang*/ "Bunker", "bunker" ); O( /*lang*/ "Buildings", /*lang*/ "Brick shack", "shackbrick" ); O( /*lang*/ "Buildings", /*lang*/ "Concrete shack", "shackconcrete" );
+		O( /*lang*/ "Buildings", /*lang*/ "Guard tower", "guardtower" ); O( /*lang*/ "Buildings", /*lang*/ "Barn", "barn01" ); O( /*lang*/ "Buildings", /*lang*/ "Garage", "shedgarage" ); O( /*lang*/ "Buildings", /*lang*/ "Warehouse", "warehouse1" );
+		O( /*lang*/ "Buildings", /*lang*/ "Hangar", "hangar1" ); O( /*lang*/ "Buildings", /*lang*/ "Oil tank", "oiltank1" ); O( /*lang*/ "Buildings", /*lang*/ "Water tank", "watertank2" );
+		O( /*lang*/ "Furniture", /*lang*/ "Workbench", "workbench" ); O( /*lang*/ "Furniture", /*lang*/ "Repair bench", "repairbench" ); O( /*lang*/ "Furniture", /*lang*/ "Furnace", "furnace" ); O( /*lang*/ "Furniture", /*lang*/ "Camp fire", "campfire" );
+		O( /*lang*/ "Furniture", /*lang*/ "Bed", "singlebed" );
+		O( /*lang*/ "Wood", /*lang*/ "Wood foundation", "wood_foundation", "center" ); O( /*lang*/ "Wood", /*lang*/ "Wood wall", "wood_wall", "edge" ); O( /*lang*/ "Wood", /*lang*/ "Wood doorway", "wood_doorway", "edge" );
+		O( /*lang*/ "Wood", /*lang*/ "Wood window", "wood_window", "edge" ); O( /*lang*/ "Wood", /*lang*/ "Wood ceiling", "wood_ceiling", "center" ); O( /*lang*/ "Wood", /*lang*/ "Wood pillar", "wood_pillar", "corner" );
+		O( /*lang*/ "Wood", /*lang*/ "Wood stairs", "wood_stairs", "center" ); O( /*lang*/ "Wood", /*lang*/ "Wood ramp", "wood_ramp", "center" );
+		O( /*lang*/ "Metal", /*lang*/ "Metal foundation", "metal_foundation", "center" ); O( /*lang*/ "Metal", /*lang*/ "Metal wall", "metal_wall", "edge" ); O( /*lang*/ "Metal", /*lang*/ "Metal doorway", "metal_doorway", "edge" );
+		O( /*lang*/ "Metal", /*lang*/ "Metal window", "metal_window", "edge" ); O( /*lang*/ "Metal", /*lang*/ "Metal ceiling", "metal_ceiling", "center" ); O( /*lang*/ "Metal", /*lang*/ "Metal pillar", "metal_pillar", "corner" );
+		O( /*lang*/ "Metal", /*lang*/ "Metal stairs", "metal_stairs", "center" ); O( /*lang*/ "Metal", /*lang*/ "Metal ramp", "metal_ramp", "center" );
 	}
 
 	void O( string group, string name, string model, string piece = "" ) =>
 		_objects.Add( new MapMakerObject { Group = group, Name = name, Model = $"models/legacy/{model}/{model}.vmdl", Piece = piece } );
 
-	public override string TileNote( RustPlayer player ) => _sessions.Count > 0 ? $"{_sessions.Count} building" : "";
+	public override string TileNote( RustPlayer player ) => _sessions.Count > 0 ? Lang.Msg( "{0} building", _sessions.Count ) : "";
 
 	public override void OnUnloaded()
 	{
@@ -189,7 +189,7 @@ public class MapMaker : RustPlugin
 		_maps.Remove( name );
 		_wrong.Remove( name );
 		var map = LoadDataFile<PluginMap>( name );
-		if ( map == null ) { _wrong[name] = "this file cannot be read"; return null; }
+		if ( map == null ) { _wrong[name] = /*lang*/ "this file cannot be read"; return null; }
 		foreach ( var line in map.Check( Models(), _config.MaxProps ) )
 		{
 			Log.Warning( $"[MapMaker] {name}: {line}" );
@@ -211,22 +211,22 @@ public class MapMaker : RustPlugin
 	{
 		var missing = map.Missing();
 		var places = map.Things.Count - map.Props;
-		return $"{KindTitle( map.Kind )}, {(map.Props == 1 ? "1 object" : $"{map.Props} objects")}, {(places == 1 ? "1 place" : $"{places} places")}{(missing == "" ? "" : $". Still needs {missing}")}";
+		return Lang.Msg( "{0}, {1}, {2}{3}", Lang.Phrase( KindTitle( map.Kind ) ), map.Props == 1 ? Lang.Msg( "1 object" ) : Lang.Msg( "{0} objects", map.Props ), places == 1 ? Lang.Msg( "1 place" ) : Lang.Msg( "{0} places", places ), missing == "" ? "" : Lang.Msg( ". Still needs {0}", Lang.Phrase( missing ) ) );
 	}
 
-	string KindTitle( string kind ) => kind == "ctf" ? "Flag map" : kind == "race" ? "Race track" : "Arena";
+	string KindTitle( string kind ) => kind == "ctf" ? /*lang*/ "Flag map" : kind == "race" ? /*lang*/ "Race track" : /*lang*/ "Arena";
 	string KindIcon( string kind ) => kind == "ctf" ? "flag" : kind == "race" ? "sports_score" : "stadium";
 
 	void Save( MapMakerSession s, string name, bool replace )
 	{
 		name = name.Trim();
-		if ( name == "" ) { s.Tab = "map"; Window( s ); Reply( s.P, "Give it a name first." ); return; }
+		if ( name == "" ) { s.Tab = "map"; Window( s ); Reply( s.P, /*lang*/ "Give it a name first." ); return; }
 		if ( !replace && !string.Equals( name, s.Name, StringComparison.OrdinalIgnoreCase ) && Taken( name ) )
 		{
-			Ask( s.P, $"There is already a map called <b>{name}</b>.", "Replace it", $"/mapmaker replace {name}" );
+			Ask( s.P, Lang.Msg( "There is already a map called <b>{0}</b>.", name ), /*lang*/ "Replace it", $"/mapmaker replace {name}" );
 			return;
 		}
-		if ( !SaveDataFile( name, s.Map ) ) { Reply( s.P, "Not a name for a file: letters, digits and spaces, 64 at most." ); return; }
+		if ( !SaveDataFile( name, s.Map ) ) { Reply( s.P, /*lang*/ "Not a name for a file: letters, digits and spaces, 64 at most." ); return; }
 		s.Name = name;
 		s.Changed = false;
 		s.Unwritten = true;
@@ -235,9 +235,9 @@ public class MapMaker : RustPlugin
 		Tell();
 		Window( s );
 		var missing = s.Map.Missing();
-		Reply( s.P, missing == "" ? $"<color={Accent}>{name}</color> is saved." : $"<color={Accent}>{name}</color> is saved. The games will list it once it has {missing}." );
+		Reply( s.P, missing == "" ? Lang.Msg( "<color={0}>{1}</color> is saved.", Accent, name ) : Lang.Msg( "<color={0}>{1}</color> is saved. The games will list it once it has {2}.", Accent, name, Lang.Phrase( missing ) ) );
 		var trouble = GridTrouble( s );
-		if ( trouble != "" ) Reply( s.P, $"<color={Red}>{trouble}.</color> To move the start line, remove it, then place it again." );
+		if ( trouble != "" ) Reply( s.P, Lang.Msg( "<color={0}>{1}.</color> To move the start line, remove it, then place it again.", Red, Lang.Phrase( trouble ) ) );
 	}
 
 	void Duplicate( RustPlayer p, string name )
@@ -247,7 +247,7 @@ public class MapMaker : RustPlugin
 		var number = 2;
 		while ( Taken( $"{name} {number}" ) ) number++;
 		var copy = $"{name} {number}";
-		if ( !SaveDataFile( copy, map ) ) { Reply( p, "Its name is too long for a copy." ); return; }
+		if ( !SaveDataFile( copy, map ) ) { Reply( p, /*lang*/ "Its name is too long for a copy." ); return; }
 		ReadMap( copy );
 		Tell();
 		Page( p, copy );
@@ -298,8 +298,8 @@ public class MapMaker : RustPlugin
 		var why = CannotPlay( p );
 		if ( why != "" ) { Reply( p, why ); return; }
 		var room = CreateRoom( "Map maker" );
-		if ( room == null ) { Reply( p, "Too many games are open: try again later." ); return; }
-		if ( !room.Add( p, true ) ) { room.Close(); Reply( p, "Not from here: get out of what you are in first." ); return; }
+		if ( room == null ) { Reply( p, /*lang*/ "Too many games are open: try again later." ); return; }
+		if ( !room.Add( p, true ) ) { room.Close(); Reply( p, /*lang*/ "Not from here: get out of what you are in first." ); return; }
 		room.SetSky( null );
 		var s = new MapMakerSession { P = p, SteamId = p.SteamId, Room = room, Name = name, Map = map, At = at, Changed = changed };
 		_sessions.Add( s );
@@ -308,7 +308,7 @@ public class MapMaker : RustPlugin
 		SetFly( p, true );
 		if ( (at - p.WorldPosition).Length > 5f * M ) p.Teleport( at + Vector3.Up * 3f * M );
 		Window( s );
-		Reply( p, "You are alone here. Fly with <b>W A S D</b>, <b>Space</b> up, <b>Ctrl</b> down, <b>Shift</b> faster. <b>/mapmaker</b> opens this window again." );
+		Reply( p, /*lang*/ "You are alone here. Fly with <b>W A S D</b>, <b>Space</b> up, <b>Ctrl</b> down, <b>Shift</b> faster. <b>/mapmaker</b> opens this window again." );
 	}
 
 	/// <summary>What is not saved stays in their draft: they go on with it from the first page.</summary>
@@ -356,7 +356,7 @@ public class MapMaker : RustPlugin
 
 	/// <summary>No /home or /tpa out of the room.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		SessionOf( player ) != null && command != "mapmaker" && !IsAdmin( player ) ? "Leave the map maker first: /mapmaker, then Leave." : null;
+		SessionOf( player ) != null && command != "mapmaker" && !IsAdmin( player ) ? /*lang*/ "Leave the map maker first: /mapmaker, then Leave." : null;
 
 	// ------------------------------------------------------------------ placing
 
@@ -394,8 +394,8 @@ public class MapMaker : RustPlugin
 		if ( s.Held != null )
 		{
 			var most = Math.Min( _config.MaxProps, PluginMap.MostProps );
-			if ( s.Map.Props >= most ) { Notify( player, $"{most} objects is the most in a map" ); return; }
-			if ( Twice( s, position, yaw, pitch, roll ) ) { Notify( player, "There is already one exactly there" ); return; }
+			if ( s.Map.Props >= most ) { Notify( player, Lang.Msg( "{0} objects is the most in a map", most ) ); return; }
+			if ( Twice( s, position, yaw, pitch, roll ) ) { Notify( player, /*lang*/ "There is already one exactly there" ); return; }
 			var first = s.Held.Piece != "" && FloorOf( s.Map ) == null;
 			Add( s, new PluginMapThing { Model = s.Held.Model, X = position.x, Y = position.y, Z = position.z, Yaw = yaw, Pitch = pitch, Roll = roll }, false );
 			if ( first ) Take( s, s.Held );
@@ -422,7 +422,7 @@ public class MapMaker : RustPlugin
 		PluginMapThing old = null;
 		foreach ( var t in s.Map.Things )
 			if ( t.Type == type && t.Team == s.Place.Team && (type == "flag" || type == "goal" || type == "edge") ) old = t;
-		if ( old == null && s.Map.Things.Count - s.Map.Props >= PluginMap.MaxPlaces ) { Notify( s.P, $"{PluginMap.MaxPlaces} places is the most in a map" ); return; }
+		if ( old == null && s.Map.Things.Count - s.Map.Props >= PluginMap.MaxPlaces ) { Notify( s.P, Lang.Msg( "{0} places is the most in a map", PluginMap.MaxPlaces ) ); return; }
 		// a checkpoint just removed: the next one takes its number, else a start line could not be moved without doing the whole track again
 		var index = s.Map.Things.Count;
 		var last = s.Steps.Count > 0 ? s.Steps[s.Steps.Count - 1] : null;
@@ -440,14 +440,14 @@ public class MapMaker : RustPlugin
 			}
 			if ( Near( before, position ) || Near( after, position ) )
 			{
-				Notify( s.P, $"Too close to the checkpoint {(Near( before, position ) ? "before" : "after")}: {CheckpointMeters:0} m at least" );
+				Notify( s.P, Near( before, position ) ? Lang.Msg( "Too close to the checkpoint before: {0} m at least", CheckpointMeters.ToString( "0" ) ) : Lang.Msg( "Too close to the checkpoint after: {0} m at least", CheckpointMeters.ToString( "0" ) ) );
 				return;
 			}
 		}
 		if ( old != null ) Drop( s, old );
 		Add( s, new PluginMapThing { Type = type, Team = s.Place.Team, Size = s.Place.Size, X = position.x, Y = position.y, Z = position.z, Yaw = yaw }, old != null, type == "checkpoint" ? index : -1 );
 		var trouble = type == "checkpoint" && order <= 2 ? GridTrouble( s ) : "";
-		if ( trouble != "" ) Notify( s.P, new PluginNotice { Id = "grid", Title = "Little room for the cars", Text = $"{trouble}. To move the start line, remove it, then place it again", Icon = "sports_score", Color = Red, Seconds = 9f, Sound = "plugin_error" } );
+		if ( trouble != "" ) Notify( s.P, new PluginNotice { Id = "grid", Title = /*lang*/ "Little room for the cars", Text = Lang.Msg( "{0}. To move the start line, remove it, then place it again", Lang.Phrase( trouble ) ), Icon = "sports_score", Color = Red, Seconds = 9f, Sound = "plugin_error" } );
 	}
 
 	bool Near( PluginMapThing t, Vector3 position ) => t != null && (position - new Vector3( t.X, t.Y, t.Z )).Length < CheckpointMeters * M;
@@ -460,7 +460,7 @@ public class MapMaker : RustPlugin
 		if ( gates.Count < 2 ) return "";
 		var fit = CallPlugin( "Race", "grid", s.Room.Id.ToString(), gates[0], gates[1], "6" );
 		if ( fit == null || fit == "6" ) return "";
-		return (fit == "0" ? "No car fits behind the start line: they" : $"Only {fit} {(fit == "1" ? "car fits" : "cars fit")} behind the start line: the others") + " start ahead of it. The ground there is too steep or under water, or something is in the way";
+		return Lang.Msg( "{0} The ground there is too steep or under water, or something is in the way", fit == "0" ? Lang.Msg( "No car fits behind the start line: they start ahead of it." ) : fit == "1" ? Lang.Msg( "Only 1 car fits behind the start line: the others start ahead of it." ) : Lang.Msg( "Only {0} cars fit behind the start line: the others start ahead of it.", fit ) );
 	}
 
 	void TakePlace( MapMakerSession s, string type, string team, float size )
@@ -485,11 +485,11 @@ public class MapMaker : RustPlugin
 	/// <param name="order">Of a checkpoint, from 1; 0: the next one.</param>
 	string TitleOf( PluginMapThing t, int order )
 	{
-		if ( t.Type == "spawn" ) return t.Team == "" ? "Spawn point" : $"{t.Team} spawn point";
-		if ( t.Type == "flag" ) return $"{t.Team} flag base";
-		if ( t.Type == "goal" ) return $"{t.Team} goal";
-		if ( t.Type == "edge" ) return $"Middle of the map, {t.Size:0} m around";
-		return order == 0 ? "Checkpoint, in the order of the race" : order == 1 ? "Start line" : $"Checkpoint {order - 1}";
+		if ( t.Type == "spawn" ) return t.Team == "" ? /*lang*/ "Spawn point" : Lang.Msg( "{0} spawn point", Lang.Phrase( t.Team ) );
+		if ( t.Type == "flag" ) return Lang.Msg( "{0} flag base", Lang.Phrase( t.Team ) );
+		if ( t.Type == "goal" ) return Lang.Msg( "{0} goal", Lang.Phrase( t.Team ) );
+		if ( t.Type == "edge" ) return Lang.Msg( "Middle of the map, {0} m around", t.Size.ToString( "0" ) );
+		return order == 0 ? /*lang*/ "Checkpoint, in the order of the race" : order == 1 ? /*lang*/ "Start line" : Lang.Msg( "Checkpoint {0}", order - 1 );
 	}
 
 	public override void OnPlacingKey( RustPlayer player, string key )
@@ -531,12 +531,12 @@ public class MapMaker : RustPlugin
 		if ( found == null )
 			foreach ( var t in s.Map.Things ) if ( t.Type != PluginMap.Prop && (aim.Point - new Vector3( t.X, t.Y, t.Z )).Length < 1.5f * M ) found = t;
 		if ( found != null ) Drop( s, found );
-		else Notify( s.P, "Not something of this map" );
+		else Notify( s.P, /*lang*/ "Not something of this map" );
 	}
 
 	void Undo( MapMakerSession s )
 	{
-		if ( s.Steps.Count == 0 ) { Notify( s.P, "Nothing to take back" ); return; }
+		if ( s.Steps.Count == 0 ) { Notify( s.P, /*lang*/ "Nothing to take back" ); return; }
 		var more = true;
 		while ( more && s.Steps.Count > 0 )
 		{
@@ -601,7 +601,7 @@ public class MapMaker : RustPlugin
 	void OnCommand( ChatCommand cmd )
 	{
 		var p = cmd.Player;
-		if ( !Allowed( p ) ) { Reply( p, "Admins only, or who has the permission mapmaker.use." ); return; }
+		if ( !Allowed( p ) ) { Reply( p, /*lang*/ "Admins only, or who has the permission mapmaker.use." ); return; }
 		var s = SessionOf( p );
 		var what = cmd.Arg( 0 );
 		var rest = "";
@@ -620,7 +620,7 @@ public class MapMaker : RustPlugin
 			Open( p, draft.Name, draft.Map, draft.At, true );
 		}
 		else if ( (what == "new" || what == "edit") && draft != null )
-			Ask( p, $"You have a map that you did not save{(draft.Name == "" ? "" : $": <b>{draft.Name}</b>")}.", "Lose it", $"/mapmaker {what}! {rest}", "Go on with it", "/mapmaker go" );
+			Ask( p, Lang.Msg( "You have a map that you did not save{0}.", draft.Name == "" ? "" : $": <b>{draft.Name}</b>" ), /*lang*/ "Lose it", $"/mapmaker {what}! {rest}", /*lang*/ "Go on with it", "/mapmaker go" );
 		else if ( what == "new" || what == "new!" )
 			Open( p, "", new PluginMap { Kind = PluginMap.Kinds.Contains( rest ) ? rest : "arena" }, p.WorldPosition, false );
 		else if ( what == "edit" || what == "edit!" )
@@ -633,7 +633,7 @@ public class MapMaker : RustPlugin
 		else if ( !_maps.ContainsKey( rest ) && !_wrong.ContainsKey( rest ) ) First( p );
 		else if ( what == "open" ) Page( p, rest );
 		else if ( what == "copy" ) Duplicate( p, rest );
-		else if ( what == "delete" ) Ask( p, $"<b>{rest}</b> will be gone for good.", "Delete it", $"/mapmaker delete! {rest}" );
+		else if ( what == "delete" ) Ask( p, Lang.Msg( "<b>{0}</b> will be gone for good.", rest ), /*lang*/ "Delete it", $"/mapmaker delete! {rest}" );
 		else if ( what == "delete!" ) Delete( p, rest );
 		else First( p );
 	}
@@ -670,7 +670,7 @@ public class MapMaker : RustPlugin
 			var kept = s.Changed;
 			var p = s.P;
 			End( s );
-			Reply( p, kept ? "Not saved as a map yet: it waits for you in the map maker." : "Back on the island." );
+			Reply( p, kept ? /*lang*/ "Not saved as a map yet: it waits for you in the map maker." : /*lang*/ "Back on the island." );
 		}
 		else Window( s );
 	}
@@ -678,9 +678,9 @@ public class MapMaker : RustPlugin
 	PluginMenuButton PlaceButton( string group, string label, string type, string team, string icon ) =>
 		new PluginMenuButton { Group = group, Label = label, Icon = icon, Color = team == "" ? "" : ColorOf( team ), Command = $"/mapmaker place {type} {(team == "" ? "Any" : team)} {{size}}" };
 
-	PluginMenu Blank() => new PluginMenu { Title = "Map maker", Icon = "map", Color = Accent };
+	PluginMenu Blank() => new PluginMenu { Title = /*lang*/ "Map maker", Icon = "map", Color = Accent };
 
-	void Ask( RustPlayer p, string text, string yes, string command, string other = "Back", string otherCommand = "/mapmaker" )
+	void Ask( RustPlayer p, string text, string yes, string command, string other = /*lang*/ "Back", string otherCommand = "/mapmaker" )
 	{
 		var menu = Blank();
 		menu.Text = text;
@@ -693,22 +693,22 @@ public class MapMaker : RustPlugin
 	void First( RustPlayer p )
 	{
 		var menu = Blank();
-		menu.Text = "Build a place for the mini-games. You build alone, out of sight, where you stand now; your own things wait for you.";
+		menu.Text = /*lang*/ "Build a place for the mini-games. You build alone, out of sight, where you stand now; your own things wait for you.";
 		if ( _data.Drafts.ContainsKey( p.SteamId ) )
 		{
 			var draft = _data.Drafts[p.SteamId];
-			menu.Buttons.Add( new PluginMenuButton { Group = "Not saved yet", Label = draft.Name == "" ? "Go on with your map" : $"Go on with {draft.Name}", Description = About( draft.Map ), Icon = "construction", Color = Accent, Command = "/mapmaker go" } );
+			menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Not saved yet", Label = draft.Name == "" ? /*lang*/ "Go on with your map" : Lang.Msg( "Go on with {0}", draft.Name ), Description = About( draft.Map ), Icon = "construction", Color = Accent, Command = "/mapmaker go" } );
 		}
-		menu.Buttons.Add( new PluginMenuButton { Group = "New", Label = "Arena", Description = "Fights, rounds and team games", Icon = KindIcon( "arena" ), Command = "/mapmaker new arena" } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "New", Label = "Flag map", Description = "Capture the flag, Red against Blue", Icon = KindIcon( "ctf" ), Command = "/mapmaker new ctf" } );
-		menu.Buttons.Add( new PluginMenuButton { Group = "New", Label = "Race track", Description = "A start line and checkpoints", Icon = KindIcon( "race" ), Command = "/mapmaker new race" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "New", Label = /*lang*/ "Arena", Description = /*lang*/ "Fights, rounds and team games", Icon = KindIcon( "arena" ), Command = "/mapmaker new arena" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "New", Label = /*lang*/ "Flag map", Description = /*lang*/ "Capture the flag, Red against Blue", Icon = KindIcon( "ctf" ), Command = "/mapmaker new ctf" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "New", Label = /*lang*/ "Race track", Description = /*lang*/ "A start line and checkpoints", Icon = KindIcon( "race" ), Command = "/mapmaker new race" } );
 		var names = _maps.Keys.ToList();
 		foreach ( var name in _wrong.Keys ) if ( !names.Contains( name ) ) names.Add( name );
 		names.Sort();
 		foreach ( var name in names )
 		{
 			var map = _maps.ContainsKey( name ) ? _maps[name] : null;
-			menu.Buttons.Add( new PluginMenuButton { Group = "Saved", Label = name, Description = map != null ? About( map ) : $"Cannot be used: {_wrong[name]}", Icon = map != null ? KindIcon( map.Kind ) : "error", Command = $"/mapmaker open {name}" } );
+			menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Saved", Label = name, Description = map != null ? About( map ) : Lang.Msg( "Cannot be used: {0}", Lang.Phrase( _wrong[name] ) ), Icon = map != null ? KindIcon( map.Kind ) : "error", Command = $"/mapmaker open {name}" } );
 		}
 		menu.Search = names.Count > 8;
 		ShowMenu( p, menu );
@@ -719,15 +719,15 @@ public class MapMaker : RustPlugin
 	{
 		var map = _maps.ContainsKey( name ) ? _maps[name] : null;
 		var menu = Blank();
-		menu.Text = $"<b>{name}</b>{(map != null ? $": {About( map )}" : "")}{(_wrong.ContainsKey( name ) ? $"\n<color=#ff6a4d>{(map != null ? "" : "Cannot be used: ")}{_wrong[name]}</color>" : "")}";
+		menu.Text = Lang.Msg( "<b>{0}</b>{1}{2}", name, map != null ? Lang.Msg( ": {0}", Lang.Phrase( About( map ) ) ) : "", _wrong.ContainsKey( name ) ? map != null ? Lang.Msg( "\n<color=#ff6a4d>{0}</color>", Lang.Phrase( _wrong[name] ) ) : Lang.Msg( "\n<color=#ff6a4d>Cannot be used: {0}</color>", Lang.Phrase( _wrong[name] ) ) : "" );
 		if ( map != null )
 		{
-			menu.Buttons.Add( new PluginMenuButton { Label = "Change it", Icon = "edit", Command = $"/mapmaker edit {name}" } );
-			menu.Buttons.Add( new PluginMenuButton { Label = "Make a copy", Icon = "content_copy", Command = $"/mapmaker copy {name}" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Change it", Icon = "edit", Command = $"/mapmaker edit {name}" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Make a copy", Icon = "content_copy", Command = $"/mapmaker copy {name}" } );
 		}
-		menu.Buttons.Add( new PluginMenuButton { Label = "Delete", Icon = "delete", Color = "#ff5a50", Command = $"/mapmaker delete {name}" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "All the maps", Icon = "undo", Command = "/mapmaker", Bottom = true } );
-		menu.Footer = $"To share it, copy plugins/data/MapMaker/{name}.json to the same folder of another server.";
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Delete", Icon = "delete", Color = "#ff5a50", Command = $"/mapmaker delete {name}" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "All the maps", Icon = "undo", Command = "/mapmaker", Bottom = true } );
+		menu.Footer = Lang.Msg( "To share it, copy plugins/data/MapMaker/{0}.json to the same folder of another server.", name );
 		ShowMenu( p, menu );
 	}
 
@@ -735,36 +735,36 @@ public class MapMaker : RustPlugin
 	{
 		var menu = Blank();
 		menu.Wide = true;
-		menu.Tabs.Add( new PluginMenuButton { Label = "Objects", Icon = "category", Command = "/mapmaker tab objects", Selected = s.Tab == "objects" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Building", Icon = "foundation", Command = "/mapmaker tab building", Selected = s.Tab == "building" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Places", Icon = "flag", Command = "/mapmaker tab places", Selected = s.Tab == "places" } );
-		menu.Tabs.Add( new PluginMenuButton { Label = "Map", Icon = "map", Command = "/mapmaker tab map", Selected = s.Tab == "map" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Objects", Icon = "category", Command = "/mapmaker tab objects", Selected = s.Tab == "objects" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Building", Icon = "foundation", Command = "/mapmaker tab building", Selected = s.Tab == "building" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Places", Icon = "flag", Command = "/mapmaker tab places", Selected = s.Tab == "places" } );
+		menu.Tabs.Add( new PluginMenuButton { Label = /*lang*/ "Map", Icon = "map", Command = "/mapmaker tab map", Selected = s.Tab == "map" } );
 		if ( s.Tab == "map" )
 		{
 			var trouble = GridTrouble( s );
-			menu.Text = $"{About( s.Map )}.{(trouble == "" ? "" : $"\n<color={Red}>{trouble}.</color>")}";
-			menu.Fields.Add( new PluginMenuField { Id = "name", Label = "Name", Value = s.Name, Placeholder = "My arena" } );
+			menu.Text = trouble == "" ? Lang.Msg( "{0}.", Lang.Phrase( About( s.Map ) ) ) : Lang.Msg( "{0}.\n<color={1}>{2}.</color>", Lang.Phrase( About( s.Map ) ), Red, Lang.Phrase( trouble ) );
+			menu.Fields.Add( new PluginMenuField { Id = "name", Label = /*lang*/ "Name", Value = s.Name, Placeholder = /*lang*/ "My arena" } );
 			foreach ( var kind in PluginMap.Kinds )
-				menu.Buttons.Add( new PluginMenuButton { Group = "Made for", Label = KindTitle( kind ), Icon = KindIcon( kind ), Selected = s.Map.Kind == kind, Command = $"/mapmaker kind {kind}" } );
+				menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Made for", Label = KindTitle( kind ), Icon = KindIcon( kind ), Selected = s.Map.Kind == kind, Command = $"/mapmaker kind {kind}" } );
 		}
 		if ( s.Tab == "places" )
 		{
-			menu.Text = "Where the game happens: click one, then place it on the ground. A spawn point looks where you look.";
+			menu.Text = /*lang*/ "Where the game happens: click one, then place it on the ground. A spawn point looks where you look.";
 			menu.Grid = true;
-			menu.Buttons.Add( PlaceButton( "Spawn points", "Anyone", "spawn", "", "person_pin_circle" ) );
-			menu.Buttons.Add( PlaceButton( "Spawn points", "Red team", "spawn", "Red", "person_pin_circle" ) );
-			menu.Buttons.Add( PlaceButton( "Spawn points", "Blue team", "spawn", "Blue", "person_pin_circle" ) );
-			menu.Buttons.Add( PlaceButton( "Capture the flag", "Red flag base", "flag", "Red", "flag" ) );
-			menu.Buttons.Add( PlaceButton( "Capture the flag", "Blue flag base", "flag", "Blue", "flag" ) );
-			menu.Buttons.Add( PlaceButton( "Race", "Start line, then each checkpoint", "checkpoint", "", "sports_score" ) );
-			menu.Buttons.Add( PlaceButton( "Arena, capture the flag", "Middle and edge of the map", "edge", "", "radio_button_unchecked" ) );
-			menu.Buttons.Add( PlaceButton( "Ball games", "Red goal", "goal", "Red", "sports_soccer" ) );
-			menu.Buttons.Add( PlaceButton( "Ball games", "Blue goal", "goal", "Blue", "sports_soccer" ) );
-			menu.Fields.Add( new PluginMenuField { Id = "size", Label = "Radius in meters", Hint = "0: the usual one, 40 m for an arena, 12 m for a checkpoint, 5 m for a goal, 4 m for a flag base", Type = "slider", Max = 150f, Value = "0" } );
+			menu.Buttons.Add( PlaceButton( /*lang*/ "Spawn points", /*lang*/ "Anyone", "spawn", "", "person_pin_circle" ) );
+			menu.Buttons.Add( PlaceButton( /*lang*/ "Spawn points", /*lang*/ "Red team", "spawn", /*lang*/ "Red", "person_pin_circle" ) );
+			menu.Buttons.Add( PlaceButton( /*lang*/ "Spawn points", /*lang*/ "Blue team", "spawn", /*lang*/ "Blue", "person_pin_circle" ) );
+			menu.Buttons.Add( PlaceButton( /*lang*/ "Capture the flag", /*lang*/ "Red flag base", "flag", /*lang*/ "Red", "flag" ) );
+			menu.Buttons.Add( PlaceButton( /*lang*/ "Capture the flag", /*lang*/ "Blue flag base", "flag", /*lang*/ "Blue", "flag" ) );
+			menu.Buttons.Add( PlaceButton( /*lang*/ "Race", /*lang*/ "Start line, then each checkpoint", "checkpoint", "", "sports_score" ) );
+			menu.Buttons.Add( PlaceButton( /*lang*/ "Arena, capture the flag", /*lang*/ "Middle and edge of the map", "edge", "", "radio_button_unchecked" ) );
+			menu.Buttons.Add( PlaceButton( /*lang*/ "Ball games", /*lang*/ "Red goal", "goal", /*lang*/ "Red", "sports_soccer" ) );
+			menu.Buttons.Add( PlaceButton( /*lang*/ "Ball games", /*lang*/ "Blue goal", "goal", /*lang*/ "Blue", "sports_soccer" ) );
+			menu.Fields.Add( new PluginMenuField { Id = "size", Label = /*lang*/ "Radius in meters", Hint = /*lang*/ "0: the usual one, 40 m for an arena, 12 m for a checkpoint, 5 m for a goal, 4 m for a flag base", Type = "slider", Max = 150f, Value = "0" } );
 		}
 		if ( s.Tab == "objects" || s.Tab == "building" )
 		{
-			menu.Text = s.Tab == "objects" ? "Click an object, then place it as many times as you want." : "Start with a foundation: the other pieces line up with it.";
+			menu.Text = s.Tab == "objects" ? /*lang*/ "Click an object, then place it as many times as you want." : /*lang*/ "Start with a foundation: the other pieces line up with it.";
 			var field = new PluginMenuField { Id = "object", Type = "choice", Pictures = new List<PluginPreview>(), Groups = new List<string>() };
 			foreach ( var o in _objects )
 			{
@@ -776,10 +776,10 @@ public class MapMaker : RustPlugin
 			menu.Fields.Add( field );
 			menu.Changed = "/mapmaker take {object}";
 		}
-		menu.Buttons.Add( new PluginMenuButton { Label = "Save", Icon = "save", Bottom = true, Command = s.Tab == "map" ? "/mapmaker save {name}" : $"/mapmaker save {s.Name}" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = "Leave", Icon = "logout", Bottom = true, Command = "/mapmaker leave" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Save", Icon = "save", Bottom = true, Command = s.Tab == "map" ? "/mapmaker save {name}" : $"/mapmaker save {s.Name}" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Leave", Icon = "logout", Bottom = true, Command = "/mapmaker leave" } );
 		var missing = s.Map.Missing();
-		menu.Footer = $"{s.Map.Props} of {Math.Min( _config.MaxProps, PluginMap.MostProps )} objects. {(missing == "" ? "Ready to play" : $"Still needs {missing}")}{(s.Changed ? ", not saved" : "")}.";
+		menu.Footer = Lang.Msg( "{0} of {1} objects. {2}{3}.", s.Map.Props, Math.Min( _config.MaxProps, PluginMap.MostProps ), missing == "" ? Lang.Msg( "Ready to play" ) : Lang.Msg( "Still needs {0}", Lang.Phrase( missing ) ), s.Changed ? Lang.Msg( ", not saved" ) : "" );
 		ShowMenu( s.P, menu );
 	}
 }

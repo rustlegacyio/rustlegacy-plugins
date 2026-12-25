@@ -48,6 +48,9 @@ public static class PluginContent
 	static readonly HashSet<string> _mountsTried = new( StringComparer.OrdinalIgnoreCase );
 	static readonly HashSet<string> _mountEvents = new( StringComparer.Ordinal );
 
+	/// <summary>A mount:// already asked for (<see cref="Path"/>) that this machine does not have: null until the game is restarted.</summary>
+	public static bool IsAbsent( string asset ) => _mountAbsent.Contains( asset );
+
 	/// <summary>Every machine: the path of a mount:// if its game is mounted here and has the file, else null (nothing on
 	/// screen). Never a Model.Load on a missing mount: it gives an error model and two warnings at each call.
 	/// A game installed but not mounted is only mounted in the editor (which mounts nothing at startup). Elsewhere it counts as
