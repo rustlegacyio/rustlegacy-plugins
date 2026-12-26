@@ -153,6 +153,7 @@ public static class PluginMobs
 			Hitbox = model is null ? b.Hitbox : null,
 			Material = Or( mob.Material, b.Material ),
 			HeadBone = Or( mob.HeadBone, b.HeadBone ),
+			Fierce = b.Fierce && model is null,   // the blow is laid over the zombie's own bones
 			Idle = Or( mob.Idle, b.Idle ),
 			Walk = Or( mob.Walk, b.Walk ),
 			Run = Or( mob.Run, b.Run ),
@@ -207,6 +208,7 @@ public static class PluginMobs
 			Spits = mob.Spits,
 			BlastDamage = mob.BlastDamage,
 			HitsRunning = mob.HitsRunning && b.IsZombie,
+			Fierce = false,   // a plugin says it itself
 			LeapMeters = Math.Clamp( mob.LeapRange, 0f, 12f ),
 			BlastMeters = Math.Clamp( mob.BlastRadius, 0f, 20f ),
 			Tint = Color.TryParse( mob.Tint, out var tint ) ? tint : b.Tint,

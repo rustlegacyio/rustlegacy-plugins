@@ -33,6 +33,10 @@ public sealed class PluginProp : Component, IRoomed
 	[Sync( SyncFlags.FromHost )] public string UseLabel { get; set; } = "";
 	[Sync( SyncFlags.FromHost )] public string Tint { get; set; } = "#ffffff";
 	[Sync( SyncFlags.FromHost )] public float Size { get; set; } = 1f;
+	/// <summary>Material over its whole model (<see cref="RustPlugin.SetPropMaterial"/>), a package or a path; empty: the model's own.</summary>
+	[Sync( SyncFlags.FromHost )] public string Material { get; set; } = "";
+	/// <summary>Under 1, the see-through look of the placement ghosts, in its color (<see cref="RustPlugin.SetPropOpacity"/>).</summary>
+	[Sync( SyncFlags.FromHost )] public float Opacity { get; set; } = 1f;
 	/// <summary>The text over it, and "#rrggbb lineCm heightMeters seenMeters" (<see cref="RustPlugin.SetPropText"/>).</summary>
 	[Sync( SyncFlags.FromHost )] public string Text { get; set; } = "";
 	[Sync( SyncFlags.FromHost )] public string TextLook { get; set; } = "";
@@ -61,7 +65,7 @@ public sealed class PluginProp : Component, IRoomed
 	ModelRenderer _renderer;
 	Collider _collider;
 	// values, not texts put together: a match or a map has hundreds of props, looked at every frame on every machine
-	(string, float)? _look;
+	(string, float, string, float)? _look;
 	(string, string, float)? _textSeen;
 	TextRenderer _text;
 	float _textMeters = 30f;
@@ -246,6 +250,9 @@ public sealed class PluginProp : Component, IRoomed
 		if ( t >= 1f ) _move = null;
 	}
 
+	/// <summary>The object of the renderer that carries the ghost's color: a new one starts without it.</summary>
+	SceneObject _ghosted;
+
 	internal void ShowModel()
 	{
 		if ( string.IsNullOrEmpty( Asset ) ) return;
@@ -289,10 +296,24 @@ public sealed class PluginProp : Component, IRoomed
 				_collider.Flags |= ComponentFlags.NotNetworked;
 			}
 		}
-		var look = (Tint, Size);
-		if ( look == _look ) return;
-		_look = look;
-		_renderer.Tint = Color.TryParse( Tint ?? "", out var c ) ? c : Color.White;
+		var look = (Tint, Size, Material, Opacity);
+		if ( look == _look && !(Opacity < 1f && _renderer.SceneObject != _ghosted) ) return;
+		var color = Color.TryParse( Tint ?? "", out var c ) ? c : Color.White;
+		var ghost = Opacity < 1f;
+		var over = ghost ? BuildingPlacer.GhostDeployable : null;
+		var waits = false;
+		if ( !ghost && !string.IsNullOrEmpty( Material ) )
+		{
+			// asked on a dedicated server too: the clients take the revision of the package that it mounts
+			if ( PluginContent.Path( Material ) is not { } path ) (waits, over) = (!PluginContent.IsAbsent( Material ), _renderer.MaterialOverride);
+			else if ( !Application.IsDedicatedServer ) over = Sandbox.Material.Load( path );
+		}
+		_look = waits ? null : look;
+		if ( _renderer.MaterialOverride != over ) _renderer.MaterialOverride = over;
+		_renderer.RenderType = ghost ? ModelRenderer.ShadowRenderType.Off : ModelRenderer.ShadowRenderType.On;
+		_renderer.Tint = ghost ? color.WithAlpha( Opacity ) : color;
+		_ghosted = _renderer.SceneObject;
+		if ( ghost ) _ghosted?.Attributes.Set( "GhostColor", new Vector4( color.r, color.g, color.b, Opacity ) );
 		LocalScale = Size > 0f ? Size : 1f;
 	}
 

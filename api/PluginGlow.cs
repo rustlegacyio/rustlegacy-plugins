@@ -22,7 +22,7 @@ public sealed class PluginGlow
 
 /// <summary>
 /// Draws the outlines the plugins gave the local player (<see cref="RustPlayer.PluginGlows"/>), and in red what keeps a piece from
-/// being removed while its menu is open (<see cref="PlayerInteract.Blocking"/>), with the engine's
+/// being removed while its menu is open (<see cref="PlayerInteract.Outlined"/>), with the engine's
 /// HighlightOutline, on this machine only: the component goes on the target here and is never networked. The camera's
 /// Highlight pass exists only while there is something to outline.
 /// </summary>
@@ -38,7 +38,7 @@ public sealed class PluginGlowView : Component
 		if ( Application.IsDedicatedServer ) return;
 		var player = RustPlayer.Local;
 		// no plugin outlines anything for this player, the usual case: no list built every frame
-		var blocking = RustPlayer.HideUi ? null : PlayerInteract.Blocking;
+		var blocking = RustPlayer.HideUi ? null : PlayerInteract.Outlined;
 		if ( _shown.Count == 0 && _blocking.Count == 0 && blocking is null && (!player.IsValid() || player.PluginGlows.Count == 0) ) return;
 		foreach ( var old in _blocking.Keys.Where( go => !go.IsValid() || blocking?.Contains( go ) != true ).ToList() )
 			if ( _blocking.Remove( old, out var outline ) && outline.IsValid() ) outline.Destroy();

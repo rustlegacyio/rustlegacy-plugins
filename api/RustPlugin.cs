@@ -53,6 +53,11 @@ public abstract class RustPlugin
 	/// <summary>A player is about to take damage. <c>true</c>: they take it even with rl_pvp 0; <c>false</c>: they do not take
 	/// it; <c>null</c>: the server's rule decides. The first plugin that answers wins.</summary>
 	public virtual bool? CanTakeDamage( RustPlayer victim, DamageInfo info ) => null;
+	/// <summary>A player has just lost health, their armor counted: <paramref name="lost"/> is what they really lost. Right before <see cref="OnPlayerDeath"/> when
+	/// <paramref name="lethal"/>. Hunger, cold and falls come here too (<c>info.Type</c>), a few hundredths at a time for some: keep it cheap.</summary>
+	public virtual void OnDamaged( RustPlayer victim, DamageInfo info, float lost, bool lethal ) { }
+	/// <summary>The same for a bot or a plugin's NPC, before <see cref="OnBotKilled"/>.</summary>
+	public virtual void OnBotDamaged( HostileBot bot, DamageInfo info, float lost, bool lethal ) { }
 	/// <summary>A player has just died (their inventory is still full).</summary>
 	public virtual void OnPlayerDeath( RustPlayer player, DamageInfo info ) { }
 	/// <summary><c>false</c>: no bag on death, the inventory is lost.</summary>
@@ -70,6 +75,12 @@ public abstract class RustPlugin
 	public virtual void OnPlayerMove( RustPlayer player, PlayerMove move ) { }
 	/// <summary>This plugin wrote its own <see cref="OnPlayerMove"/>.</summary>
 	internal bool HearsMoves { get; set; }
+	/// <summary>The server is about to send a player somewhere else: an admin's teleport, the map's, a plugin's, a room's door... Nothing left yet. It cannot refuse,
+	/// but a <c>Teleport</c> asked for here replaces this one, and calls no hook.</summary>
+	public virtual void OnTeleport( RustPlayer player, Vector3 from, Vector3 to ) { }
+	/// <summary>A new view of a player this plugin watches (<see cref="WatchLook"/>), even when they turn without moving. It comes from their own game: a
+	/// modified one may send what it likes.</summary>
+	public virtual void OnPlayerLook( RustPlayer player, PlayerLook look ) { }
 	/// <summary>A supply crate has just been dropped by the plane (it is still falling). <c>crate.WorldPosition</c> follows it;
 	/// <c>crate.IsValid</c> turns false when it disappears.</summary>
 	public virtual void OnAirdrop( SupplyCrate crate ) { }
@@ -92,6 +103,9 @@ public abstract class RustPlugin
 	/// <summary>A player is about to place an object or a building piece (<paramref name="item"/>: its item, custom ones included), before
 	/// the item leaves their inventory. <c>false</c>: refused.</summary>
 	public virtual bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 position ) => null;
+	/// <summary>The same once the server has worked out and checked the exact place, after the snapping, and still before the item leaves the inventory
+	/// (<see cref="BuildSpot"/>). <c>false</c>: refused. The green ghost on the player's screen does not know it: tell them why.</summary>
+	public virtual bool? CanPlace( RustPlayer player, BuildSpot spot ) => null;
 	/// <summary>A player has just placed <paramref name="placed"/>: an object (<see cref="DeployableObject"/>) or a building
 	/// piece (<see cref="StructurePiece"/>).</summary>
 	public virtual void OnBuilt( RustPlayer player, GameObject placed ) { }
@@ -99,6 +113,14 @@ public abstract class RustPlugin
 	public virtual bool? CanDamageBuilding( GameObject target, DamageInfo info ) => null;
 	/// <summary>A player starts a craft, before its resources are taken. <c>false</c>: refused.</summary>
 	public virtual bool? CanCraft( RustPlayer player, ItemDefinition item, int amount ) => null;
+	/// <summary>Containers a player crafts from besides their inventory: the chests around them. Asked every second while their crafting window is open, when a craft
+	/// starts, and when it ends if it is paid then. The inventory is emptied first. The game does not check who owns them: the plugin does.</summary>
+	public virtual List<ItemContainer> CraftFrom( RustPlayer player ) => null;
+	/// <summary>This plugin wrote its own <see cref="CraftFrom"/>.</summary>
+	internal bool AddsCraftStock { get; set; }
+	/// <summary>A player repairs a building piece or a placed object: the price of <paramref name="amount"/> units of repair, in <paramref name="item"/>. The game's is
+	/// <paramref name="amount"/> itself; 0: free; <c>null</c>: the game's. Someone who has less repairs for what they have.</summary>
+	public virtual int? RepairCost( RustPlayer player, GameObject placed, ItemDefinition item, int amount ) => null;
 	/// <summary>A craft just ended, an admin's instant one too: <paramref name="count"/> is how many <paramref name="item"/> it made in all (5 crafts of 4 arrows: 20).
 	/// Once per order of the queue; a cancelled or failed craft calls nothing.</summary>
 	public virtual void OnCrafted( RustPlayer player, ItemDefinition item, int count ) { }
@@ -131,6 +153,13 @@ public abstract class RustPlugin
 	/// <summary>A player just put items in a placed container: box, stash, furnace, campfire... (not a bag, a vehicle's trunk nor a box of
 	/// <see cref="OpenBox"/>). Once per item, after the whole move; what a plugin moves calls nothing.</summary>
 	public virtual void OnItemStored( RustPlayer player, ItemContainer container, ItemDefinition item, int amount ) { }
+	/// <summary>A player just moved items between their inventory and a container, whatever it is (box, bag, sleeper, trunk... not a box of <see cref="OpenBox"/>).
+	/// Once per stack, with what really went through: part of a stack, each stack of a Take All, both ways of a swap. Told after the whole move.</summary>
+	public virtual void OnItemMoved( RustPlayer player, ItemContainer from, ItemContainer to, ItemStack stack ) { }
+	/// <summary>The game just made items and stored what it could (<see cref="ItemOutput"/>): crafts, fires, ore, wood, combined items, blood. Called even when all of it
+	/// fits, or nothing. <c>true</c>: this plugin takes charge of what is left (<see cref="ItemOutput.Left"/>), and the game forgets it; otherwise the game does as usual:
+	/// on the ground, back in the ore, or lost. <see cref="OnGather"/> comes after.</summary>
+	public virtual bool OnItemsMade( ItemOutput output ) => false;
 	/// <summary>The contents of a placed container changed: a player, the fire that burns in it, a bot or a plugin. Once per container and frame,
 	/// not when the world loads. What plugins change from inside this hook does not call it again.</summary>
 	public virtual void OnContainerChanged( ItemContainer container ) { }
@@ -167,6 +196,11 @@ public abstract class RustPlugin
 	/// or a placed object (Pick Up on a chest, furnace, workbench...).
 	/// <c>false</c>: nothing opens.</summary>
 	public virtual bool? CanLoot( RustPlayer player, GameObject container ) => null;
+	/// <summary>A player has just opened a container (not a box of <see cref="OpenBox"/>).</summary>
+	public virtual void OnLootOpened( RustPlayer player, GameObject container ) { }
+	/// <summary>It has just closed, whatever the reason: the player, the distance, their death, their departure, or the container is gone (then
+	/// <paramref name="container"/> may no longer be valid).</summary>
+	public virtual void OnLootClosed( RustPlayer player, GameObject container ) { }
 	/// <summary>A player is about to drop an item on the ground. <c>false</c>: they keep it.</summary>
 	public virtual bool? CanDropItem( RustPlayer player, ItemDefinition item ) => null;
 	/// <summary>A bot is about to go after this player (seen, heard, or who hit it). <c>false</c>: it ignores them.</summary>
@@ -191,8 +225,23 @@ public abstract class RustPlugin
 	public virtual void OnBuildingDestroyed( GameObject target, RustPlayer attacker, DamageInfo info ) { }
 	/// <summary>A player has just opened (<paramref name="open"/>) or closed a placed door.</summary>
 	public virtual void OnDoorUsed( RustPlayer player, GameObject door, bool open ) { }
+	/// <summary>The same, and for the doors of the map too: <paramref name="mapDoor"/>. A plugin only has one of the two to write.</summary>
+	public virtual void OnDoorUsed( RustPlayer player, GameObject door, bool open, bool mapDoor )
+	{
+		if ( !mapDoor ) OnDoorUsed( player, door, open );
+	}
 	/// <summary>A shot was fired (bullet, arrow) or a hit was given, landed or not, with this item; before the damage. Called for every bullet: keep it short.</summary>
 	public virtual void OnAttack( RustPlayer player, ItemDefinition item ) { }
+	/// <summary>The server accepted a shot: bullet, pellets (one shot), arrow or rocket (<see cref="PlayerShot"/>). After <see cref="OnAttack"/>. Keep it short.</summary>
+	public virtual void OnShot( RustPlayer player, PlayerShot shot ) { }
+	/// <summary>That shot hit <paramref name="target"/>: something that can be hurt for a bullet or a pellet (once each), anything for an arrow or a rocket. The server
+	/// checked it, no damage is done yet and some may refuse it (<see cref="OnDamaged"/> says what was lost).
+	/// <paramref name="point"/>: where, in the world; <paramref name="bone"/>: as in <see cref="DamageInfo.Bone"/>, null without one. A rocket's blast
+	/// then hurts those around without this hook, with <see cref="DamageInfo.Shot"/>.</summary>
+	public virtual void OnShotHit( RustPlayer player, PlayerShot shot, GameObject target, Vector3 point, string bone ) { }
+	/// <summary>A player throws a grenade, a flare or a signal: the server checked it, the item is still theirs. <c>false</c>: they keep it. Their hand makes the gesture
+	/// all the same.</summary>
+	public virtual bool? CanThrow( RustPlayer player, ItemDefinition item, Vector3 origin, Vector3 direction ) => null;
 	/// <summary>A player wants to reload this weapon (not the bow). <c>false</c>: nothing leaves the bag, and their gesture stops at once.</summary>
 	public virtual bool? CanReload( RustPlayer player, ItemDefinition item ) => null;
 	/// <summary>An accepted reload starts. Bullet by bullet (Shotgun, Bolt Action Rifle), the bullets go in afterwards, one at a time.</summary>
@@ -641,6 +690,19 @@ public abstract class RustPlugin
 		ShowTeams();
 		return true;
 	}
+	/// <summary>The same by SteamID, for players who are offline, one or both.</summary>
+	protected bool AddToTeam( string steamId, string mateSteamId )
+	{
+		steamId = steamId?.Trim() ?? "";
+		mateSteamId = mateSteamId?.Trim() ?? "";
+		if ( !Permissions.IsSteamId( steamId ) || !Permissions.IsSteamId( mateSteamId ) || Teams is not { } book
+			|| !book.Join( steamId, TeamName( steamId ), mateSteamId, TeamName( mateSteamId ), ServerConfig.TeamSize ) ) return false;
+		ShowTeams();
+		return true;
+		// their SteamID when nobody knows their name: it is put right when they come back
+		string TeamName( string id ) => Scene.GetAllComponents<RustPlayer>().FirstOrDefault( p => p.SteamId == id )?.DisplayName
+			?? book.Of( id )?.Members.FirstOrDefault( m => m.SteamId == id )?.Name ?? id;
+	}
 	/// <summary>Takes a player out of their team, online or not; the next one leads if it was the leader.</summary>
 	protected void LeaveTeam( string steamId )
 	{
@@ -1028,6 +1090,17 @@ public abstract class RustPlugin
 		p.Tint = HudLook.Hex( color, "#ffffff" );
 		p.Size = float.IsFinite( scale ) ? Math.Clamp( scale, 0.05f, 20f ) : 1f;
 	}
+	/// <summary>A material over the whole model of a plugin's prop, for everyone who sees it: a package of sbox.game or a path ("materials/... .vmat"). "": its own again.</summary>
+	protected void SetPropMaterial( GameObject prop, string material )
+	{
+		if ( Mine( prop ) is { } p ) p.Material = material?.Trim() ?? "";
+	}
+	/// <summary>A see-through prop, for everyone who sees it: <paramref name="opacity"/> from 0, hardly there, to 1, solid. Under 1 it has the look of the game's placement
+	/// ghosts, in the color of <see cref="SetPropLook"/>, without its textures. It still stops people and shots if it was placed solid.</summary>
+	protected void SetPropOpacity( GameObject prop, float opacity )
+	{
+		if ( Mine( prop ) is { } p ) p.Opacity = float.IsFinite( opacity ) ? Math.Clamp( opacity, 0f, 1f ) : 1f;
+	}
 	/// <summary>Gives health to a plugin's solid prop: shots, hits and explosions damage it (<see cref="OnPropDamaged"/>), at 0 it
 	/// disappears. 0: unbreakable again.</summary>
 	protected void SetPropHealth( GameObject prop, float health )
@@ -1339,7 +1412,7 @@ public abstract class RustPlugin
 		player.Practice = practice;
 		PluginHost.Hold( this, player, "practice", () => player.Practice = false );
 	}
-	/// <summary>It is the holidays on this server now: rl_snow 2, or 3 (no snow), from 15 December to 6 January, or 1 all year (<see cref="DevItems.Christmas"/>).</summary>
+	/// <summary>It is the holidays on this server now: rl_snow 2, or 3 (no snow), from 15 to 31 December (23:00 UTC), or 1 all year (<see cref="DevItems.Christmas"/>).</summary>
 	protected bool Holidays => DevItems.Christmas;
 	/// <summary>Father Christmas's suit over whatever they wear, for everyone to see. Over when the plugins restart.</summary>
 	protected void SetSanta( RustPlayer player, bool santa )
@@ -1408,6 +1481,17 @@ public abstract class RustPlugin
 			: hit.Components.GetInAncestorsOrSelf<Vehicle>() is { } v ? (v.GameObject, "vehicle")
 			: (hit, "world");
 		return new PluginAim { Target = target, Kind = kind, Point = tr.EndPosition, Normal = tr.Normal, Meters = tr.Distance / 39.37f };
+	}
+
+	/// <summary>Asks for this player's view as it comes in (<see cref="OnPlayerLook"/>), <paramref name="perSecond"/> times a second at most, up to 30, and only when it
+	/// changed; 0 stops it. Their game sends it on purpose: watch the players you need, not the whole server. To ask again when they come back.</summary>
+	protected void WatchLook( RustPlayer player, float perSecond = 20f )
+	{
+		if ( !player.IsValid() || !float.IsFinite( perSecond ) ) return;
+		player.WatchLook( Name, perSecond );
+		var state = $"look {Name}";
+		if ( perSecond > 0f ) PluginHost.Hold( this, player, state, () => player.WatchLook( Name, 0f ) );
+		else PluginHost.Release( player, state );
 	}
 
 	/// <summary>Turns a player's look towards a point. After a Teleport: worked out from where they arrive.</summary>
@@ -1509,6 +1593,22 @@ public abstract class RustPlugin
 	/// buildings, no-build zones and CanBuild are still asked: refused, this returns null. Takes no item, see TakeItem.</summary>
 	protected GameObject PlaceBuilding( RustPlayer player, string item, Vector3 position, float yaw, GameObject near = null ) =>
 		player.IsValid() && BuildingItem( item ) is { } def ? player.GetComponent<BuildingPlacer>()?.PlaceFor( def, position, yaw, near.IsValid() ? near.Components.GetInAncestorsOrSelf<StructureMaster>() : null ) : null;
+
+	/// <summary>Turns a building piece into another of the same type, a wood wall into a metal one: it stays in its place with its owner, its doors and what stands on it,
+	/// and keeps its share of health (<see cref="SetPlacedHealth"/>). Takes no item, see TakeItem. <c>false</c>, nothing changes: not a piece, or not the same type.
+	/// While a building is of two materials, players add pieces of its first one; the second one's turn comes when every piece has it.</summary>
+	protected bool UpgradeBuilding( GameObject piece, string item ) => Networking.IsHost && piece.IsValid() && BuildingItem( item ) is { } def
+		&& piece.Components.Get<StructurePiece>() is { } p && p.Master is { } master && master.Upgrade( p, def );
+
+	/// <summary>Sets the health of a building piece or a placed object, from 1 to its maximum (<c>PlacedItem( placed ).MaxHealth</c>): a repair, or wear. See
+	/// Demolish to remove it.</summary>
+	protected void SetPlacedHealth( GameObject placed, float health )
+	{
+		if ( !Networking.IsHost || !placed.IsValid() || placed.IsDestroyed || !float.IsFinite( health ) || PlacedItem( placed ) is not { MaxHealth: > 0 } def ) return;
+		var value = Math.Clamp( health, 1f, MathF.Max( 1f, def.MaxHealth ) );
+		if ( placed.Components.Get<DeployableObject>() is { } d ) d.Health = value;
+		else if ( placed.Components.Get<StructurePiece>() is { } p ) p.Health = value;
+	}
 
 	static ItemDefinition BuildingItem( string item ) => (ItemVariants.Find( item ) ?? ItemDatabase.Find( item )) is { PlaceModel: not null } def && def.StructureType != StructureType.None ? def : null;
 
@@ -1862,6 +1962,17 @@ public abstract class RustPlugin
 		PluginRecipes.Define( recipe );
 		HoldRecipe( recipe?.Result );
 		PluginHost.SyncSoon();
+	}
+	/// <summary><see cref="DefineRecipe"/> while people craft: the orders of this item made with the recipe before are cancelled, and give back exactly what they took (nothing
+	/// for one paid when it ends). The other orders keep their place and their progress. Returns how many orders were cancelled; a wrong recipe changes nothing.</summary>
+	protected int ReplaceRecipe( PluginRecipe recipe )
+	{
+		if ( Scene is null || !Networking.IsHost || recipe is null ) return 0;
+		var old = (ItemVariants.Find( recipe.Result ) ?? ItemDatabase.Find( recipe.Result )) is { } def ? ItemDatabase.Blueprints.FirstOrDefault( b => b.Result == def ) : null;
+		if ( !PluginRecipes.Define( recipe ) ) return 0;
+		HoldRecipe( recipe.Result );
+		PluginHost.SyncSoon();
+		return Scene.GetAllComponents<RustPlayer>().ToList().Sum( p => p.Crafting?.CancelOrders( old ) ?? 0 );
 	}
 	/// <summary>This item can no longer be crafted (until the plugins restart).</summary>
 	protected void RemoveRecipe( string item )

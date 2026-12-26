@@ -123,6 +123,7 @@ public sealed partial class PluginHost : GameObjectSystem
 			_publishedPlugins = _publishedModified = null;   // a new lobby knows nothing yet
 		}
 		TellMoves();
+		TellLooks();
 		RunTimers();
 		// the list of admin-only plugins changed: restart, they put their buttons and menus back according to the new list
 		if ( _adminOnlySeen != AdminOnlyPlugins ) { _reloadAll |= _adminOnlySeen is not null; _adminOnlySeen = AdminOnlyPlugins; }
@@ -135,9 +136,13 @@ public sealed partial class PluginHost : GameObjectSystem
 		if ( _sinceBench > 0.5f )
 		{
 			_sinceBench = 0;
+			var stock = AddsCraftStock;
 			foreach ( var player in Scene.GetAllComponents<RustPlayer>() )
 				if ( player.Crafting is { } crafting )
+				{
+					crafting.PluginStock = stock;
 					crafting.PluginBench = FirstOrNull( "HasWorkbench", Rooms.Of( player.GameObject ) ?? 0, p => p.HasWorkbench( player ) ) switch { true => 1, false => -1, null => 0 };
+				}
 		}
 		if ( _scanned && _ready.Count > 0 )
 		{
@@ -514,7 +519,8 @@ public sealed partial class PluginHost : GameObjectSystem
 		catch ( Exception e ) { Log.Warning( $"[Plugins] {name}: {e.Message}" ); return; }
 		plugin.Name = name;
 		plugin.Scene = _scene;
-		plugin.HearsMoves = type.GetMethod( nameof( RustPlugin.OnPlayerMove ) ) is { } hook && hook.DeclaringType?.TargetType != typeof( RustPlugin );
+		plugin.HearsMoves = Wrote( type, nameof( RustPlugin.OnPlayerMove ) );
+		plugin.AddsCraftStock = Wrote( type, nameof( RustPlugin.CraftFrom ) );
 		TakeOldFiles( name );
 		_running[name] = plugin;
 		var whole = false;
@@ -524,6 +530,9 @@ public sealed partial class PluginHost : GameObjectSystem
 		plugin.LoadFailed = !whole;
 		Log.Info( $"[Plugins] {name} {(plugin.LoadFailed ? "started with an error" : "loaded")}" );
 	}
+
+	/// <summary>The plugin has this hook, not only the empty one of <see cref="RustPlugin"/>.</summary>
+	static bool Wrote( TypeDescription type, string hook ) => type.GetMethod( hook ) is { } own && own.DeclaringType?.TargetType != typeof( RustPlugin );
 
 	/// <summary>The plugin that runs under this name, or under the one it has now: a server's settings and its own plugins may still say the old one.</summary>
 	internal static string NowCalled( string name ) =>
@@ -590,7 +599,8 @@ public sealed partial class PluginHost : GameObjectSystem
 			player.PluginPauseButtons.Clear();
 			player.PluginOwnKeys.Clear();
 			player.ClearPluginData();
-			if ( player.Crafting is { } crafting ) crafting.PluginBench = 0;
+			if ( player.Crafting is { } crafting ) (crafting.PluginBench, crafting.PluginStock) = (0, false);
+			player.ForgetLooks();
 			player.PluginHud.Clear();
 			player.PluginMarkers.Clear();
 			player.PluginBlocks.Clear();
@@ -888,7 +898,7 @@ public sealed partial class PluginHost : GameObjectSystem
 		Forget();
 	}
 
-	static Dictionary<(int, int), int> Counts( ItemContainer c ) => InventoryDiff.Counts( c.Slots.Select( s => (s.ItemId, s.Variant, s.Amount) ) );
+	internal static Dictionary<(int, int), int> Counts( ItemContainer c ) => InventoryDiff.Counts( c.Slots.Select( s => (s.ItemId, s.Variant, s.Amount) ) );
 
 	/// <summary>Host: what a placed container holds before a player's request, for <see cref="ItemsStored"/>; null, nothing counted, without plugins or
 	/// for any other container (bags, crates, sleepers, a plugin's own box).</summary>
@@ -944,7 +954,7 @@ public sealed partial class PluginHost : GameObjectSystem
 	internal static void Attacked( RustPlayer player, ItemDefinition item ) => Each( "OnAttack", Rooms.Of( player.GameObject ) ?? 0, p => p.OnAttack( player, item ) );
 	internal static bool CanReload( RustPlayer player, ItemDefinition item ) => FirstOrNull( "CanReload", Rooms.Of( player.GameObject ) ?? 0, p => p.CanReload( player, item ) ) ?? true;
 	internal static void Reloading( RustPlayer player, ItemDefinition item ) => Each( "OnReload", Rooms.Of( player.GameObject ) ?? 0, p => p.OnReload( player, item ) );
-	internal static void DoorUsed( RustPlayer player, GameObject door, bool open ) => Each( "OnDoorUsed", Rooms.Of( player.GameObject ) ?? 0, p => p.OnDoorUsed( player, door, open ) );
+	internal static void DoorUsed( RustPlayer player, GameObject door, bool open, bool mapDoor = false ) => Each( "OnDoorUsed", Rooms.Of( player.GameObject ) ?? 0, p => p.OnDoorUsed( player, door, open, mapDoor ) );
 	internal static bool CanHoldItem( RustPlayer player, ItemDefinition item ) => FirstOrNull( "CanHoldItem", Rooms.Of( player.GameObject ) ?? 0, p => p.CanHoldItem( player, item ) ) ?? true;
 	/// <summary>The world was just wiped (<see cref="WorldSave.Wipe"/>).</summary>
 	internal static void Wiped( bool full ) => _wiped = (full, Time.Now);

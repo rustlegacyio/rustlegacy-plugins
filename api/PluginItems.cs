@@ -205,19 +205,28 @@ public static class VariantPaint
 		Material skin = null;
 		foreach ( var mat in renderer.Model.Materials )
 		{
-			// the hands keep their material whatever the gun is made of: a cloud model's draws its skin color itself (skin.shader), another shader shows them white
-			if ( mat is not null && !(firstPerson && (mat.ResourcePath.Contains( "hand", StringComparison.OrdinalIgnoreCase ) || IsArms( mat ))) )
+			if ( Paintable( mat, firstPerson ) )
 			{
 				// a skin goes on the model's first own material only, the one tools/skin_templates.py exports (a flare's cap,
 				// a pipe shotgun's shell keep theirs), and on the M4's magazine, which shares that texture; the arms get their own
 				// from PlayerTools.UpdateArms
 				if ( texture is null ) renderer.Materials.SetOverride( i, shine is null ? Painted( mat, tint.Value ) : Made( mat, shine ) );
 				else if ( skin is null && !IsArms( mat ) ) renderer.Materials.SetOverride( i, skin = Painted( mat, tint.Value, texture, fps ) );
-				else if ( skin is not null && mat.ResourcePath.Contains( "_shared/materials/m4_magazine", StringComparison.OrdinalIgnoreCase ) ) renderer.Materials.SetOverride( i, skin );
+				else if ( skin is not null && SharesSkin( mat ) ) renderer.Materials.SetOverride( i, skin );
 			}
 			i++;
 		}
 	}
+
+	// the hands keep their material whatever the gun is made of: a cloud model's draws its skin color itself (skin.shader), another shader shows them white
+	static bool Paintable( Material mat, bool firstPerson ) =>
+		mat is not null && !(firstPerson && (mat.ResourcePath.Contains( "hand", StringComparison.OrdinalIgnoreCase ) || IsArms( mat )));
+
+	/// <summary>A material of the item itself, not of the arms that hold it: the first one of a model takes the skin.</summary>
+	internal static bool TakesSkin( Material mat, bool firstPerson ) => Paintable( mat, firstPerson ) && !IsArms( mat );
+
+	/// <summary>The M4's magazine wears the gun's own texture, so its skin too.</summary>
+	internal static bool SharesSkin( Material mat ) => mat.ResourcePath.Contains( "_shared/materials/m4_magazine", StringComparison.OrdinalIgnoreCase );
 
 	/// <summary>A plugin armor's look for the material of the piece it is worn as (<see cref="PlayerBody.PaintArmor"/>): its skin,
 	/// else its Material, else its color painted all over (PaintModel), else the texture tinted by its color; null when it changes nothing.</summary>

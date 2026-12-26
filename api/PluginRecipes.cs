@@ -56,16 +56,17 @@ public static class PluginRecipes
 	/// <summary>A plugin wrote the recipe of this item.</summary>
 	public static bool Defines( ItemDefinition def ) => def is not null && _byId.Values.Any( b => b.Result == def );
 
-	public static void Define( PluginRecipe r )
+	/// <summary>False: a wrong name, said in the console; nothing changed.</summary>
+	public static bool Define( PluginRecipe r )
 	{
-		if ( r is null ) return;
+		if ( r is null ) return false;
 		var result = Find( r.Result );
-		if ( result is null ) { Log.Warning( $"[Plugins] recipe {r.Result}: no item called '{r.Result}'" ); return; }
+		if ( result is null ) { Log.Warning( $"[Plugins] recipe {r.Result}: no item called '{r.Result}'" ); return false; }
 		var ingredients = new List<Ingredient>();
 		foreach ( var (name, amount) in r.Ingredients ?? new() )
 		{
 			var def = Find( name );
-			if ( def is null ) { Log.Warning( $"[Plugins] recipe {r.Result}: no item called '{name}'" ); return; }
+			if ( def is null ) { Log.Warning( $"[Plugins] recipe {r.Result}: no item called '{name}'" ); return false; }
 			ingredients.Add( new Ingredient { Item = def, Amount = Math.Max( 1, amount ) } );
 		}
 		var game = GameRecipe( result );
@@ -86,6 +87,7 @@ public static class PluginRecipes
 		_lines.Remove( RemovePrefix + key );
 		_lines[key] = Sandbox.Json.Serialize( r );
 		Revision++;
+		return true;
 	}
 
 	/// <summary>The item can no longer be crafted (its game recipe, or a plugin's).</summary>

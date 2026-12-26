@@ -291,8 +291,8 @@ public static class HudLook
 	public static string At( float x, float y ) => $"position: absolute; left: {Num( x )}%; top: {Num( y )}%; transform: translate( -{Num( x )}%, -{Num( y )}% );";
 	public static string Num( float v ) => (float.IsFinite( v ) ? v : 0f).ToString( "0.##", System.Globalization.CultureInfo.InvariantCulture );
 	public static string Clock( float seconds ) => $"{(int)MathF.Ceiling( seconds ) / 60}:{(int)MathF.Ceiling( seconds ) % 60:00}";
-	/// <summary>Where an object faces: a player's look, anything else's own yaw.</summary>
-	internal static float YawOf( GameObject go ) => go.Components.Get<RustPlayer>() is { } p && p.Controller.IsValid() ? p.Controller.EyeAngles.yaw : go.WorldRotation.Yaw();
+	/// <summary>Where an object faces: a player's look or the vehicle they ride (<see cref="RustPlayer.HeadingYaw"/>), anything else's own yaw.</summary>
+	internal static float YawOf( GameObject go ) => go.Components.Get<RustPlayer>() is { } p ? p.HeadingYaw : go.WorldRotation.Yaw();
 
 	static readonly Dictionary<string, object> _parsed = new();
 

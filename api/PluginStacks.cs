@@ -1,7 +1,7 @@
 namespace RustLegacy;
 
 /// <summary>
-/// Stack sizes changed by rl_stack_size and by the plugins (<c>RustPlugin.SetStackSize</c>, which wins), written over
+/// Stack sizes changed by the mode (<see cref="BarricadeRules"/>), rl_stack_size and the plugins (<c>RustPlugin.SetStackSize</c>, which wins), written over
 /// <see cref="ItemDefinition.MaxStack"/> so that every rule follows without asking here. The host decides what a slot takes; the players get the same sizes for what they read. A size
 /// only limits what goes in: nothing ever trims a stack that is bigger already.
 /// </summary>
@@ -14,6 +14,8 @@ public static class PluginStacks
 	static readonly Dictionary<ItemDefinition, int> _game = new();
 	/// <summary>The sizes the plugins set.</summary>
 	static readonly Dictionary<ItemDefinition, int> _plugin = new();
+	/// <summary>The sizes the server's mode sets instead of the game's; rl_stack_size multiplies them.</summary>
+	static readonly Dictionary<ItemDefinition, int> _mode = new();
 	static float _scale = 1f;
 
 	/// <summary>The plugins' sizes, as the host sends them to the players: "itemId:size,itemId:size" (rl_stack_size is replicated by itself).</summary>
@@ -32,6 +34,14 @@ public static class PluginStacks
 		Line = string.Join( ',', _plugin.Select( p => $"{p.Key.ItemId}:{p.Value}" ) );
 	}
 
+	/// <summary>Every machine: the mode's size for this item, null for the game's.</summary>
+	public static void SetMode( ItemDefinition def, int? size )
+	{
+		if ( size is { } s ) _mode[def] = s;
+		else _mode.Remove( def );
+		Apply( def );
+	}
+
 	/// <summary>Every machine: rl_stack_size times the game's size for what comes in quantities (<see cref="ItemDefinition.IsBulk"/>).</summary>
 	public static void Scale( float scale, IEnumerable<ItemDefinition> items )
 	{
@@ -43,8 +53,9 @@ public static class PluginStacks
 	static void Apply( ItemDefinition def )
 	{
 		_game.TryAdd( def, def.MaxStack );
+		var game = _mode.GetValueOrDefault( def, _game[def] );
 		def.MaxStack = _plugin.TryGetValue( def, out var size ) ? size
-			: _scale != 1f && def.IsBulk ? Math.Clamp( (int)MathF.Round( _game[def] * _scale ), 1, Largest ) : _game[def];
+			: _scale != 1f && def.IsBulk ? Math.Clamp( (int)MathF.Round( game * _scale ), 1, Largest ) : game;
 	}
 
 	/// <summary>The plugin that set this one stops alone.</summary>

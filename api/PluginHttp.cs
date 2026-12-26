@@ -36,6 +36,11 @@ internal static class PluginHttp
 	[ConVar( "rl_plugins_http", ConVarFlags.Saved, Help = "Server plugins that may send web requests, comma separated (e.g. DiscordChat), or * for all; empty: none" )]
 	public static string Allowed { get; internal set; } = "";   // internal: a plugin could write it itself otherwise
 
+	/// <summary>Lifts the limits of <see cref="PluginHttpRules"/> only: <see cref="Allowed"/> still decides who goes online. What s&amp;box holds
+	/// remains: 128 MB for a compressed answer, 2 hours.</summary>
+	[ConVar( "rl_plugins_http_unlimited", ConVarFlags.Saved, Help = "Server plugins of rl_plugins_http whose web requests have no limit of number, size or time, comma separated, or * for all; empty: none" )]
+	public static string Unlimited { get; internal set; } = "";   // internal: same reason
+
 	static readonly Dictionary<string, PluginHttpRules.Budget> _budgets = new( StringComparer.OrdinalIgnoreCase );
 	static readonly LogThrottle _warnings = new( 60 );
 
@@ -45,21 +50,22 @@ internal static class PluginHttp
 		if ( !Networking.IsHost ) return false;
 		method = (method ?? "").Trim().ToUpperInvariant();
 		if ( !_budgets.TryGetValue( plugin.Name, out var budget ) ) _budgets[plugin.Name] = budget = new();
+		var unlimited = PluginHttpRules.Listed( Unlimited, plugin.Name );
 		var refused = !PluginHttpRules.Listed( Allowed, plugin.Name ) ? $"web requests are off for this plugin. To allow them, add its name: rl_plugins_http {plugin.Name}"
-			: PluginHttpRules.Wrong( method, url, body )
+			: PluginHttpRules.Wrong( method, url, body, unlimited )
 			?? headers?.Keys.Where( h => !Http.IsHeaderAllowed( h ) ).Select( h => $"s&box does not let a game set the header '{h}'" ).FirstOrDefault()
-			?? budget.Take( RealTime.Now );
+			?? budget.Take( RealTime.Now, unlimited );
 		if ( refused is not null ) { Warn( plugin, $"not sent to {PluginHttpRules.Host( url )}: {refused}" ); return false; }
-		Run( plugin, budget, method, url, body, headers, done );
+		Run( plugin, budget, unlimited, method, url, body, headers, done );
 		return true;
 	}
 
-	static async void Run( RustPlugin plugin, PluginHttpRules.Budget budget, string method, string url, string body, Dictionary<string, string> headers, Action<PluginHttpReply> done )
+	static async void Run( RustPlugin plugin, PluginHttpRules.Budget budget, bool unlimited, string method, string url, string body, Dictionary<string, string> headers, Action<PluginHttpReply> done )
 	{
 		var reply = new PluginHttpReply();
 		try
 		{
-			using var limit = new CancellationTokenSource( PluginHttpRules.TimeoutSeconds * 1000 );
+			using var limit = new CancellationTokenSource( unlimited ? -1 : PluginHttpRules.TimeoutSeconds * 1000 );
 			var type = PluginHttpRules.BodyType( headers?.FirstOrDefault( h => h.Key.Equals( "Content-Type", StringComparison.OrdinalIgnoreCase ) ).Value );
 			using var content = string.IsNullOrEmpty( body ) ? null : new System.Net.Http.StringContent( body, Encoding.UTF8, type );
 			var others = headers?.Where( h => !h.Key.Equals( "Content-Type", StringComparison.OrdinalIgnoreCase ) ).ToDictionary( h => h.Key, h => h.Value );
@@ -68,11 +74,15 @@ internal static class PluginHttp
 			reply.Status = (int)response.StatusCode;
 			if ( response.Headers.TryGetValues( "Retry-After", out var wait ) ) reply.RetryAfter = PluginHttpRules.Seconds( wait.FirstOrDefault() );
 			// before making the text, on the game's thread. A HEAD answer gives the length of a body it does not send
-			var text = method != "HEAD" && response.Content.Headers.ContentLength > PluginHttpRules.MaxReply ? null : await response.Content.ReadAsStringAsync();
-			if ( text is null || text.Length > PluginHttpRules.MaxReply ) reply.Error = $"the answer is over {PluginHttpRules.MaxReply / 1024} KB";
-			else reply.Text = text;
+			reply.Error = method == "HEAD" ? "" : PluginHttpRules.TooBig( response.Content.Headers.ContentLength, unlimited ) ?? "";
+			if ( reply.Error == "" )
+			{
+				var text = await response.Content.ReadAsStringAsync();
+				reply.Error = PluginHttpRules.TooBig( text.Length, unlimited ) ?? "";
+				if ( reply.Error == "" ) reply.Text = text;
+			}
 		}
-		catch ( OperationCanceledException ) { reply.Error = $"no answer in {PluginHttpRules.TimeoutSeconds} s"; }
+		catch ( OperationCanceledException ) { reply.Error = unlimited ? "no answer in time" : $"no answer in {PluginHttpRules.TimeoutSeconds} s"; }
 		catch ( Exception e ) { reply.Error = PluginHttpRules.Clean( (e.InnerException ?? e).Message, url ); }
 		finally { budget.Done(); }
 
