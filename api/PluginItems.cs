@@ -180,7 +180,7 @@ public static class VariantPaint
 		// a made material's parameters start at 0, not the shader's defaults
 		copy.Set( "g_flTintColor", source.GetColor( "g_flTintColor" ) );
 		copy.Set( "g_vLegacySpecColor", (Vector3)source.GetVector4( "g_vLegacySpecColor" ) );
-		foreach ( var value in new[] { "g_flLegacyShininess", "g_flLegacyNoContactShadows", "g_flLegacyWearScale", "g_flLegacyNormalRG" } )
+		foreach ( var value in new[] { "g_flLegacyShininess", "g_flLegacyNoContactShadows", "g_flLegacyWearScale", "g_flLegacyNormalRG", "g_flLegacyWettableMaterial" } )
 			copy.Set( value, source.GetVector4( value ).x );
 		return copy;
 	}

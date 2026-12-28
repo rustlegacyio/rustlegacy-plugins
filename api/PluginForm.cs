@@ -107,9 +107,17 @@ public static class PluginForm
 
 	/// <summary>Host: a command as the activity log keeps it, without what a player typed in a "secret" field. <paramref name="asked"/>: the window
 	/// they had before the command has such a field; without one, a modified client put the mark there to hide its words.</summary>
-	public static string ForLog( string command, bool asked = true ) => command.IndexOf( Secret ) < 0 ? command
+	public static string ForLog( string command, bool asked = true ) => WithoutPassword( command.IndexOf( Secret ) < 0 ? command
 		: !asked ? command.Replace( Secret.ToString(), "" )
-		: string.Join( ' ', command.Split( ' ' ).Select( w => w.StartsWith( Secret ) ? "***" : w ) );
+		: string.Join( ' ', command.Split( ' ' ).Select( w => w.StartsWith( Secret ) ? "***" : w ) ) );
+
+	/// <summary>Archipelago's "/ap connect address slot password" typed in the chat, where no field marks the password.</summary>
+	static string WithoutPassword( string command )
+	{
+		var words = command.Split( ' ', StringSplitOptions.RemoveEmptyEntries );
+		return words.Length > 4 && words[0].TrimStart( '/' ).Equals( "ap", StringComparison.OrdinalIgnoreCase ) && words[1].Equals( "connect", StringComparison.OrdinalIgnoreCase )
+			? $"{string.Join( ' ', words.Take( 4 ) )} ***" : command;
+	}
 
 	/// <summary>Host: the word back to what the player set.</summary>
 	public static string FromWord( string word ) => word.IndexOf( Space ) < 0 && word.IndexOf( Secret ) < 0 ? word : word.TrimStart( Secret ).Replace( Space, ' ' ).Trim();
