@@ -22,7 +22,10 @@ public sealed class PluginMenuField
 	/// <summary>Of a "choice", one for each option: options in a row with the same one sit under it, as a heading.</summary>
 	public List<string> Groups { get; set; }
 	public float Min { get; set; }
-	public float Max { get; set; } = 100f;
+	public float Max { get => _max ?? 100f; set => _max = value; }
+	float? _max;
+	/// <summary>The plugin set <see cref="Max"/> itself: a "number" without one has no upper end.</summary>
+	internal bool HasMax => _max is not null;
 	/// <summary>Step of a slider; 0: 1.</summary>
 	public float Step { get; set; }
 	/// <summary>Small line under the label (rich text).</summary>
@@ -149,6 +152,7 @@ public static class PluginForm
 	{
 		var step = StepOf( f );
 		var v = f.Min + MathF.Round( (value - f.Min) / step ) * step;
-		return Math.Clamp( v, f.Min, MathF.Max( f.Min, f.Max ) ).ToString( "0.###", CultureInfo.InvariantCulture );
+		var max = f.Type == "number" && !f.HasMax ? float.MaxValue : f.Max;
+		return Math.Clamp( v, f.Min, MathF.Max( f.Min, max ) ).ToString( "0.###", CultureInfo.InvariantCulture );
 	}
 }

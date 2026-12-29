@@ -175,6 +175,9 @@ public sealed partial class PluginHost : GameObjectSystem
 		var recipes = PluginRecipes.Json.ToList();
 		var themes = _themes.Select( t => t.Json ).ToList();
 		var choices = _hostLocked ? new List<string>() : ChoiceRows( _chosen ).Select( c => c.ToSync() ).ToList();
+		var items = ItemVariants.Json.ToList();
+		// the command lines only depend on the language and on being an admin: made once for each pair, not for each player
+		var linesOf = new Dictionary<(string Language, bool Admin), List<string>>();
 		foreach ( var player in _scene.GetAllComponents<RustPlayer>() )
 		{
 			// the folder's file names only go to whoever may change them (no connection: offline play, the host)
@@ -186,14 +189,19 @@ public sealed partial class PluginHost : GameObjectSystem
 				player.ServerPlugins.Clear();
 				foreach ( var line in plugins ) player.ServerPlugins.Add( line );
 			}
-			var lines = _commands.Where( c => (!c.AdminOnly || IsAdmin( player )) && CanUse( c.Owner, player ) ).Select( c => WhisperCommand.ToSync( c.Name, c.Args, c.Owner.Translated( player, c.Help ) ) ).ToList();
-			if ( lines.Count > 0 ) lines.Add( WhisperCommand.ToSync( PluginTiles.Command, "", /*lang*/ "Everything this server's plugins offer" ) );
-			if ( GamesOf( player ).Count > 0 )
+			var reader = (Lang.Of( player ), IsAdmin( player ));
+			if ( !linesOf.TryGetValue( reader, out var lines ) )
 			{
-				lines.Add( WhisperCommand.ToSync( PluginGames.Command, "", /*lang*/ "The mini-games: join, watch or create one" ) );
-				lines.Add( WhisperCommand.ToSync( PluginGames.CancelCommand, "", /*lang*/ "Out of the game that is about to start" ) );
+				lines = _commands.Where( c => (!c.AdminOnly || IsAdmin( player )) && CanUse( c.Owner, player ) ).Select( c => WhisperCommand.ToSync( c.Name, c.Args, c.Owner.Translated( player, c.Help ) ) ).ToList();
+				if ( lines.Count > 0 ) lines.Add( WhisperCommand.ToSync( PluginTiles.Command, "", /*lang*/ "Everything this server's plugins offer" ) );
+				if ( GamesOf( player ).Count > 0 )
+				{
+					lines.Add( WhisperCommand.ToSync( PluginGames.Command, "", /*lang*/ "The mini-games: join, watch or create one" ) );
+					lines.Add( WhisperCommand.ToSync( PluginGames.CancelCommand, "", /*lang*/ "Out of the game that is about to start" ) );
+				}
+				linesOf[reader] = lines;
 			}
-			if ( !lines.SequenceEqual( player.PluginCommands ) ) player.SendPluginCommands( lines );
+			if ( !lines.SequenceEqual( player.PluginCommands ) ) player.SendPluginCommands( lines.ToList() );
 			Write( player.PluginThemes, themes );
 			SyncTiles( player );
 			player.SendChannels();
@@ -214,7 +222,6 @@ public sealed partial class PluginHost : GameObjectSystem
 				foreach ( var line in recipes ) player.PluginRecipes.Add( line );
 			}
 			player.PluginStackSizes = PluginStacks.Line;
-			var items = ItemVariants.Json.ToList();
 			if ( items.SequenceEqual( player.PluginItems ) ) continue;
 			player.PluginItems.Clear();
 			foreach ( var json in items ) player.PluginItems.Add( json );
@@ -623,13 +630,17 @@ public sealed partial class PluginHost : GameObjectSystem
 			player.ChatTags.Clear();
 			player.ChatTag = null;
 			player.PluginSkins.Clear();
+			player.WeaponWaitsLine = "";
 			player.Practice = player.PluginSanta = false;
 			player.PluginOutfit = -1;
 			player.PluginWorn = null;
 			player.ResetMaxVitals();   // the plugins started again raise theirs before Scan caps the vitals
 		}
+		foreach ( var lit in _scene?.GetAllComponents<DeployableObject>().Where( o => o.LightBy is not null ).ToList() ?? new() ) { lit.LightColor = ""; lit.LightBy = null; }
 		// objects placed by plugins: they place them again in OnLoaded if they still want them
 		foreach ( var prop in _scene?.GetAllComponents<PluginProp>().ToList() ?? new() ) prop.GameObject.Destroy();
+		// the bots that stay show their body again: the model that stood in for it just went
+		foreach ( var bot in _scene?.GetAllComponents<HostileBot>().Where( b => b.Disguised ).ToList() ?? new() ) bot.Disguised = false;
 		foreach ( var zone in _scene?.GetAllComponents<PluginZone>().ToList() ?? new() ) zone.GameObject.Destroy();
 		foreach ( var mob in _scene?.GetAllComponents<Animal>().Where( a => !string.IsNullOrEmpty( a.CustomSpecies ) ).ToList() ?? new() ) mob.GameObject.Destroy();
 		PluginMobs.ClearLooks( _scene );
@@ -673,7 +684,15 @@ public sealed partial class PluginHost : GameObjectSystem
 
 	/// <summary>Who hears what happens to the world in a room: its plugin, and those that ask for all (<see cref="RustPlugin.HearsRooms"/>);
 	/// everyone on the island (0).</summary>
-	static List<RustPlugin> Hearing( int room ) => room == 0 ? All.ToList() : All.Where( p => PluginRoom.PluginOf( room ) == p || p.HearsRooms ).ToList();
+	static List<RustPlugin> Hearing( int room, List<RustPlugin> among = null ) =>
+		room == 0 ? among ?? All.ToList() : (among ?? All).Where( p => PluginRoom.PluginOf( room ) == p || HearsEveryRoom( p ) ).ToList();
+
+	/// <summary>The plugin's own getter: it may throw, and it is read before the hook's errors are isolated.</summary>
+	static bool HearsEveryRoom( RustPlugin plugin )
+	{
+		try { return plugin.HearsRooms; }
+		catch ( Exception e ) { Failed( plugin, "HearsRooms", e ); return false; }
+	}
 
 	static void Each( string hook, int room, Action<RustPlugin> call )
 	{
@@ -787,6 +806,7 @@ public sealed partial class PluginHost : GameObjectSystem
 		var hears = _running.Values.Any( p => p is { HearsMoves: true } );
 		if ( !hears && !_hearMoves ) return;
 		_hearMoves = hears;
+		var listeners = All.Where( p => p.HearsMoves ).ToList();   // once a frame, not a copy of every plugin for each player who moves
 		foreach ( var player in Scene.GetAllComponents<RustPlayer>().ToList() )
 		{
 			if ( !player.IsValid() ) continue;   // a plugin just kicked them
@@ -795,11 +815,11 @@ public sealed partial class PluginHost : GameObjectSystem
 			_moves.Clear();
 			player.TakeMoves( _moves );
 			if ( _moves.Count == 0 ) continue;
-			var plugins = Hearing( Rooms.Of( player.GameObject ) ?? 0 );
+			var plugins = Hearing( Rooms.Of( player.GameObject ) ?? 0, listeners );
 			foreach ( var move in _moves )
 				foreach ( var plugin in plugins )
 				{
-					if ( !plugin.HearsMoves || !player.IsValid() ) continue;
+					if ( !player.IsValid() ) continue;
 					try { plugin.OnPlayerMove( player, move ); }
 					catch ( Exception e ) { Failed( plugin, "OnPlayerMove", e ); }
 				}
@@ -963,7 +983,8 @@ public sealed partial class PluginHost : GameObjectSystem
 	/// <summary>A message of an addon's script, for the plugin it names only, if this player may use it.</summary>
 	internal static void ClientMessage( RustPlayer player, string plugin, string key, string value ) => Owner( plugin, "OnClientMessage", p =>
 	{
-		if ( CanUse( p, player ) ) p.OnClientMessage( player, key, value );
+		// no chat line for a watcher: a script may send several messages a second by itself
+		if ( CanUse( p, player ) && !ClosedToWatcher( player, p ) ) p.OnClientMessage( player, key, value );
 	} );
 	/// <summary>The hooks of a prop or a box, for the plugin that made it only.</summary>
 	internal static void Owner( string plugin, string hook, Action<RustPlugin> call )
@@ -1035,7 +1056,7 @@ public sealed partial class PluginHost : GameObjectSystem
 	/// <summary>Plugins the server owner keeps for admins, whatever their own config says: their commands, buttons, menus,
 	/// HUD texts and markers only go to admins. Their hooks still run (NoMobs acts for everyone).</summary>
 	[ConVar( "rl_plugins_admin_only", ConVarFlags.Saved, Help = "Server plugins only admins can use, comma separated (e.g. Give,Creative)" )]
-	public static string AdminOnlyPlugins { get; set; } = "";
+	public static string AdminOnlyPlugins { get; internal set; } = "";   // internal: a plugin could write it itself otherwise
 
 	internal static bool Restricted( RustPlugin plugin ) => plugin is not null
 		&& AdminOnlyPlugins.Split( ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries )
@@ -1049,12 +1070,15 @@ public sealed partial class PluginHost : GameObjectSystem
 		.Where( c => (!c.AdminOnly || IsAdmin( player )) && CanUse( c.Owner, player ) )
 		.Select( c => $"/{c.Name}{(c.Args.Length > 0 ? $" {c.Args}" : "")}{(c.Help.Length > 0 ? $" - {c.Owner.Translated( player, c.Help )}" : "")} ({c.Owner.Name})" );
 
-	/// <summary>Someone who only watches, told so: they may use nothing but the plugin of the room they are in.</summary>
+	/// <summary>Someone who only watches may use nothing but the plugin of the room they are in.</summary>
+	static bool ClosedToWatcher( RustPlayer player, RustPlugin owner ) => player.HeardByWatchersOnly && PluginRoom.At( player.GameObject )?.Plugin != owner;
+
+	/// <summary><see cref="ClosedToWatcher"/>, and the player is told so.</summary>
 	static bool OnlyWatches( RustPlayer player, RustPlugin owner )
 	{
 		// a clan chat would tell the living, /sethome would mark a base they float over
-		if ( !player.HeardByWatchersOnly || PluginRoom.At( player.GameObject )?.Plugin == owner ) return false;
-		player.PluginSay( player.RoomGuest ? Lang.Msg( "Not while you watch: E stops." ) : Lang.Msg( "Not while you watch." ) );
+		if ( !ClosedToWatcher( player, owner ) ) return false;
+		player.PluginSay( player.RoomGuest ? Lang.Msg( "Not while you're watching: press E to stop." ) : Lang.Msg( "Not while you're watching." ) );
 		return true;
 	}
 
@@ -1071,9 +1095,13 @@ public sealed partial class PluginHost : GameObjectSystem
 	{
 		var words = PluginForm.Words( text );
 		if ( words.Length == 0 ) return false;
-		if ( words[0].Equals( PluginGames.Command, StringComparison.OrdinalIgnoreCase ) && GamesOf( player ).Count > 0 ) { OnGamesCommand( player, words[1..] ); return true; }
-		Command Find( string name ) => _commands.FirstOrDefault( c => c.Name.Equals( name, StringComparison.OrdinalIgnoreCase ) );
-		if ( words[0].Equals( PluginGames.CancelCommand, StringComparison.OrdinalIgnoreCase ) && Find( words[0] ) is null && GamesOf( player ).Count > 0 ) { OnGamesCommand( player, new[] { PluginGames.CancelCommand } ); return true; }
+		// someone still in a game now kept for admins, or watching one, must be able to leave it
+		bool HasGames() => GamesOf( player ).Count > 0 || player.RoomGuest || _games.Any( g => MatchesOf( g.Owner, player ).Any( m => m.Inside ) );
+		if ( words[0].Equals( PluginGames.Command, StringComparison.OrdinalIgnoreCase ) && HasGames() ) { OnGamesCommand( player, words[1..] ); return true; }
+		// two plugins may share a name: the one this player is offered (HelpLines) goes first, one they may not use only gives the refusal
+		Command Find( string name ) => _commands.Where( c => c.Name.Equals( name, StringComparison.OrdinalIgnoreCase ) )
+			.OrderByDescending( c => (!c.AdminOnly || IsAdmin( player )) && CanUse( c.Owner, player ) ).FirstOrDefault();
+		if ( words[0].Equals( PluginGames.CancelCommand, StringComparison.OrdinalIgnoreCase ) && Find( words[0] ) is null && HasGames() ) { OnGamesCommand( player, new[] { PluginGames.CancelCommand } ); return true; }
 		var command = Find( words[0] ) ?? (PluginCatalog.OtherCommands.TryGetValue( words[0], out var other ) ? Find( other ) : null);
 		if ( command is null )
 		{
@@ -1113,7 +1141,8 @@ public sealed partial class PluginHost : GameObjectSystem
 	{
 		var text = GameSettingsCatalog.Format( setting, value );
 		var backups = ReadJson<Dictionary<string, PluginSettings.Backup>>( SettingsBackupFile ) ?? new();
-		var current = GameSettingsCatalog.Parse( setting, ConsoleSystem.GetValue( setting.ConVar, null ) );
+		// not held to the slider: this is what the server gets back when the plugin stops
+		var current = GameSettingsCatalog.ParseLive( setting, ConsoleSystem.GetValue( setting.ConVar, null ) );
 		// the value as the ConVar will read it back, to recognize it when stopping
 		PluginSettings.Record( backups, setting.ConVar, current, GameSettingsCatalog.Parse( setting, text ) );
 		WriteJson( SettingsBackupFile, backups );
@@ -1143,8 +1172,8 @@ public sealed partial class PluginHost : GameObjectSystem
 		foreach ( var (conVar, origin) in PluginSettings.Restore( mine, current, fresh ) )
 		{
 			var setting = GameSettingsCatalog.Settings.First( s => s.ConVar == conVar );
-			ConsoleSystem.SetValue( conVar, GameSettingsCatalog.Format( setting, origin ) );
-			Log.Info( $"[Plugins] {conVar} back to {GameSettingsCatalog.Format( setting, origin )}" );
+			ConsoleSystem.SetValue( conVar, GameSettingsCatalog.FormatLive( setting, origin ) );
+			Log.Info( $"[Plugins] {conVar} back to {GameSettingsCatalog.FormatLive( setting, origin )}" );
 		}
 		foreach ( var b in mine.Values ) b.Restored = true;
 		WriteJson( SettingsBackupFile, backups );

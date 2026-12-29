@@ -69,7 +69,7 @@ public sealed partial class PluginHost
 		Write( player.PluginActions, _playerActions.Where( a => CanUse( a.Owner, player ) && (!a.AdminOnly || IsAdmin( player )) ).Select( a => a.Line ).ToList() );
 		Write( player.PluginPlaces, TilesOf( player ).Where( t => t.Place is not null ).Select( t => "tile." + PluginTiles.Key( t ) + "\t" + Json.Serialize( new PluginMapIcon
 		{
-			Icon = t.Icon, Label = t.Label, Size = 22f, Edge = false, Command = t.Command, At = FormattableString.Invariant( $"{t.Place.Value.x:0},{t.Place.Value.y:0}" ),
+			Icon = t.Icon, Label = _tiles.First( o => o.Tile == t ).Owner.Translated( player, t.Label ), Size = 22f, Edge = false, Command = t.Command, At = FormattableString.Invariant( $"{t.Place.Value.x:0},{t.Place.Value.y:0}" ),
 		} ) ).ToList() );
 	}
 
@@ -90,8 +90,9 @@ public sealed partial class PluginHost
 			try { notes[PluginTiles.Key( tile )] = owner.TileNote( player ) ?? ""; }
 			catch ( Exception e ) { Failed( owner, "TileNote", e ); }
 		}
-		foreach ( var owner in CommandsOf( player ).Select( c => c.Owner ).Distinct().Where( o => _tiles.All( t => t.Owner != o ) ).ToList() )
-			tiles.Add( new PluginTile { Label = owner.Name, Plugin = owner.Name, Command = $"/{PluginTiles.Command} {owner.Name}", Description = About( owner ),
+		// Only the tiles this player sees count: a plugin whose tiles are all for admins still lists its public commands.
+		foreach ( var owner in CommandsOf( player ).Select( c => c.Owner ).Distinct().Where( o => _tiles.All( t => t.Owner != o || !tiles.Contains( t.Tile ) ) ).ToList() )
+			tiles.Add( new PluginTile { Label = owner.Name, Plugin = owner.Name, Command = $"/{PluginTiles.Command} {owner.Name}", Description = owner.Translated( player, About( owner ) ),
 				AdminOnly = CommandsOf( player ).Where( c => c.Owner == owner ).All( c => c.AdminOnly ) } );
 
 		var menu = new PluginMenu { Title = PluginTiles.Title, Icon = "apps", Wide = true, Rows = true, Refresh = refresh, Search = tiles.Count > 12, Footer = /*lang*/ "Right click to pin what you use most." };

@@ -75,6 +75,14 @@ public static class PluginHttpRules
 	/// <summary>The type of a Content-Type header, without its "; charset=...": the body always leaves in UTF-8.</summary>
 	public static string BodyType( string header ) => (header ?? "").Split( ';' )[0].Trim() is { Length: > 0 } type ? type : "application/json";
 
+	/// <summary>The whole Content-Type to send when the header has more than a type and a charset (the boundary of a multipart body); otherwise null.</summary>
+	public static string BodyTypeWithParameters( string header )
+	{
+		var rest = (header ?? "").Split( ';' ).Skip( 1 )
+			.Where( p => p.Trim().Length > 0 && !p.Split( '=' )[0].Trim().Equals( "charset", StringComparison.OrdinalIgnoreCase ) ).ToArray();
+		return rest.Length > 0 ? $"{BodyType( header )}; charset=utf-8;{string.Join( ";", rest )}" : null;
+	}
+
 	/// <summary>Retry-After in seconds; 0 without one, or when it is a date.</summary>
 	public static float Seconds( string retryAfter ) =>
 		float.TryParse( retryAfter, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s ) && s > 0 && s < 86400 ? s : 0;

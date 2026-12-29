@@ -37,12 +37,12 @@ public static class PluginWearList
 	/// <summary>null for an empty list: nothing synced, nothing built.</summary>
 	public static string Write( List<PluginWearPiece> list ) => list is { Count: > 0 } ? JsonSerializer.Serialize( list ) : null;
 
-	/// <summary>The list with <paramref name="piece"/> added under a new <paramref name="id"/>; unchanged and 0 when it is full.</summary>
+	/// <summary>The list with <paramref name="piece"/> added under a new <paramref name="id"/>, never below the Id the piece came with; unchanged and 0 when it is full.</summary>
 	public static string Add( string json, PluginWearPiece piece, out int id )
 	{
 		var list = Parse( json );
 		if ( list.Count >= Max ) { id = 0; return json; }
-		id = piece.Id = list.Count == 0 ? 1 : list.Max( p => p.Id ) + 1;
+		id = piece.Id = Math.Max( piece.Id, list.Count == 0 ? 1 : list.Max( p => p.Id ) + 1 );
 		list.Add( piece );
 		return Write( list );
 	}

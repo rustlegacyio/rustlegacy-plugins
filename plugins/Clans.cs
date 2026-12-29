@@ -258,11 +258,14 @@ public class Clans : RustPlugin
 		var theirs = ClanOf( player.SteamId );
 		if ( (mine != null && mine == theirs) || Allied( mine, theirs ) || TeamOf( killer.SteamId ).Contains( player.SteamId ) ) return;
 		var key = $"{killer.SteamId} {player.SteamId}";
-		if ( _kills.ContainsKey( key ) && RealTime.Now - _kills[key] < 1800f ) return;
-		_kills[key] = RealTime.Now;
-		if ( mine != null ) mine.Members[killer.SteamId].Kills++;
-		if ( theirs != null ) theirs.Members[player.SteamId].Deaths++;
-		_dirty = true;
+		// only for the two players' own counts: the clan's XP and war point have their own wait below
+		if ( !_kills.ContainsKey( key ) || RealTime.Now - _kills[key] >= 1800f )
+		{
+			_kills[key] = RealTime.Now;
+			if ( mine != null ) mine.Members[killer.SteamId].Kills++;
+			if ( theirs != null ) theirs.Members[player.SteamId].Deaths++;
+			_dirty = true;
+		}
 		if ( mine == null ) return;
 		// for the whole clan, or its members would take turns on the same accomplice
 		var paid = $"{mine.Tag} {player.SteamId}";
@@ -317,7 +320,7 @@ public class Clans : RustPlugin
 		return level;
 	}
 
-	string Bonus( int level ) => Lang.Msg( "+{0} % resources gathered", (level * _config.GatherBonus).ToString( "0.#" ) );
+	string Bonus( int level ) => Lang.Msg( "+{0}% resources gathered", (level * _config.GatherBonus).ToString( "0.#" ) );
 
 	void Earn( ClansClan clan, float xp )
 	{
@@ -382,13 +385,13 @@ public class Clans : RustPlugin
 		var wrong = NoWar( clan, other );
 		if ( wrong != "" ) { Notify( p, wrong ); War( p, clan ); return; }
 		var length = Span( (long)(_config.WarDays * 86400f) );
-		if ( !sure ) { Confirm( p, clan, Lang.Msg( "War on {0}?", other.Name ), Lang.Msg( "It lasts {0}, and nobody can stop it before. The clan with the most kills wins.", Lang.Phrase( length ) ), /*lang*/ "Declare war", $"war {other.Tag}" ); return; }
+		if ( !sure ) { Confirm( p, clan, Lang.Msg( "War on {0}?", other.Name ), Lang.Msg( "It lasts {0}, and nobody can stop it early. The clan with the most kills wins.", Lang.Phrase( length ) ), /*lang*/ "Declare war", $"war {other.Tag}" ); return; }
 		var war = new ClansWar { Ends = Now() + (long)(_config.WarDays * 86400f) };
 		war.Kills[clan.Tag] = 0;
 		war.Kills[other.Tag] = 0;
 		_data.Wars.Add( war );
 		Save();
-		Announce( war, /*lang*/ "War", Lang.Msg( "{0} declares war on {1}: {2}, the most kills win.", Colored( clan ), Colored( other ), Lang.Phrase( length ) ), "plugin_horn" );
+		Announce( war, /*lang*/ "War", Lang.Msg( "{0} declares war on {1}: {2}, most kills wins.", Colored( clan ), Colored( other ), Lang.Phrase( length ) ), "plugin_horn" );
 		War( p, clan );
 	}
 
@@ -463,7 +466,12 @@ public class Clans : RustPlugin
 		var owner = RoleOf( clan, id ) == 2;
 		if ( what == "invites" ) Invites( p, clan );
 		else if ( what == "allies" ) Diplomacy( p, clan );
-		else if ( what == "invite" && officer ) Invite( p, clan, arg );
+		else if ( what == "invite" && officer )
+		{
+			var typed = arg;
+			for ( var i = 2; i < cmd.Args.Length; i++ ) typed += " " + cmd.Args[i];   // a name may have spaces
+			Invite( p, clan, typed );
+		}
 		else if ( what == "cancel" && officer )
 		{
 			if ( Uninvite( clan, arg ) ) _dirty = true;
@@ -538,8 +546,8 @@ public class Clans : RustPlugin
 		name = name.Trim();
 		while ( name.Contains( "  " ) ) name = name.Replace( "  ", " " );
 		var wrong = "";
-		if ( name.Length < 3 || name.Length > 24 ) wrong = /*lang*/ "The name takes 3 to 24 letters.";
-		if ( tag.Length < 2 || tag.Length > 5 ) wrong = /*lang*/ "The tag takes 2 to 5 letters.";
+		if ( name.Length < 3 || name.Length > 24 ) wrong = /*lang*/ "The name must be 3 to 24 letters long.";
+		if ( tag.Length < 2 || tag.Length > 5 ) wrong = /*lang*/ "The tag must be 2 to 5 letters long.";
 		foreach ( var c in tag ) if ( c < 'A' || c > 'Z' ) wrong = /*lang*/ "The tag takes letters from A to Z only.";
 		if ( wrong == "" && _data.Clans.ContainsKey( tag ) ) wrong = Lang.Msg( "The tag {0} is taken.", tag );
 		foreach ( var banned in _config.BannedTags ) if ( string.Equals( banned, tag, StringComparison.OrdinalIgnoreCase ) ) wrong = /*lang*/ "This tag is not allowed.";
@@ -861,7 +869,7 @@ public class Clans : RustPlugin
 		{
 			var enemy = Enemy( war, clan );
 			menu.Text = Lang.Msg( "At war with {0}: <b>{1}</b> to <b>{2}</b>, {3} left.", NameOf( enemy ), war.Kills[clan.Tag], war.Kills[enemy], Lang.Phrase( Span( war.Ends - Now() ) ) );
-			menu.Footer = /*lang*/ "Killing one of their members is a point, once every 30 minutes for the same player.";
+			menu.Footer = /*lang*/ "Killing one of their members is worth a point, once every 30 minutes for the same player.";
 		}
 		else
 		{
@@ -872,7 +880,7 @@ public class Clans : RustPlugin
 				var other = _data.Clans[tag];
 				if ( other != clan ) menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Declare war on", Label = Colored( other ), Description = About( other ), Icon = "groups", Color = other.Color, Note = WarOf( other ) != null ? /*lang*/ "At war" : Allied( clan, other ) ? /*lang*/ "Ally" : "", Command = $"/clan war {tag}", Disabled = !owner } );
 			}
-			menu.Text = menu.Buttons.Count == 0 ? /*lang*/ "No other clan yet." : clan.PeaceUntil > Now() ? Lang.Msg( "Your clan is at peace for {0}.", Lang.Phrase( Span( clan.PeaceUntil - Now() ) ) ) : Lang.Msg( "A war lasts {0}, the most kills win. It cannot be refused.", Lang.Phrase( Span( (long)(_config.WarDays * 86400f) ) ) );
+			menu.Text = menu.Buttons.Count == 0 ? /*lang*/ "No other clan yet." : clan.PeaceUntil > Now() ? Lang.Msg( "Your clan is at peace for {0}.", Lang.Phrase( Span( clan.PeaceUntil - Now() ) ) ) : Lang.Msg( "A war lasts {0}, most kills wins. It cannot be refused.", Lang.Phrase( Span( (long)(_config.WarDays * 86400f) ) ) );
 			menu.Footer = owner ? "" : /*lang*/ "The owner declares war.";
 		}
 		if ( clan.LastWar != "" ) menu.Footer = menu.Footer == "" ? Lang.Msg( "Last war: {0}", Lang.Phrase( clan.LastWar ) ) : Lang.Msg( "{0}  Last war: {1}", Lang.Phrase( menu.Footer ), Lang.Phrase( clan.LastWar ) );

@@ -241,8 +241,15 @@ public class Build : RustPlugin
 	void Tick()
 	{
 		CheckWeek( Now() );
-		if ( _room == null || !_room.IsOpen ) return;
 		_ticks++;
+		if ( _room == null || !_room.IsOpen )
+		{
+			// no room was free, or this one was closed: try again once a minute. Its posters went with it, they are hung again
+			if ( _ticks % 60 != 0 ) return;
+			_hung.Clear();
+			Open();
+			return;
+		}
 		if ( _ticks % 2 == 0 ) CountNext();
 		foreach ( var id in _in.Keys.ToList() )
 		{
@@ -298,7 +305,9 @@ public class Build : RustPlugin
 		if ( _room == null || !_room.IsOpen ) { Reply( p, /*lang*/ "The build world is not open yet: try again in a moment." ); return; }
 		var mine = PlotOf( p.SteamId );
 		var place = mine == null ? FreePlace() : null;
-		if ( mine == null && place == null ) { Reply( p, /*lang*/ "There is no room left for one more base: come back after Monday, 5:00 UTC." ); return; }
+		// who may build in someone's base needs no ground of their own
+		var host = mine == null && place == null ? OpenTo( p ) : null;
+		if ( mine == null && place == null && host == null ) { Reply( p, /*lang*/ "There is no room left for one more base: come back after Monday, 5:00 UTC." ); return; }
 		if ( !_room.Add( p, true ) ) { Reply( p, /*lang*/ "Not from here: get out of what you are in first." ); return; }
 		_in[p.SteamId] = new BuildGuest { P = p };
 		Equip( p );
@@ -309,6 +318,7 @@ public class Build : RustPlugin
 			Edge( mine );
 			See( p, mine );
 		}
+		else if ( host != null ) See( p, host );
 		else
 		{
 			_in[p.SteamId].Place = place.Value;
@@ -358,10 +368,28 @@ public class Build : RustPlugin
 		RemoveButton( p, "fly" );
 	}
 
-	public override void OnPlayerDisconnected( RustPlayer player ) => _in.Remove( player.SteamId );
+	public override void OnPlayerDisconnected( RustPlayer player )
+	{
+		if ( !_in.Remove( player.SteamId ) || _room == null ) return;
+		_room.RemoveZone( $"base {player.SteamId}" );
+		// once they are out: an empty base frees its place
+		if ( PlotOf( player.SteamId ) != null ) Count( PlotOf( player.SteamId ) );
+	}
 
 	/// <summary>Nobody dies here, but a /kill: they go on in front of their base.</summary>
-	public override Vector3? OnPlayerRespawn( RustPlayer player ) => !IsIn( player ) ? null : PlotOf( player.SteamId ) != null ? ViewOf( PlotOf( player.SteamId ) ) : FreePlace();
+	public override Vector3? OnPlayerRespawn( RustPlayer player )
+	{
+		if ( !IsIn( player ) ) return null;
+		var mine = PlotOf( player.SteamId );
+		if ( mine != null ) return ViewOf( mine );
+		var place = FreePlace();
+		if ( place != null ) return place;
+		// no ground left: a base they may build in, as when they came in
+		var host = OpenTo( player );
+		if ( host != null ) return ViewOf( host );
+		return null;
+	}
+
 	public override void OnPlayerRespawned( RustPlayer player )
 	{
 		if ( !IsIn( player ) ) return;
@@ -404,10 +432,25 @@ public class Build : RustPlugin
 		return plot.Clan && CallPlugin( "Clans", "same", plot.Owner, p.SteamId ) == "yes";
 	}
 
-	/// <summary>Open ground for one more base, the nearest to the middle; null: the world is full. Rings of six more places each.</summary>
+	/// <summary>A base this player may build in, null: none.</summary>
+	BuildPlot OpenTo( RustPlayer p )
+	{
+		foreach ( var plot in _data.Plots.Values ) if ( MayEdit( p, plot ) ) return plot;
+		return null;
+	}
+
+	/// <summary>Open ground for one more base, the nearest to the middle; null: the world is full.</summary>
 	Vector3? FreePlace()
 	{
 		var step = 2f * _config.BaseMeters + Gap;
+		var place = FreeOnRings( step );
+		// a first foundation is never exactly on its place, and takes the next ones with it: look between them too
+		return place != null ? place : FreeOnRings( step / 4f );
+	}
+
+	/// <summary>Rings of six more places each, this many meters apart.</summary>
+	Vector3? FreeOnRings( float step )
+	{
 		for ( var ring = 0; ring * step <= _config.WorldMeters; ring++ )
 			for ( var i = 0; i < Math.Max( 1, ring * 6 ); i++ )
 			{
@@ -464,7 +507,7 @@ public class Build : RustPlugin
 			var near = Neighbour( at );
 			if ( near != null ) return Lang.Msg( "Too close to {0}: go {1} m further", Lang.Phrase( BaseOf( near ) ), (2f * _config.BaseMeters + Gap - Flat( near.At, at ) + 1f).ToString( "0" ) );
 		}
-		else if ( !MayEdit( p, plot ) ) return Lang.Msg( "This is {0}: only who they choose builds here", Lang.Phrase( BaseOf( plot ) ) );
+		else if ( !MayEdit( p, plot ) ) return Lang.Msg( "This is {0}: only people they choose can build here", Lang.Phrase( BaseOf( plot ) ) );
 		if ( Everything() >= _config.Total ) return /*lang*/ "The build world is full: remove something, or wait for Monday";
 		if ( plot == null ) return "";
 		if ( item.StructureType != StructureType.None ) return PiecesOf( plot ) >= _config.PiecesPerBase ? Lang.Msg( "This base is full: {0} pieces at most", _config.PiecesPerBase ) : "";
@@ -522,7 +565,8 @@ public class Build : RustPlugin
 		if ( slot < 0 )
 		{
 			slot = p.Inventory.ActiveBeltSlot;
-			if ( slot < 0 || p.Inventory.Get( PlayerInventory.BeltStart + slot ).Variant != 0 ) slot = 0;   // not the remover
+			// never the remover, which may have been moved to the first slot
+			if ( slot < 0 || p.Inventory.Get( PlayerInventory.BeltStart + slot ).Variant != 0 ) slot = p.Inventory.Get( PlayerInventory.BeltStart ).Variant != 0 ? 1 : 0;
 			Hold( p, slot, item );
 		}
 		HoldSlot( p, slot + 1 );
@@ -543,8 +587,8 @@ public class Build : RustPlugin
 		if ( !IsIn( p ) || target == null || !target.IsValid() ) return;
 		var plot = PlotAt( target.WorldPosition );
 		if ( !MayEdit( p, plot ) ) { Notify( p, plot == null ? /*lang*/ "This is nobody's" : Lang.Msg( "This is {0}", Lang.Phrase( BaseOf( plot ) ) ) ); return; }
-		foreach ( var poster in _data.Posters )
-			if ( _hung.ContainsKey( poster ) && poster.Spot.Distance( at ) < poster.Width * 0.5f * M + 8f ) { RemoveProp( _hung[poster] ); Forget( poster ); return; }
+		var poster = PosterAt( at );
+		if ( poster != null ) { RemoveProp( _hung[poster] ); Forget( poster ); return; }
 		var g = _in[p.SteamId];
 		var piece = target.Components.Get<StructurePiece>();
 		var held = piece != null ? piece.Supported().Item1.Count + piece.Supported().Item2.Count : 0;
@@ -617,7 +661,8 @@ public class Build : RustPlugin
 		_pieces[plot.Owner] = pieces;
 		_objects[plot.Owner] = objects;
 		if ( pieces + objects > 0 || _in.ContainsKey( plot.Owner ) ) return;
-		// nothing left and nobody there: someone else can have the place
+		// nothing left and nobody there: someone else can have the place, without the posters on its ground
+		RemovePosters( plot.Owner );
 		_data.Plots.Remove( plot.Owner );
 		_changed = true;
 	}
@@ -633,7 +678,7 @@ public class Build : RustPlugin
 
 	string PieceCount( int count ) => count == 1 ? /*lang*/ "1 piece" : Lang.Msg( "{0} pieces", count );
 	string ObjectCount( int count ) => count == 1 ? /*lang*/ "1 object" : Lang.Msg( "{0} objects", count );
-	string BaseOf( BuildPlot plot ) => Lang.Msg( "the base of {0}", RichChat.Strip( plot.Name ) );
+	string BaseOf( BuildPlot plot ) => Lang.Msg( "{0}'s base", RichChat.Strip( plot.Name ) );
 
 	void Hud( BuildGuest g )
 	{
@@ -685,6 +730,33 @@ public class Build : RustPlugin
 	GameObject Hang( BuildPoster poster, GameObject on, RustPlayer by = null ) =>
 		_room.SpawnPoster( new PluginPoster { Image = poster.Image, Color = poster.Color, Width = poster.Width, Turn = poster.Turn }, poster.Spot, poster.Normal, on, by );
 
+	void RemovePosters( string owner )
+	{
+		for ( var i = _data.Posters.Count - 1; i >= 0; i-- )
+		{
+			var poster = _data.Posters[i];
+			if ( poster.Base != owner ) continue;
+			if ( _hung.ContainsKey( poster ) ) RemoveProp( _hung[poster] );
+			Forget( poster );
+		}
+	}
+
+	/// <summary>The poster at this point, null: none.</summary>
+	BuildPoster PosterAt( Vector3 at )
+	{
+		foreach ( var poster in _data.Posters )
+			if ( _hung.ContainsKey( poster ) && poster.Spot.Distance( at ) < poster.Width * 0.5f * M + 8f ) return poster;
+		return null;
+	}
+
+	/// <summary>The one they look at and may take down, null: none. For the window: bare ground takes no damage, so the remover does nothing to a poster on it.</summary>
+	BuildPoster PosterSeen( RustPlayer p )
+	{
+		var aim = Aim( p, 8f );
+		var poster = aim != null ? PosterAt( aim.Point ) : null;
+		return poster != null && MayEdit( p, PlotAt( poster.Spot ) ) ? poster : null;
+	}
+
 	void Forget( BuildPoster poster )
 	{
 		_hung.Remove( poster );
@@ -700,7 +772,7 @@ public class Build : RustPlugin
 		if ( plot == null || !MayEdit( p, plot ) ) { Notify( p, /*lang*/ "Only in your base, or where you may build" ); return; }
 		var there = 0;
 		foreach ( var old in _data.Posters ) if ( old.Base == plot.Owner ) there++;
-		if ( there >= _config.PostersPerBase ) { Notify( p, Lang.Msg( "This base has its {0} posters: hit one with the remover first", _config.PostersPerBase ) ); return; }
+		if ( there >= _config.PostersPerBase ) { Notify( p, Lang.Msg( "This base already has {0} posters: hit one with the remover first", _config.PostersPerBase ) ); return; }
 		var poster = new BuildPoster { Base = plot.Owner, Image = picture.Image, Color = picture.Color, Width = width, Spot = aim.Point, Normal = aim.Normal };
 		var hung = Hang( poster, aim.Target, p );
 		if ( hung == null ) { Reply( p, Lang.Msg( "The picture \"{0}\" does not work: tell an admin.", picture.Name ) ); return; }
@@ -724,6 +796,12 @@ public class Build : RustPlugin
 		if ( what == "leave" ) { Leave( p ); return; }
 		if ( what == "fly" ) { SetFly( p, !p.IsFlying ); return; }
 		if ( what == "take" ) { if ( CanTake( rest ) ) Take( p, rest ); return; }
+		if ( what == "unposter" )
+		{
+			var seen = PosterSeen( p );
+			if ( seen != null ) { RemoveProp( _hung[seen] ); Forget( seen ); }
+			return;
+		}
 		if ( what == "poster" )
 		{
 			int number = 0;
@@ -782,13 +860,7 @@ public class Build : RustPlugin
 		}
 		foreach ( var master in Rooms.All<StructureMaster>( Scene, _room.Id ).ToList() ) if ( IsHere( master.GameObject ) && Flat( plot.At, master.WorldPosition ) <= _config.BaseMeters ) master.GameObject.Destroy();
 		foreach ( var thing in Rooms.All<DeployableObject>( Scene, _room.Id ).ToList() ) if ( IsHere( thing.GameObject ) && Flat( plot.At, thing.WorldPosition ) <= _config.BaseMeters ) thing.Remove( false );
-		for ( var i = _data.Posters.Count - 1; i >= 0; i-- )
-		{
-			var poster = _data.Posters[i];
-			if ( poster.Base != plot.Owner ) continue;
-			if ( _hung.ContainsKey( poster ) ) RemoveProp( _hung[poster] );
-			Forget( poster );
-		}
+		RemovePosters( plot.Owner );
 		_room.RemoveZone( $"base {plot.Owner}" );
 		_data.Plots.Remove( plot.Owner );
 		_pieces.Remove( plot.Owner );
@@ -821,6 +893,8 @@ public class Build : RustPlugin
 		{
 			menu.Grid = true;
 			menu.Text = /*lang*/ "Look at a wall of your base, or at the ground, then pick a picture.";
+			var seen = PosterSeen( p );
+			if ( seen != null ) menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Click to remove", Icon = seen.Image, Color = seen.Color, Command = "/build unposter" } );
 			menu.Fields.Add( new PluginMenuField { Id = "size", Label = /*lang*/ "Size", Type = "choice", Value = "Medium", Options = new List<string> { /*lang*/ "Small", /*lang*/ "Medium", /*lang*/ "Large" } } );
 			for ( var i = 0; i < _config.Pictures.Count; i++ ) menu.Buttons.Add( new PluginMenuButton { Label = _config.Pictures[i].Name, Icon = _config.Pictures[i].Image, Color = _config.Pictures[i].Color, Command = $"/build poster {{size}} {i + 1}" } );
 		}

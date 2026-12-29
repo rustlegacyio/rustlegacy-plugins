@@ -276,7 +276,7 @@ public class CaptureTheFlag : RustPlugin
 		_config = LoadConfig<CtfConfig>();
 		DefineItem( new PluginItem { Id = "ctf_vest", Base = "Leather Vest", Title = /*lang*/ "Blue Vest", Dye = "#252e3a" } );   // the average color of the other piece
 		DefineItem( new PluginItem { Id = "ctf_pants", Base = "Leather Pants", Title = /*lang*/ "Red Pants", Dye = "#4f2925" } );
-		DefineItem( new PluginItem { Id = "ctf_smoke", Base = "Supply Signal", Title = /*lang*/ "Smoke Grenade", Description = /*lang*/ "A thick smoke for 20 seconds. Bots do not see through it, unless you shoot at them.",
+		DefineItem( new PluginItem { Id = "ctf_smoke", Base = "Supply Signal", Title = /*lang*/ "Smoke Grenade", Description = /*lang*/ "Thick smoke for 20 seconds. Bots can't see through it, unless you shoot at them.",
 			Tint = "#c8ccd0", Stats = new Dictionary<string, float> { { "SmokeRadius", 5f }, { "FuseTime", 1.5f }, { "MaxStack", 5f } } } );
 		_data = LoadData<CtfData>();
 		AddCommand( "ctf", OnCommand, /*lang*/ "Capture the flag", false, "join | leave | top" );
@@ -568,8 +568,8 @@ public class CaptureTheFlag : RustPlugin
 	void Settings( RustPlayer p )
 	{
 		var menu = new PluginMenu { Title = /*lang*/ "Capture the Flag settings", Icon = "settings", Color = Accent, Text = /*lang*/ "The bases are for the next matches: those running do not change." };
-		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Start now", Description = /*lang*/ "The match that waits, or a new one", Icon = "play_arrow", Command = "/ctf start" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Stop", Description = /*lang*/ "The match you are in or watch, else all of them", Icon = "stop", Command = "/ctf stop" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Start now", Description = /*lang*/ "The waiting match, or a new one", Icon = "play_arrow", Command = "/ctf start" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Stop", Description = /*lang*/ "The match you are in or watching, otherwise all of them", Icon = "stop", Command = "/ctf stop" } );
 		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Red base here", Icon = "flag", Color = ColorOf( "Red" ), Selected = _data.RedPlaced, Command = "/ctf red" } );
 		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Blue base here", Icon = "flag", Color = ColorOf( "Blue" ), Selected = _data.BluePlaced, Command = "/ctf blue" } );
 		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Random field", Icon = "casino", Selected = !HasBases(), Command = "/ctf random" } );
@@ -578,7 +578,7 @@ public class CaptureTheFlag : RustPlugin
 
 	void Top( RustPlayer p )
 	{
-		var menu = new PluginMenu { Title = /*lang*/ "Best flag runners", Icon = "emoji_events", Color = Accent, Text = _data.Captures.Count == 0 ? /*lang*/ "No capture yet." : /*lang*/ "Captures, all time." };
+		var menu = new PluginMenu { Title = /*lang*/ "Best flag runners", Icon = "emoji_events", Color = Accent, Text = _data.Captures.Count == 0 ? /*lang*/ "No captures yet." : /*lang*/ "Captures, all time." };
 		// plain loops: the script engine does not infer LINQ lambdas over KeyValuePair
 		var left = new List<string>( _data.Captures.Keys );
 		for ( var rank = 1; rank <= 10 && left.Count > 0; rank++ )
@@ -612,7 +612,7 @@ public class CaptureTheFlag : RustPlugin
 			return;
 		}
 		m.Queue.Add( p.SteamId );
-		Reply( p, /*lang*/ "You are in the queue. Go on with what you were doing: the match takes you when it starts." );
+		Reply( p, /*lang*/ "You are in the queue. Keep doing what you were doing: you will join the match when it starts." );
 		if ( m.Queue.Count == 1 && !m.Private ) Invite( p, m, Lang.Msg( "<b>{0}</b> wants to play <color={1}>Capture the Flag</color>.", p.DisplayName, Accent ) );
 		Lobby();
 		if ( m.Vote != null ) ShowVote( p, m.Vote, "/ctf vote", Accent );
@@ -1359,6 +1359,9 @@ public class CaptureTheFlag : RustPlugin
 		return blocked == null || blocked == "" || blocked == "0" ? "" : /*lang*/ "Not during a raid.";
 	}
 
+	/// <summary>Match and SteamID → when someone who left during their respawn wait may fight again.</summary>
+	readonly Dictionary<string, float> _leftArmedAt = new Dictionary<string, float>();
+
 	/// <summary>Into the room. False: they stay out.</summary>
 	bool TakeIn( CtfMatch m, RustPlayer p, string team )
 	{
@@ -1369,7 +1372,17 @@ public class CaptureTheFlag : RustPlugin
 		m.In[p.SteamId] = new CtfPlayer { P = p, Team = team };
 		m.Sides[p.SteamId] = team;
 		FlagOf( m, team ).Side.Add( p );
-		Equip( m, p );
+		var key = $"{m.Id} {p.SteamId}";
+		var armedAt = _leftArmedAt.ContainsKey( key ) ? _leftArmedAt[key] : 0f;
+		_leftArmedAt.Remove( key );
+		if ( m.State == "play" && armedAt - RealTime.Now > 0.2f )
+		{
+			// they left during their respawn wait: the rest of it is still due
+			p.Inventory.Clear();
+			m.In[p.SteamId].ArmedAt = armedAt;
+			HoldBack( m, p, armedAt - RealTime.Now );
+		}
+		else Equip( m, p );
 		ShowFlags( m );
 		return true;
 	}
@@ -1439,6 +1452,12 @@ public class CaptureTheFlag : RustPlugin
 	void TakeOut( CtfMatch m, RustPlayer p )
 	{
 		DropFlagOf( m, p.SteamId, p.WorldPosition );
+		if ( m.In.ContainsKey( p.SteamId ) )
+		{
+			if ( m.In[p.SteamId].ArmedAt > RealTime.Now ) _leftArmedAt[$"{m.Id} {p.SteamId}"] = m.In[p.SteamId].ArmedAt;
+			var built = m.In[p.SteamId].Built;
+			if ( built != null && built.IsValid() ) built.Destroy();   // they get another one if they come back
+		}
 		m.In.Remove( p.SteamId );
 		SetFrozen( p, false );
 		SetGhost( p, false );
@@ -1519,6 +1538,12 @@ public class CaptureTheFlag : RustPlugin
 		player.Inventory.Clear();
 		var wait = m.In[player.SteamId].ArmedAt - RealTime.Now;
 		if ( wait < 0.2f ) { Arm( m, player ); return; }
+		HoldBack( m, player, wait );
+	}
+
+	/// <summary>A ghost for this many seconds, then armed.</summary>
+	void HoldBack( CtfMatch m, RustPlayer player, float wait )
+	{
 		SetGhost( player, true );
 		SetHud( player, "ghost", new PluginHudBlock { X = 50, Y = 30, Look = "pill", Row = true, Icon = "hourglass_top", IconSize = 20, Color = ColorOf( m.In[player.SteamId].Team ), Text = /*lang*/ "Back in the fight in <b>{time}</b>", Countdown = wait } );
 		After( wait, () => Arm( m, player ) );

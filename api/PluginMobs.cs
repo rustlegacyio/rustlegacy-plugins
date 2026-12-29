@@ -94,6 +94,7 @@ public static class PluginMobs
 			if ( string.IsNullOrEmpty( a.CustomSpecies ) && a.SpeciesName == species && a.Look != json )
 			{
 				a.Look = json;
+				a.SpeciesChanged();
 				if ( !a.IsDead ) a.Sequence = a.Species.Idle;   // the old clip name is not in the new model
 			}
 		return true;
@@ -116,6 +117,7 @@ public static class PluginMobs
 		{
 			if ( a.Look is null ) continue;
 			a.Look = null;
+			a.SpeciesChanged();
 			if ( !a.IsDead ) a.Sequence = a.Species.Idle;
 		}
 	}

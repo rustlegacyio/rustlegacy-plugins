@@ -608,10 +608,10 @@ public class Race : RustPlugin
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = 1, MaxPlayers = _config.MaxRacers,
 			Pages = new List<PluginTile>
 			{
-				new PluginTile { Label = /*lang*/ "Start now", Icon = "play_arrow", Command = "/race start", Description = /*lang*/ "For who opened the race, alone or with others" },
+				new PluginTile { Label = /*lang*/ "Start now", Icon = "play_arrow", Command = "/race start", Description = /*lang*/ "For whoever opened the race, alone or with others" },
 				new PluginTile { Label = /*lang*/ "Reset my car", Icon = "restart_alt", Command = "/race reset", Description = /*lang*/ "Back at the last checkpoint" },
 				new PluginTile { Label = /*lang*/ "Best laps", Icon = "timer", Command = "/race circuits" },
-				new PluginTile { Label = /*lang*/ "Stop", Icon = "stop", Command = "/race stop", Description = /*lang*/ "The race you are in or watch, else all of them", AdminOnly = true },
+				new PluginTile { Label = /*lang*/ "Stop", Icon = "stop", Command = "/race stop", Description = /*lang*/ "The race you are in or watching, otherwise all of them", AdminOnly = true },
 			},
 		} );
 	}
@@ -639,7 +639,12 @@ public class Race : RustPlugin
 		_lastId++;
 		var m = new RaceMatch { Id = _lastId.ToString(), Private = isPrivate, Circuit = _data.Circuits[0], Until = RealTime.Now + (isPrivate ? 180f : _config.LobbySeconds), Options = options, Fill = _config.Bots };
 		for ( var i = 0; i < _data.Circuits.Count; i++ ) if ( LabelOf( i ) == options["circuit"] ) m.Circuit = _data.Circuits[i];
-		if ( options["circuit"] == AnyCircuit ) m.Circuit = _data.Circuits[Game.Random.Int( 0, _data.Circuits.Count - 1 )];
+		if ( options["circuit"] == AnyCircuit )
+		{
+			var able = new List<RaceCircuit>();
+			foreach ( var c in _data.Circuits ) if ( Races( c ) ) able.Add( c );
+			if ( able.Count > 0 ) m.Circuit = able[Game.Random.Int( 0, able.Count - 1 )];   // none: the first one, refused below with the reason
+		}
 		if ( m.Circuit.Map && !HasPlugin( "MapMaker" ) ) { Reply( player, /*lang*/ "This track needs the MapMaker plugin." ); return; }
 		if ( m.Circuit.Points.Count < 2 ) { Reply( player, Lang.Msg( "{0} cannot be raced: an admin must put its pieces right.", m.Circuit.Name ) ); return; }
 		string laps = options["laps"];   // a typed word: the script engine wants it for an out argument
@@ -720,7 +725,11 @@ public class Race : RustPlugin
 		foreach ( var m in _matches.ToList() )
 		{
 			if ( (own != null && own != m) || m.State == "over" ) continue;
-			if ( m.State == "lobby" ) _matches.Remove( m );
+			if ( m.State == "lobby" )
+			{
+				foreach ( var racer in Players ) if ( m.Queue.Contains( racer.SteamId ) ) { CloseNotice( racer, "opened" ); Reply( racer, /*lang*/ "An admin stopped the match" ); }
+				_matches.Remove( m );
+			}
 			else End( m );
 			stopped = true;
 		}
@@ -737,6 +746,11 @@ public class Race : RustPlugin
 		if ( _matches.Count >= _config.MaxMatches ) { Reply( p, /*lang*/ "Too many races are running, try again later." ); return; }
 		var wait = _nextAgain.ContainsKey( p.SteamId ) ? _nextAgain[p.SteamId] - RealTime.Now : 0f;
 		if ( wait > 0f ) { Reply( p, Lang.Msg( "Wait {0} seconds", MathF.Ceiling( wait ) ) ); return; }
+		// the circuit just raced, even one drawn at random, with its number of now: the list may have changed since
+		var index = -1;
+		for ( var i = 0; i < _data.Circuits.Count; i++ ) if ( _data.Circuits[i].Name == last.Circuit.Name && _data.Circuits[i].Map == last.Circuit.Map ) index = i;
+		if ( index < 0 ) { Reply( p, /*lang*/ "The race is off: its track is gone." ); return; }
+		last.Options["circuit"] = LabelOf( index );
 		OnMatchCreate( p, last.Options, false );
 		var next = QueueOf( p.SteamId );
 		if ( next == null ) return;
@@ -835,6 +849,14 @@ public class Race : RustPlugin
 		var pieces = new List<string>( _draft.Pieces );
 		if ( words.Trim().ToLowerInvariant() != "undo" ) pieces.AddRange( Split( words ) );
 		else if ( pieces.Count > 0 ) pieces.RemoveAt( pieces.Count - 1 );
+		// a barrier stands where the piece before it ends: first on a branch, that is still the road of both ways; first of all, the start line,
+		// where cars are put back
+		for ( var i = 0; i < pieces.Count; i++ )
+			if ( pieces[i].StartsWith( "barrier" ) && (i == 0 || pieces[i - 1] == "fork" || pieces[i - 1] == "or") )
+			{
+				Reply( p, Lang.Msg( "Piece {0}, {1}: not possible here. {2}.", i + 1, pieces[i], Lang.Phrase( PieceHelp ) ) );
+				return;
+			}
 		var track = Lay( new RaceCircuit { Pieces = pieces, At = _draft.At, Yaw = _draft.Yaw } );
 		if ( track.Error != "" ) { Reply( p, track.Error ); return; }
 		_draft.Pieces = pieces;
@@ -1607,7 +1629,7 @@ public class Race : RustPlugin
 		if ( why != "" ) { Reply( p, why ); return; }
 		m.Queue.Add( p.SteamId );
 		_data.Names[p.SteamId] = p.DisplayName;
-		Reply( p, /*lang*/ "Go on with what you were doing: the race takes you when it starts." );
+		Reply( p, /*lang*/ "Keep doing what you were doing: you will be taken to the race when it starts." );
 		var wait = m.Until - RealTime.Now;
 		if ( m.Queue.Count == 1 && wait > 6f && !m.Private )
 			// not "start": Lobby closes that one, the private game's card (StartCard)
@@ -1645,7 +1667,7 @@ public class Race : RustPlugin
 	void StartCommand( RustPlayer p )
 	{
 		var m = QueueOf( p.SteamId );
-		if ( m == null ) { Reply( p, /*lang*/ "Join a race that waits first: /race" ); return; }
+		if ( m == null ) { Reply( p, /*lang*/ "Join a waiting race first: /race" ); return; }
 		if ( m.Queue[0] != p.SteamId && !IsAdmin( p ) ) { Reply( p, Lang.Msg( "{0} starts the race.", Lang.Phrase( NameOf( m.Queue[0] ) ) ) ); return; }
 		CloseMenu( p );
 		StartRace( m );
@@ -1946,7 +1968,12 @@ public class Race : RustPlugin
 	/// <summary>Five times a second: the gauge empties while the car boosts, else it fills up. In a slipstream it fills up sooner, even while it boosts.</summary>
 	void Boost( RaceMatch m, RacePlayer f, List<RacePlayer> racers )
 	{
-		if ( m.Vehicle != ByCar || f.Car == null || !f.Car.IsValid() ) return;
+		if ( m.Vehicle != ByCar )
+		{
+			if ( f.P != null ) ShowKeys( m, f );   // no gauge, but the key of the reset comes and goes
+			return;
+		}
+		if ( f.Car == null || !f.Car.IsValid() ) return;
 		f.Drafts = Drafts( m, f, racers );
 		if ( !f.Drafts && !f.Empty && (f.P == null ? f.Pushes : f.Car.Boosting && f.Car.Driver == f.P) ) f.Boost = Math.Max( 0f, f.Boost - 0.2f / BoostSeconds );
 		else f.Boost = Math.Min( 1f, f.Boost + 0.2f / (f.Drafts ? BoostDraft : BoostRefill) );
@@ -2114,9 +2141,23 @@ public class Race : RustPlugin
 			}
 			foreach ( var f in m.Bots ) if ( m.State == "race" && !f.Done ) Drive( m, f );
 			var racers = All( m );
+			// the passes of this look in the order of their times: two cars may finish between two looks
+			var passing = new List<RacePlayer>();
+			var times = new List<float>();
 			foreach ( var f in racers )
 			{
-				if ( m.State == "race" && !f.Done ) Follow( m, f );
+				if ( m.State != "race" || f.Done ) continue;
+				var time = Follow( m, f );
+				if ( time < 0f ) continue;
+				var rank = 0;
+				while ( rank < times.Count && times[rank] <= time ) rank++;
+				times.Insert( rank, time );
+				passing.Insert( rank, f );
+			}
+			for ( var i = 0; i < passing.Count; i++ )
+				if ( m.State == "race" && !passing[i].Done ) Pass( m, passing[i], times[i] );
+			foreach ( var f in racers )
+			{
 				if ( m.State == "race" && !f.Done ) Rescue( m, f );
 				if ( m.State == "race" && !f.Done ) Boost( m, f, racers );
 			}
@@ -2184,16 +2225,17 @@ public class Race : RustPlugin
 		foreach ( var f in m.In.Values )
 		{
 			Notify( f.P, new PluginNotice { Id = "race", Style = "big", Place = "top", Title = m.Count > 0 ? m.Count.ToString() : /*lang*/ "GO", TitleCss = "font-size: 130px", Color = m.Count > 0 ? "#ffd200" : "#5be16b", Seconds = m.Count > 0 ? 1.5f : 2f, Sound = m.Count > 0 ? "plugin_coin" : "plugin_whistle" } );
-			if ( m.Count == 0 && f.Car != null && f.Car.IsValid() ) f.Car.Held = false;
 		}
 		if ( m.Count > 0 ) return;
+		foreach ( var f in All( m ) ) if ( f.Car != null && f.Car.IsValid() ) f.Car.Held = false;   // the bots' cars too
 		m.GoAt = RealTime.NowDouble;
 		m.Until = RealTime.Now + _config.MaxMinutes * 60f;
 		m.State = "race";
 	}
 
-	/// <summary>The way since the last look against the next checkpoint: only that one counts, only at the wheel of their own car.</summary>
-	void Follow( RaceMatch m, RacePlayer f )
+	/// <summary>The way since the last look against the next checkpoint: only that one counts, only at the wheel of their own car. When they passed
+	/// it; -1: they did not.</summary>
+	float Follow( RaceMatch m, RacePlayer f )
 	{
 		var drives = f.Car != null && f.Car.IsValid() && (f.P == null || f.Car.Driver == f.P);
 		var now = Clock( m );
@@ -2204,18 +2246,26 @@ public class Race : RustPlugin
 		f.Drove = drives;
 		f.Last = at;
 		f.LastAt = now;
-		if ( !moved ) return;
+		if ( !moved ) return -1f;
 		Collect( m, f, from, at );
 		var share = m.Vehicle == ByCopter ? ThroughRing( m, f.Passed.Count, from, at ) : NearGate( m, f.Passed.Count, from.WithZ( 0f ), at.WithZ( 0f ) );
-		if ( share >= 0f ) Pass( m, f, since + (now - since) * share );
+		return share >= 0f ? since + (now - since) * share : -1f;
 	}
 
-	/// <summary>Share of the way at which a car was the nearest to a checkpoint; -1: not near enough.</summary>
+	/// <summary>Share of the way at which a car came near enough to a checkpoint; -1: it did not.</summary>
 	float NearGate( RaceMatch m, int passed, Vector3 from, Vector3 at )
 	{
 		var gate = Gate( m, passed ).WithZ( 0f );
 		var share = ShareOf( gate, from, at );
-		return (from + (at - from) * share).Distance( gate ) > _config.GateMeters * M ? -1f : share;
+		var reach = _config.GateMeters * M;
+		if ( (from + (at - from) * share).Distance( gate ) > reach ) return -1f;
+		// the moment it came in: the nearest point is mostly the end of the way, the same time for two cars that finish together
+		var way = at - from;
+		var inside = reach * reach - (from - gate).LengthSquared;
+		if ( inside >= 0f ) return 0f;
+		if ( way.LengthSquared < 0.01f ) return share;
+		var along = (from - gate).Dot( way );
+		return Math.Clamp( (-along - MathF.Sqrt( Math.Max( 0f, along * along + way.LengthSquared * inside ) )) / way.LengthSquared, 0f, 1f );
 	}
 
 	/// <summary>Share of the way at which it is the nearest to a point.</summary>
@@ -2433,7 +2483,12 @@ public class Race : RustPlugin
 
 	void CheckDone( RaceMatch m )
 	{
-		if ( m.In.Count == 0 ) { Close( m ); return; }
+		if ( m.In.Count == 0 )
+		{
+			if ( m.State == "race" && m.Scores.Count > 0 ) MatchOver( m.Id, m.Scores );   // who finished and went home keeps their place
+			Close( m );
+			return;
+		}
 		if ( m.State != "race" ) return;
 		foreach ( var f in m.In.Values ) if ( !f.Done ) return;
 		End( m );
@@ -2441,7 +2496,8 @@ public class Race : RustPlugin
 
 	void End( RaceMatch m )
 	{
-		if ( m.State == "race" ) ShowCards( m );
+		var raced = m.State == "race";
+		if ( raced ) ShowCards( m );
 		m.State = "over";
 		foreach ( var f in m.In.Values ) HideBoost( f );
 		foreach ( var f in m.In.Values ) RemoveHudText( f.P, "clock" );
@@ -2453,7 +2509,8 @@ public class Race : RustPlugin
 		if ( m.In.Count + m.Bots.Count > 1 )
 			foreach ( var p in Audience( m ) )
 				Notify( p, new PluginNotice { Id = "end", Title = m.Winner == "" ? /*lang*/ "Nobody finished" : Lang.Msg( "{0} wins the race", Lang.Phrase( m.Winner ) ), Text = /*lang*/ "Back home in {time}", Icon = "emoji_events", Color = "#ffd200", Seconds = 7f } );
-		foreach ( var f in m.In.Values ) if ( !f.Done ) m.Scores[f.P.SteamId] = f.Passed.Count - 10000;   // after those who finished, the farthest first
+		// after those who finished, in the order of the card; all equal when stopped on the grid, whose places are drawn by lot
+		foreach ( var f in m.In.Values ) if ( !f.Done ) m.Scores[f.P.SteamId] = raced ? -10000 - f.Place : -10000;
 		MatchOver( m.Id, m.Scores );
 		After( 7f, () => { if ( _matches.Contains( m ) ) Finish( m ); } );
 	}

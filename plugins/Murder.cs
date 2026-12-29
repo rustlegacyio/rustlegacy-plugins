@@ -382,10 +382,10 @@ public class Murder : RustPlugin
 		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "One murderer", Description = /*lang*/ "A hatchet that kills in one blow. Hide it, or throw it with Server plugin key 3 (K)", Icon = "skull", Color = Accent } );
 		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "One gun", Description = /*lang*/ "One innocent has it from the start. It falls when they die: the murderer cannot take it", Icon = "my_location", Color = Gold } );
 		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = Lang.Msg( "{0} clues make a gun", _config.CluesForGun ), Description = /*lang*/ "Look for floating objects, E takes them. The murderer can take them too", Icon = "search", Color = Green } );
-		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "Do not shoot an innocent", Description = Lang.Msg( "You would lose the gun, slow and nearly blind for {0} seconds", _config.PunishSeconds.ToString( "0" ) ), Icon = "block" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "Do not shoot an innocent", Description = Lang.Msg( "You would lose the gun, and be slow and nearly blind for {0} seconds", _config.PunishSeconds.ToString( "0" ) ), Icon = "block" } );
 		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "Watch for smoke", Description = Lang.Msg( "The murderer smokes after {0} seconds without a kill", _config.SmokeSeconds.ToString( "0" ) ), Icon = "cloud" } );
 		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Points", Label = /*lang*/ "Murderer: 3 points", Description = /*lang*/ "When nobody else is left", Icon = "skull", Color = Accent } );
-		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Points", Label = /*lang*/ "Innocents: 1 point each", Description = /*lang*/ "For those alive when the murderer is dead or the time is out. 2 more for who shot the murderer", Icon = "shield", Color = Green } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Points", Label = /*lang*/ "Innocents: 1 point each", Description = /*lang*/ "For those alive when the murderer dies or time runs out. 2 more for whoever shot the murderer", Icon = "shield", Color = Green } );
 		ShowMenu( p, menu );
 	}
 
@@ -818,7 +818,7 @@ public class Murder : RustPlugin
 	/// <summary>Everyone home, then the ranking.</summary>
 	void Finish( MurderMatch m, string stopped )
 	{
-		var menu = new PluginMenu { Title = /*lang*/ "Murder", Icon = "emoji_events", Color = Accent, Text = stopped != "" ? stopped : /*lang*/ "3 points for a murderer who killed everyone, 1 for an innocent still alive, 2 for who shot the murderer." };
+		var menu = new PluginMenu { Title = /*lang*/ "Murder", Icon = "emoji_events", Color = Accent, Text = stopped != "" ? stopped : /*lang*/ "3 points for a murderer who killed everyone, 1 for an innocent still alive, 2 for whoever shot the murderer." };
 		var left = All( m );
 		for ( var rank = 1; left.Count > 0; rank++ )
 		{

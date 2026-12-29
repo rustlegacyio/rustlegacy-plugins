@@ -51,11 +51,15 @@ public static class PluginKeys
 	}
 
 	/// <summary>"{key:menu}" and "{key:id}" in a plugin's text, as this player set them; "?": they have none for it yet.</summary>
-	internal static string Fill( string text )
+	internal static string Fill( string text ) => Fill( text, "" );
+
+	/// <summary>The same for a text of <paramref name="owner"/> ("Plugin.id"): two plugins may use the same short id, its own key comes first.</summary>
+	internal static string Fill( string text, string owner )
 	{
 		if ( text?.Contains( "{key:" ) != true ) return text;
 		text = text.Replace( "{key:menu}", PluginNoticePanel.KeyName( "PluginMenu" ) ?? "?" );
-		foreach ( var bind in All ) text = text.Replace( $"{{key:{bind.Id[(bind.Id.IndexOf( '.' ) + 1)..]}}}", KeyOf( bind.Id ) is { Length: > 0 } key ? key : "?" );
+		var plugin = owner[..(owner.IndexOf( '.' ) + 1)];
+		foreach ( var bind in All.OrderByDescending( k => k.Id.StartsWith( plugin ) ) ) text = text.Replace( $"{{key:{bind.Id[(bind.Id.IndexOf( '.' ) + 1)..]}}}", KeyOf( bind.Id ) is { Length: > 0 } key ? key : "?" );
 		return text;
 	}
 

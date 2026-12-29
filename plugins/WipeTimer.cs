@@ -89,7 +89,7 @@ public class WipeTimer : RustPlugin
 	{
 		if ( Own() > 0 ) return "";
 		var save = Scene.GetAllComponents<WorldSave>().FirstOrDefault();
-		var full = WipeSchedule.NextKind( next, ServerConfig.NextWipe, ServerConfig.WipeCycle, save != null ? save.LastWipe : 0 );
+		var full = WipeSchedule.NextKind( next, ServerConfig.NextWipe, ServerConfig.WipeCycle, save != null ? save.LastWipe : 0, ServerConfig.WipeWeekly );
 		if ( full == null ) return "";
 		return full == true ? /*lang*/ "Full wipe, blueprints too" : /*lang*/ "Map wipe, blueprints stay";
 	}
@@ -156,7 +156,7 @@ public class WipeTimer : RustPlugin
 		if ( cmd.Arg( 0 ) != "set" ) { Menu( p ); return; }
 		if ( !IsAdmin( p ) ) { Reply( p, /*lang*/ "Admins only." ); return; }
 		var text = cmd.Arg( 1 ) + (cmd.Arg( 2 ) != "" ? " " + cmd.Arg( 2 ) : "");
-		if ( text != "off" && WipeSchedule.ParseUnix( text ) <= Now() ) { Reply( p, /*lang*/ "/wipe set 2026-12-15 18:00 (UTC, to come), or /wipe set off for the server's own date." ); return; }
+		if ( text != "off" && WipeSchedule.ParseUnix( text ) <= Now() ) { Reply( p, /*lang*/ "/wipe set 2026-12-15 18:00 (UTC, in the future), or /wipe set off for the server's own date." ); return; }
 		_config.NextWipe = text == "off" ? "" : text;
 		SaveConfig( _config );
 		Tick();

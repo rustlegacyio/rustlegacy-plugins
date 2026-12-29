@@ -220,7 +220,8 @@ public sealed class PluginMapIcon
 		yaw = 0f;
 		if ( Guid.TryParse( Follows, out var id ) )
 		{
-			if ( scene.Directory.FindByGuid( id ) is not { } go || !go.IsValid() || Rooms.Hidden( go ) ) return false;
+			// inactive: no longer sent to this player, its place is only the last one received
+			if ( scene.Directory.FindByGuid( id ) is not { } go || !go.IsValid() || !go.Active || Rooms.Hidden( go ) ) return false;
 			var player = go.Components.Get<RustPlayer>();
 			if ( player is not null && (player.IsDead || player.HideBody) ) return false;   // a hidden admin stops being sent
 			position = go.WorldPosition;

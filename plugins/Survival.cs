@@ -86,6 +86,7 @@ public class Survival : RustPlugin
 	public override void OnPlayerDeath( RustPlayer player, RustLegacy.DamageInfo info )
 	{
 		if ( Playing( player ) != "" ) _inGame.Add( player.SteamId );
+		else _inGame.Remove( player.SteamId );   // left over when they quit a mini-game before respawning
 	}
 
 	public override void OnPlayerRespawned( RustPlayer player )
@@ -144,7 +145,7 @@ public class Survival : RustPlugin
 		var p = cmd.Player;
 		var full = p.MaxHealth >= _config.MaxHealthCap;
 		var next = (Level( p ) + 1) * _config.PointsPerLevel - Points( p );
-		var menu = new PluginMenu { Title = /*lang*/ "Survival", Icon = "favorite", Color = Accent, Text = full ? /*lang*/ "You have the most health possible." : Lang.Msg( "Each level adds {0} to your maximum health. A death keeps it.", $"{_config.HealthPerLevel:0}" ) };
+		var menu = new PluginMenu { Title = /*lang*/ "Survival", Icon = "favorite", Color = Accent, Text = full ? /*lang*/ "You have the most health possible." : Lang.Msg( "Each level adds {0} to your maximum health. You keep it when you die.", $"{_config.HealthPerLevel:0}" ) };
 		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Level", Value = $"{Level( p )}", Icon = "trending_up", Color = Accent } );
 		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Maximum health", Value = $"{p.MaxHealth:0}", Icon = "favorite" } );
 		if ( !full ) menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Next level, staying alive", Value = Lang.Msg( "{0} min", next ), Icon = "schedule" } );

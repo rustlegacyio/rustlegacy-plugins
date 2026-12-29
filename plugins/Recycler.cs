@@ -51,7 +51,7 @@ public class Recycler : RustPlugin
 {
 	const float Meter = 39.37f;
 
-	public override string Description => /*lang*/ "A machine that gives back half of what your items cost to craft. Weapons also for Paper. E on it, or /recycle beside it.";
+	public override string Description => /*lang*/ "A machine that gives back half of what your items cost to craft. Weapons can also be recycled for Paper. Press E on it, or type /recycle beside it.";
 
 	RecyclerConfig _config;
 	RecyclerData _data;
@@ -247,7 +247,7 @@ public class Recycler : RustPlugin
 	void Window( RustPlayer p )
 	{
 		if ( p.IsDead ) return;
-		var menu = new PluginMenu { Title = /*lang*/ "Recycler", Icon = "recycling", Color = _config.Tint, KeepOpen = true, Footer = Lang.Msg( "Gives back {0} % of the craft cost, {1} % for a worn item.", $"{_config.Share * 100f:0}", $"{_config.Share * _config.WornShare * 100f:0}" ) };
+		var menu = new PluginMenu { Title = /*lang*/ "Recycler", Icon = "recycling", Color = _config.Tint, KeepOpen = true, Footer = Lang.Msg( "Gives back {0}% of the craft cost, {1}% for a worn item.", $"{_config.Share * 100f:0}", $"{_config.Share * _config.WornShare * 100f:0}" ) };
 		for ( var i = 0; i < PlayerInventory.ArmorStart; i++ )
 		{
 			var stack = p.Inventory.Get( i );

@@ -451,7 +451,7 @@ public class Meteor : RustPlugin
 		SetLight( _rock, Orange, 18f );
 		ShowHealth();
 		foreach ( var p in Players )
-			if ( RoomOf( p ) == null && Meters( p.WorldPosition, _spot ) <= 150 ) Notify( p, new PluginNotice { Title = /*lang*/ "The meteor can be mined", Text = /*lang*/ "It still burns who stands by it", Icon = "local_fire_department", Color = Orange, Seconds = 6, Sound = "plugin_start" } );
+			if ( RoomOf( p ) == null && Meters( p.WorldPosition, _spot ) <= 150 ) Notify( p, new PluginNotice { Title = /*lang*/ "The meteor can be mined", Text = /*lang*/ "It still burns anyone who stands near it", Icon = "local_fire_department", Color = Orange, Seconds = 6, Sound = "plugin_start" } );
 	}
 
 	void ShowHealth() => SetPropText( _rock, _hotUntil > 0f ? Lang.Msg( "TOO HOT\n{0} s", $"{Math.Ceiling( Math.Max( 0f, _hotUntil - RealTime.Now ) ):0}" ) : Lang.Msg( "Still burning\n{0} / {1}", $"{Math.Max( 0f, _health ):#,0}", $"{_config.Health:#,0}" ), "#ffb060", 24f, 3.2f, 40f );

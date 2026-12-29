@@ -140,7 +140,7 @@ public class Backpack : RustPlugin
 			// out of the data, then out of the box (it closes), then back in their hands
 			Close( player );
 			foreach ( var s in refused ) GiveBack( player, s );
-			Notify( player, new PluginNotice { Id = "banned", Title = /*lang*/ "Backpack", Text = Lang.Msg( "{0} does not go in it", Lang.Name( refused[0].ToStack().Definition.DisplayTitle ) ), Icon = "block", Color = "#ff7a6b", Seconds = 4 } );
+			Notify( player, new PluginNotice { Id = "banned", Title = /*lang*/ "Backpack", Text = Lang.Msg( "{0} can't go in the backpack", Lang.Name( refused[0].ToStack().Definition.DisplayTitle ) ), Icon = "block", Color = "#ff7a6b", Seconds = 4 } );
 		}
 		Dress( player );
 	}
@@ -171,12 +171,14 @@ public class Backpack : RustPlugin
 		Close( player );
 		Undress( player.SteamId );
 		// with nothing on them no bag falls, so OnLootBagSpawned will not come: hiding everything in the backpack would save it
-		if ( Playing( player ) == "" && player.Inventory.IsEmpty ) Drop( player.SteamId, player.WorldPosition );
+		if ( Playing( player ) == "" && RoomOf( player ) == null && player.Inventory.IsEmpty ) Drop( player.SteamId, player.WorldPosition );
 	}
 
 	/// <summary>The bag of a dead player or sleeper: their backpack falls with it. No bag (a mini-game, a plugin that keeps inventories): it stays.</summary>
 	public override void OnLootBagSpawned( LootSack bag )
 	{
+		// a second island is another life; the bag's room, not the player's: their sleeper may die on the other island
+		if ( RoomOf( bag.GameObject ) != null ) return;
 		// a mini-game that drops the kits of its dead: their own backpack is not part of it
 		foreach ( var p in Players ) if ( p.SteamId == bag.OwnerSteamId && Playing( p ) != "" ) return;
 		if ( !string.IsNullOrEmpty( bag.OwnerSteamId ) ) Drop( bag.OwnerSteamId, bag.WorldPosition );
@@ -191,8 +193,8 @@ public class Backpack : RustPlugin
 		// gone from the data and the disk before the bag exists: never twice
 		_data.Packs.Remove( id );
 		SaveData( _data );
-		// beside their own bag, not inside it
-		var bag = SpawnLootBag( position + new Vector3( 30f, 0f, 10f ), /*lang*/ "Backpack", "woodland", Math.Max( 1f, _config.BagMinutes ) * 60f, Math.Max( 1, things.Count ) );
+		// beside their own bag, not inside it; less than the half width of a body (16 units), or it could fall behind the wall they stood against
+		var bag = SpawnLootBag( position + new Vector3( 15f, 0f, 10f ), /*lang*/ "Backpack", "woodland", Math.Max( 1f, _config.BagMinutes ) * 60f, Math.Max( 1, things.Count ) );
 		if ( bag == null )
 		{
 			_data.Packs[id] = things;

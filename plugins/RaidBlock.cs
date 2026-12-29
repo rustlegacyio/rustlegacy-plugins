@@ -54,6 +54,8 @@ public class RaidBlockData
 	public long Day { get; set; }
 	/// <summary>/case joined the refused commands of an older file once: a server that takes it out again keeps it out.</summary>
 	public bool CaseRefused { get; set; }
+	/// <summary>The same for /barter.</summary>
+	public bool BarterRefused { get; set; }
 	/// <summary>SteamID → bases raided that day.</summary>
 	public Dictionary<string, List<RaidBlockBase>> Bases { get; set; } = new Dictionary<string, List<RaidBlockBase>>();
 }
@@ -91,9 +93,18 @@ public class RaidBlock : RustPlugin
 	{
 		_config = LoadConfig<RaidBlockConfig>();
 		if ( _config.BlockMinutes < 1 ) _config.BlockMinutes = 1;
-		// Outpost's shop, whose command was /trade in the files of older versions
-		if ( _config.Commands.Contains( "trade" ) && !_config.Commands.Contains( "barter" ) ) _config.Commands.Add( "barter" );
 		_data = LoadData<RaidBlockData>();
+		if ( !_data.BarterRefused )
+		{
+			// Outpost's shop, whose command was /trade in the files of older versions
+			if ( _config.Commands.Contains( "trade" ) && !_config.Commands.Contains( "barter" ) )
+			{
+				_config.Commands.Add( "barter" );
+				SaveConfig( _config );
+			}
+			_data.BarterRefused = true;
+			SaveData( _data );
+		}
 		if ( !_data.CaseRefused )
 		{
 			if ( _config.Commands.Contains( "shop" ) && !_config.Commands.Contains( "case" ) )
@@ -391,7 +402,13 @@ public class RaidBlock : RustPlugin
 		if ( hours == 0 ) hours = 24;
 		var today = Now() / 86400;
 		for ( var day = today; day >= today - 1; day-- )
-			if ( DayOn( day ) && Now() >= Opening( day ) && Now() < Opening( day ) + hours * 3600 ) return Opening( day ) + hours * 3600;
+		{
+			var end = Opening( day ) + hours * 3600;
+			if ( !DayOn( day ) || Now() < Opening( day ) || Now() >= end ) continue;
+			// all day: the next day's window opens the second this one closes
+			if ( hours == 24 ) for ( var next = day + 1; next <= day + 7 && DayOn( next ); next++ ) end += 86400;
+			return end;
+		}
 		return 0;
 	}
 
@@ -422,7 +439,8 @@ public class RaidBlock : RustPlugin
 			foreach ( var name in _config.RaidDays ) days.Add( Lang.Phrase( name ) );
 			var row = new PluginMenuButton { Label = /*lang*/ "Raid hours", Icon = "schedule",
 				Description = Lang.Msg( "{0}, {1}:00 to {2}:00 UTC", days.Count == 0 ? Lang.Msg( "Every day" ) : Lang.List( days ), $"{_config.RaidFromHour:00}", $"{_config.RaidToHour:00}" ) };
-			if ( open > 0 ) { row.Note = Lang.Msg( "Open, closes in {0}", Span( open - Now() ) ); row.Color = Green; }
+			// more than 7 days away: all day, every day, it never closes
+			if ( open > 0 ) { row.Note = open - Now() > 7 * 86400 ? Lang.Msg( "Every day" ) : Lang.Msg( "Open, closes in {0}", Span( open - Now() ) ); row.Color = Green; }
 			else row.Note = next > 0 ? Lang.Msg( "Closed, opens in {0}", Span( next - Now() ) ) : /*lang*/ "Closed";
 			menu.Buttons.Add( row );
 		}

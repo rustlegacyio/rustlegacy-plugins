@@ -87,7 +87,7 @@ public sealed partial class RustPlayer
 		if ( _bitePending && _biteAt )
 		{
 			_bitePending = false;
-			LandBite( species );
+			if ( !MovementSuspect ) LandBite( species );   // it may have changed since the click
 		}
 		if ( !_nextCry ) return;
 		_nextCry = Game.Random.Float( 8f, 14f );
@@ -132,8 +132,8 @@ public sealed partial class RustPlayer
 	[Rpc.Host]
 	public void RequestBite()
 	{
-		if ( !this.CalledByOwner() || IsDead || Ghost || KnockedDown || Creature is not { } species || _biteMax <= 0f ) return;
-		if ( _bitePending || Inventory?.ActiveItem is not null ) return;
+		if ( !this.CalledByOwner() || IsDead || Ghost || Lying || Creature is not { } species || _biteMax <= 0f ) return;
+		if ( _bitePending || MovementSuspect || Inventory?.ActiveItem is not null ) return;   // refused like any other blow
 		if ( !WeaponRules.Cadence( ref _nextBite, Time.Now, species.AttackRate > 0f ? species.AttackRate : 1.5f, slack: 0f ) ) return;
 		PlayCreature( species.AltAttack is { } other && Game.Random.Int( 0, 1 ) == 0 ? other : species.Attack );
 		Cry( species.AttackSound, 1f, species.IsZombie ? 1f : 0f, species.IsZombie ? 20f : 10f );

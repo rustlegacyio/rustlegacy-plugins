@@ -101,7 +101,7 @@ public class Quests : RustPlugin
 	bool _dirty;
 	/// <summary>"killer victim" → RealTime of the last kill that counted.</summary>
 	readonly Dictionary<string, float> _kills = new Dictionary<string, float>();
-	/// <summary>"SteamID crate" → the crate, once opened.</summary>
+	/// <summary>"SteamID crate" → the crate, once it counted.</summary>
 	readonly Dictionary<string, GameObject> _crates = new Dictionary<string, GameObject>();
 
 	public override string TileNote( RustPlayer player )
@@ -175,11 +175,12 @@ public class Quests : RustPlugin
 
 	// ------------------------------------------------------------------ progress
 
-	/// <summary>Adds to the quests under way of this kind whose target is one of these two names.</summary>
-	void Advance( RustPlayer p, string kind, string name, string other, int amount )
+	/// <summary>Adds to the quests under way of this kind whose target is one of these two names. False: it counted for none.</summary>
+	bool Advance( RustPlayer p, string kind, string name, string other, int amount )
 	{
 		var d = Of( p );
-		if ( d.Active.Count == 0 || amount <= 0 ) return;
+		if ( d.Active.Count == 0 || amount <= 0 ) return false;
+		var counted = false;
 		foreach ( var quest in _config.Quests )
 		{
 			if ( quest.Kind != kind || !d.Active.ContainsKey( quest.Id ) || !Matches( quest.Target, name, other ) ) continue;
@@ -187,12 +188,14 @@ public class Quests : RustPlugin
 			if ( before >= quest.Count ) continue;
 			var now = Math.Min( quest.Count, before + amount );
 			d.Active[quest.Id] = now;
+			counted = true;
 			_dirty = true;
 			if ( now >= quest.Count )
 				Notify( p, new PluginNotice { Id = quest.Id, Title = quest.Title, Text = /*lang*/ "Done, a reward is waiting", Accept = $"/quests claim {quest.Id} quiet", AcceptText = /*lang*/ "Take it", RefuseText = /*lang*/ "Later", Icon = "check_circle", Color = Green, Seconds = 15, Sound = "plugin_level" } );
 			else if ( quest.Count <= 20 || before * 4L / quest.Count != now * 4L / quest.Count )   // each kill, each quarter of a long one
 				Notify( p, new PluginNotice { Id = quest.Id, Title = quest.Title, Text = $"{now:#,0} / {quest.Count:#,0}", Icon = quest.Icon, Color = Gold, Seconds = 4 } );
 		}
+		return counted;
 	}
 
 	bool Matches( string target, string name, string other )
@@ -235,8 +238,7 @@ public class Quests : RustPlugin
 		if ( Of( player ).Active.Count == 0 || Playing( player ) != "" || !container.Tags.Has( "lootable" ) || container.Components.Get<LootSack>() != null ) return null;
 		var key = $"{player.SteamId} {container.Id}";
 		if ( _crates.ContainsKey( key ) ) return null;
-		_crates[key] = container;
-		Advance( player, "loot", "", "", 1 );
+		if ( Advance( player, "loot", "", "", 1 ) ) _crates[key] = container;
 		return null;
 	}
 
@@ -247,8 +249,7 @@ public class Quests : RustPlugin
 		if ( TeamOf( killer.SteamId ).Contains( player.SteamId ) || CallPlugin( "Clans", "same", killer.SteamId, player.SteamId ) == "yes" ) return;
 		var key = $"{killer.SteamId} {player.SteamId}";
 		if ( _kills.ContainsKey( key ) && RealTime.Now - _kills[key] < _config.SameVictimMinutes * 60f ) return;
-		_kills[key] = RealTime.Now;
-		Advance( killer, "player", "", "", 1 );
+		if ( Advance( killer, "player", "", "", 1 ) ) _kills[key] = RealTime.Now;
 	}
 
 	// ------------------------------------------------------------------ window
@@ -427,7 +428,7 @@ public class Quests : RustPlugin
 			} );
 		}
 		menu.Text = ready ? Lang.Msg( "Day {0} is ready: click it.", next ) : /*lang*/ "Come back tomorrow for the next one.";
-		menu.Footer = /*lang*/ "One a day, from midnight UTC. A missed day starts over at day 1.";
+		menu.Footer = /*lang*/ "One a day, from midnight UTC. Miss a day and you start over at day 1.";
 		ShowMenu( p, menu );
 	}
 

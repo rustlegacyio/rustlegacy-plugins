@@ -99,7 +99,9 @@ public class Parkour : RustPlugin
 				run.Next++;
 				if ( run.Next == run.Course.Points.Count ) { Finish( p, run ); continue; }
 			}
-			if ( start != null )
+			// a start beside the finish they are going to, of this course or another: crossing it first does not cost them the run
+			var closing = run != null && start != null && run.Next == run.Course.Points.Count - 1 && start.Points[0].Distance( run.Course.Points[run.Next] ) < Apart * M;
+			if ( start != null && !closing )
 			{
 				if ( run == null || run.Course != start )
 				{
@@ -284,6 +286,10 @@ public class Parkour : RustPlugin
 		if ( Find( name ) != null ) { Reply( p, "A course has that name already." ); return; }
 		if ( _data.Courses.Count >= MostCourses ) { Reply( p, $"{MostCourses} courses is the most." ); return; }
 		if ( RoomOf( p ) != null ) { Reply( p, "Leave the game you are in first." ); return; }
+		// a start takes over the run of who touches it; on the finish of another course it is fine, that run is over
+		foreach ( var other in _data.Courses )
+			for ( var i = 0; i < other.Points.Count - 1; i++ )
+				if ( other.Points[i].Distance( p.WorldPosition ) < Apart * M ) { Reply( p, $"Too close to a point of {other.Name}: {Apart:0} m at least." ); return; }
 		var course = new ParkourCourse { Name = name, Yaw = p.Controller.EyeAngles.yaw };
 		course.Points.Add( p.WorldPosition );
 		_data.Courses.Add( course );
@@ -302,6 +308,8 @@ public class Parkour : RustPlugin
 		if ( course.Points[count - 1].Distance( p.WorldPosition ) < Apart * M ) { Reply( p, $"Too close to the last point: {Apart:0} m at least." ); return; }
 		// the clock starts again there: nobody would get past it
 		if ( !finish && course.Points[0].Distance( p.WorldPosition ) < Apart * M ) { Reply( p, "Too close to the start: only the finish can be there." ); return; }
+		foreach ( var other in _data.Courses )
+			if ( !finish && other != course && other.Points[0].Distance( p.WorldPosition ) < Apart * M ) { Reply( p, $"Too close to the start of {other.Name}: only the finish can be there." ); return; }
 		course.Points.Add( p.WorldPosition );
 		course.Open = finish;
 		SaveData( _data );

@@ -59,10 +59,21 @@ public sealed class PluginProp : Component, IRoomed
 	/// <summary>SteamID of the only player it is there for (<see cref="RustPlugin.SetPropFor"/>); empty: everyone.</summary>
 	[Sync( SyncFlags.FromHost )] public string OnlyFor { get; set; } = "";
 	bool ForAnother => !string.IsNullOrEmpty( OnlyFor ) && RustPlayer.Local?.SteamId != OnlyFor;
+	/// <summary>Its carrier is in another room, where it did not follow, or a hidden admin: it shows again once they are back.</summary>
+	bool CarrierAway => !Application.IsDedicatedServer && Guid.TryParse( Holder, out var id ) && Scene.Directory.FindByGuid( id ) is { } go && go.IsValid()
+		&& (Rooms.Hidden( go ) || go.GetComponent<RustPlayer>( true ) is { HideBody: true });
+	/// <summary>On this machine, this frame: nothing of it is seen or heard.</summary>
+	bool _absent;
+	/// <summary>Host: its boxes stay, for the action of the only player it is there for, but they stop nobody.</summary>
+	bool OpenBoxes => Networking.IsHost && !string.IsNullOrEmpty( OnlyFor );
 	/// <summary>Host: the plugin that placed it.</summary>
 	public string Plugin { get; set; }
 
 	ModelRenderer _renderer;
+	/// <summary>Its model did not load: tried again from time to time only, a failed load is slow and writes warnings.</summary>
+	bool _missing;
+	/// <summary>Since the last failed load, by asset: one prop tries for all those that share it, or they would all try in the same frame.</summary>
+	static readonly Dictionary<string, RealTimeSince> _sinceFailed = new();
 	Collider _collider;
 	// values, not texts put together: a match or a map has hundreds of props, looked at every frame on every machine
 	(string, float, string, float)? _look;
@@ -92,15 +103,17 @@ public sealed class PluginProp : Component, IRoomed
 
 	protected override void OnUpdate()
 	{
-		if ( !Application.IsDedicatedServer ) { PluginLights.Show( GameObject, LightColor, LightRadius, LightStrength ); ShowText(); }
+		_absent = ForAnother || CarrierAway;
+		if ( !Application.IsDedicatedServer ) { PluginLights.Show( GameObject, _absent ? null : LightColor, LightRadius, LightStrength ); ShowText(); }
 		Move();
 		ShowModel();
+		if ( _renderer.IsValid() && _renderer.SceneObject.IsValid() && _renderer.SceneObject.RenderingEnabled == _absent ) _renderer.SceneObject.RenderingEnabled = !_absent;
 		ShowLife();
 		ShowFloat();
 		TouchSign();
 		if ( !Application.IsDedicatedServer ) { ShowSign(); ShowBoard(); }
 		if ( Application.IsDedicatedServer ) return;
-		if ( Rooms.Hidden( GameObject ) ) { OnDisabled(); return; }   // not its children: its tags do not reach them
+		if ( _absent || Rooms.Hidden( GameObject ) ) { OnDisabled(); return; }   // not its children: its tags do not reach them
 		Burn();
 		Hum();
 		Haze();
@@ -162,6 +175,7 @@ public sealed class PluginProp : Component, IRoomed
 	float _fireSize;
 	bool _clings;
 	SoundHandle _fireSound;
+	float _fireHeard;
 
 	/// <summary>The fire follows the prop without being its child: it stays upright, and what it left behind outlives the prop.</summary>
 	void Burn()
@@ -175,6 +189,13 @@ public sealed class PluginProp : Component, IRoomed
 		}
 		if ( !_fire.IsValid() ) return;
 		_fire.WorldPosition = WorldPosition;
+		if ( FireVolume != _fireHeard )
+		{
+			// the volume is only read when the sound starts
+			_fireSound?.Stop( 0.5f );
+			_fireSound = null;
+			_fireHeard = FireVolume;
+		}
 		if ( FireVolume <= 0f ) return;
 		if ( _fireSound is null || _fireSound.IsStopped ) _fireSound = SoundBank.PlayLegacy( "blaze_loop", WorldPosition, FireVolume, 1f + Fire * 0.5f, 10f + 8f * Fire, false, Math.Clamp( 1.15f - Fire * 0.04f, 0.7f, 1.1f ) );
 		if ( _fireSound is not null ) _fireSound.Position = WorldPosition;
@@ -239,10 +260,10 @@ public sealed class PluginProp : Component, IRoomed
 			return;
 		}
 		// the bullets of the others go through it, on the host's check too. Its renderer stays on, not drawn: the host reads its bounds
-		var another = ForAnother;
+		// but a ball keeps its collision on the host, which simulates it: without it, it falls through the ground
+		var another = ForAnother && (Ball <= 0f || !Networking.IsHost);
 		if ( _collider.IsValid() && _collider.Enabled == another ) _collider.Enabled = !another;
 		if ( _renderer.IsValid() && !_renderer.Enabled ) _renderer.Enabled = true;
-		if ( _renderer.IsValid() && _renderer.SceneObject.IsValid() && _renderer.SceneObject.RenderingEnabled == another ) _renderer.SceneObject.RenderingEnabled = !another;
 		if ( _move is not { } m ) return;
 		var t = Math.Clamp( _moving / m.Seconds, 0f, 1f );
 		WorldPosition = Vector3.Lerp( m.From, m.To, t );
@@ -258,9 +279,16 @@ public sealed class PluginProp : Component, IRoomed
 		if ( string.IsNullOrEmpty( Asset ) ) return;
 		if ( !_renderer.IsValid() )
 		{
+			if ( _sinceFailed.TryGetValue( Asset, out var since ) && since < 5f ) return;
 			if ( PluginContent.Path( Asset ) is not { } path ) return;
 			var model = Model.Load( path );
-			if ( model is null || model.IsError ) return;
+			if ( model is null || model.IsError )
+			{
+				if ( !_missing ) Log.Warning( $"[Plugins] model not loaded: {Asset}" );
+				_missing = true;
+				_sinceFailed[Asset] = 0f;
+				return;
+			}
 			_renderer = AddComponent<ModelRenderer>();
 			_renderer.Flags |= ComponentFlags.NotNetworked;
 			_renderer.Model = model;
@@ -396,6 +424,7 @@ public sealed class PluginProp : Component, IRoomed
 		var reach = BallRadius + 16f + 8f;   // a player's body, and a little before they touch
 		foreach ( var player in Rooms.All<RustPlayer>( Scene, GameObject ) )
 		{
+			if ( !string.IsNullOrEmpty( OnlyFor ) && player.SteamId != OnlyFor ) continue;   // the others walk through it
 			var way = center - player.WorldPosition;
 			if ( way.z < 0f || way.z > 72f + BallRadius || way.WithZ( 0f ).Length > reach ) continue;
 			if ( player.IsDead || player.Seated || player.NoBody || player.Ghost || player.HideBody || !player.Controller.IsValid() ) continue;
@@ -434,11 +463,12 @@ public sealed class PluginProp : Component, IRoomed
 			_text.Scale = Read( f[1] ) / 2.54f / 64f / MathF.Max( 0.05f, Size );
 		}
 		if ( !_text.IsValid() || !Scene.Camera.IsValid() ) return;
-		_text.Enabled = !_wornUnseen && !RustPlayer.HiddenByPlayer && Scene.Camera.WorldPosition.Distance( WorldPosition ) < _textMeters * 39.37f;
+		_text.Enabled = !_absent && !_wornUnseen && !RustPlayer.HiddenByPlayer && Scene.Camera.WorldPosition.Distance( WorldPosition ) < _textMeters * 39.37f;
 	}
 
 	PluginFloat _float;
-	(string, string, float, string, bool)? _floatSeen;
+	(string, string, float, string, bool, string, bool)? _floatSeen;
+	int _floatVariants;
 	GameObject _item;
 	Vector3 _itemAt;
 
@@ -450,10 +480,12 @@ public sealed class PluginProp : Component, IRoomed
 	/// size of the item answers the aim (the host checks it too, dedicated servers included).</summary>
 	void ShowFloat()
 	{
-		var key = (Float, Sign, Size, UseLabel, _renderer.IsValid());
-		if ( key != _floatSeen )
+		var key = (Float, Sign, Size, UseLabel, _renderer.IsValid(), OnlyFor, _absent);
+		// a custom item's definition may reach this machine after the prop
+		if ( key != _floatSeen || ItemVariants.Revision != _floatVariants )
 		{
-			_floatSeen = key;
+			(_floatSeen, _floatVariants) = (key, ItemVariants.Revision);
+			_signSeen = null;   // it sits over the item
 			if ( _item.IsValid() ) _item.Destroy();
 			_item = null;
 			if ( string.IsNullOrEmpty( Float ) || (!string.IsNullOrEmpty( Asset ) && !_renderer.IsValid()) ) return;
@@ -470,16 +502,18 @@ public sealed class PluginProp : Component, IRoomed
 			_item.Flags |= GameObjectFlags.NotNetworked;
 			_item.LocalPosition = _itemAt;
 			_item.WorldScale = 1f;
-			if ( string.IsNullOrEmpty( Asset ) && _sign?.Person != true && !string.IsNullOrEmpty( UseLabel ) )
+			if ( string.IsNullOrEmpty( Asset ) && _sign?.Person != true && !string.IsNullOrEmpty( UseLabel ) && (Networking.IsHost || !_absent) )
 			{
 				var touch = _item.AddComponent<BoxCollider>();
 				touch.Scale = MathF.Max( 12f, size * 0.7f );
-				touch.IsTrigger = !Solid;   // one walks through it
+				touch.IsTrigger = !Solid || OpenBoxes;   // one walks through it
 			}
-			_itemHeight = Application.IsDedicatedServer ? size : FloatingItem.Build( _item, def, _float.Style, size );
+			_itemHeight = Application.IsDedicatedServer || _absent ? size : FloatingItem.Build( _item, def, _float.Style, size );
 			// a rifle is long, not tall: down to what it floats over
 			if ( box.Size.z > 0f ) _item.LocalPosition = _itemAt -= Vector3.Up * (size - _itemHeight) * 0.5f / LocalScale.z;
 		}
+		// what is drawn only: the box that answers the aim is on the item itself
+		if ( _item.IsValid() ) foreach ( var shown in _item.Children ) shown.Enabled = !_wornUnseen;
 		if ( _item.IsValid() && _float.Style == "turn" )
 		{
 			_item.LocalRotation = Rotation.FromYaw( Time.Now * _float.Speed % 360f );
@@ -489,15 +523,17 @@ public sealed class PluginProp : Component, IRoomed
 
 	GameObject _touch;
 	string _touchSeen = "";
+	bool _touchOpen;
 
 	/// <summary>A sign with nothing under it and an action at E: a box behind its words answers the aim, on the host too. A model one walks through:
 	/// a trigger around it, which stops neither people nor bullets.</summary>
 	void TouchSign()
 	{
 		var through = !Solid && UseLabel != "" && Asset != "" && _renderer.IsValid();
-		var key = through ? "through" : Asset == "" && Float == "" && UseLabel != "" ? Sign : "";
-		if ( key == _touchSeen ) return;
+		var key = _absent && !Networking.IsHost ? "" : through ? "through" : Asset == "" && Float == "" && UseLabel != "" ? Sign : "";
+		if ( key == _touchSeen && _touchOpen == OpenBoxes ) return;
 		_touchSeen = key;
+		_touchOpen = OpenBoxes;
 		if ( _touch.IsValid() ) _touch.Destroy();
 		if ( through )
 		{
@@ -517,11 +553,13 @@ public sealed class PluginProp : Component, IRoomed
 		// the host draws no words: about as wide as they are. Over the point the sign turns to each reader, hence as deep as wide
 		var wide = tall * (2f + 0.5f * MathF.Max( (sign.Text ?? "").Length, (sign.Note ?? "").Length * 0.6f ));
 		_touch.LocalRotation = Rotation.FromYaw( sign.Yaw );
-		_touch.AddComponent<BoxCollider>().Scale = (sign.Place == "front" ? new Vector3( 3f, wide, tall * 3f ) : new Vector3( wide * 0.6f, wide * 0.6f, tall * 3f )).ComponentMin( 120f ) / LocalScale.z;
+		var behind = _touch.AddComponent<BoxCollider>();
+		behind.IsTrigger = _touchOpen;
+		behind.Scale = (sign.Place == "front" ? new Vector3( 3f, wide, tall * 3f ) : new Vector3( wide * 0.6f, wide * 0.6f, tall * 3f )).ComponentMin( 120f ) / LocalScale.z;
 	}
 
 	PluginSign _sign;
-	(string, string, float, bool)? _signSeen;
+	(string, string, float, bool, bool)? _signSeen;
 	PluginSignPanel _signPanel;
 
 	/// <summary>A preview's own camera (<see cref="PluginPreviewView"/>); null: the player's.</summary>
@@ -558,13 +596,13 @@ public sealed class PluginProp : Component, IRoomed
 	/// <summary>Built once the model is there: the sign sits on its top or its front.</summary>
 	void ShowSign()
 	{
-		var key = (Sign, Float, Size, _renderer.IsValid());
+		var key = (Sign, Float, Size, _renderer.IsValid(), _absent);
 		if ( key != _signSeen )
 		{
 			_signSeen = key;
 			if ( _signPanel.IsValid() ) _signPanel.GameObject.Destroy();
 			_signPanel = null;
-			if ( string.IsNullOrEmpty( Sign ) || (!string.IsNullOrEmpty( Asset ) && !_renderer.IsValid()) ) return;
+			if ( _absent || string.IsNullOrEmpty( Sign ) || (!string.IsNullOrEmpty( Asset ) && !_renderer.IsValid()) ) return;
 			_sign = Json.Deserialize<PluginSign>( Sign );
 			var front = _sign.Place == "front";
 			var go = new GameObject( GameObject, true, "Sign" );
@@ -617,7 +655,7 @@ public sealed class PluginProp : Component, IRoomed
 			_boardPanel.GetComponent<WorldPanel>( true ).PanelSize = new Vector2( _boardPanel.Board.Width, _boardPanel.Board.Height ) * 200f * 2f;
 		}
 		if ( !_boardPanel.IsValid() || !Scene.Camera.IsValid() ) return;
-		_boardPanel.GameObject.Enabled = !RustPlayer.HideUi && !Rooms.Hidden( GameObject ) && Scene.Camera.WorldPosition.Distance( WorldPosition ) < _boardPanel.Board.Meters * 39.37f;
+		_boardPanel.GameObject.Enabled = !_absent && !_wornUnseen && !RustPlayer.HideUi && !Rooms.Hidden( GameObject ) && Scene.Camera.WorldPosition.Distance( WorldPosition ) < _boardPanel.Board.Meters * 39.37f;
 	}
 
 	/// <summary>Parallel to the screen, not turned to the eye: the words stay level at the edges of the view.</summary>

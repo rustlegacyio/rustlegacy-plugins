@@ -636,7 +636,7 @@ public class Arena : RustPlugin
 		{
 			if ( best != null && (spot - best.Value).Dot( way ) <= 0f ) continue;
 			var taken = false;
-			foreach ( var p in m.Room.Players ) if ( p.SteamId != id && p.WorldPosition.Distance( spot ) < 60f ) taken = true;
+			foreach ( var p in m.Room.Players ) if ( p.SteamId != id && StandsAt( p ).Distance( spot ) < 60f ) taken = true;
 			foreach ( var name in m.Bodies.Keys ) if ( name != id && HasBody( m, name ) && m.Bodies[name].WorldPosition.Distance( spot ) < 60f ) taken = true;
 			if ( !taken ) best = spot;
 		}
@@ -660,7 +660,7 @@ public class Arena : RustPlugin
 			if ( spot == null ) continue;
 			var room = 100000f;
 			foreach ( var p in m.Room.Players )
-				if ( !p.IsDead && p.SteamId != id && !SameTeam( m, id, p.SteamId ) ) room = Math.Min( room, p.WorldPosition.Distance( spot.Value ) );
+				if ( !p.IsDead && p.SteamId != id && !SameTeam( m, id, p.SteamId ) ) room = Math.Min( room, StandsAt( p ).Distance( spot.Value ) );
 			foreach ( var name in m.Bodies.Keys )
 				if ( name != id && HasBody( m, name ) && !SameTeam( m, id, name ) ) room = Math.Min( room, m.Bodies[name].WorldPosition.Distance( spot.Value ) );
 			if ( room <= bestRoom ) continue;
@@ -813,9 +813,18 @@ public class Arena : RustPlugin
 		return _config.Kit;
 	}
 
+	/// <summary>Where each player was just sent: their own position only follows once their game has answered.</summary>
+	Dictionary<string, Vector3> _sentTo = new Dictionary<string, Vector3>();
+
+	Vector3 StandsAt( RustPlayer p ) => _sentTo.ContainsKey( p.SteamId ) ? _sentTo[p.SteamId] : p.WorldPosition;
+
 	void SendToSpawn( ArenaMatch m, RustPlayer p )
 	{
-		p.Teleport( SpawnFor( m, p.SteamId ) );
+		var id = p.SteamId;
+		var spot = SpawnFor( m, id );
+		p.Teleport( spot );
+		_sentTo[id] = spot;
+		After( 1f, () => { _sentTo.Remove( id ); } );
 		LookAt( p, m.Center + Vector3.Up * 60f );
 		m.SpawnedAt[p.SteamId] = RealTime.Now;
 	}
@@ -882,7 +891,7 @@ public class Arena : RustPlugin
 		var spot = SpawnFor( m, name );
 		// someone stands there (few spawn points): two bodies in one spot could not move, Tick tries again
 		foreach ( var other in m.Bodies.Keys ) if ( HasBody( m, other ) && m.Bodies[other].WorldPosition.Distance( spot ) < 60f ) return;
-		foreach ( var p in m.Room.Players ) if ( p.WorldPosition.Distance( spot ) < 60f ) return;
+		foreach ( var p in m.Room.Players ) if ( StandsAt( p ).Distance( spot ) < 60f ) return;
 		DefineBot( new PluginBot { Name = name, Behavior = "fighter", Kit = BotKit( m, m.Bots[name] ), Range = m.Radius * 0.95f, Accuracy = _config.BotAccuracy, Team = m.Teams ? m.Bots[name].Team : "", Health = m.Mode == "points" ? _config.Resistance : 0f } );
 		var bot = m.Room.SpawnBot( name, spot, Game.Random.Float( 0f, 360f ) );
 		if ( bot == null ) return;
@@ -991,10 +1000,12 @@ public class Arena : RustPlugin
 		}
 		if ( m.Teams ) return m.Red.Score == m.Blue.Score ? "" : m.Red.Score > m.Blue.Score ? "Red" : "Blue";
 		var best = "";
-		var kills = 0;
+		// points: the best score left can be below zero, once whoever took the points is gone
+		var kills = m.Mode == "points" ? -int.MaxValue : 0;
 		foreach ( var id in AllIds( m ) )
 		{
-			var k = FighterOf( m, id ).Kills;
+			// gungame: the furthest weapon, as on the scoreboard; a kill with the Pick Axe takes one back
+			var k = m.Mode == "gungame" ? FighterOf( m, id ).Step : FighterOf( m, id ).Kills;
 			if ( k == kills ) best = "";
 			if ( k <= kills ) continue;
 			best = id;
@@ -1154,7 +1165,7 @@ public class Arena : RustPlugin
 
 	string Goal( ArenaMatch m )
 	{
-		if ( m.Mode == "gungame" ) return Lang.Msg( "A kill, a new weapon: {0} to go through.  ", _config.GunGameLevels.Count );
+		if ( m.Mode == "gungame" ) return Lang.Msg( "Each kill gives you a new weapon: {0} to go through.  ", _config.GunGameLevels.Count );
 		if ( m.Mode == "rounds" ) return Lang.Msg( "{0}. First team to {1} rounds.  ", Lang.Phrase( Tally( m ) ), _config.RoundsToWin );
 		if ( m.Mode == "points" ) return /*lang*/ "Each hit steals a point.  ";
 		var kills = m.Teams ? _config.TeamKillsToWin : _config.KillsToWin;
@@ -1370,7 +1381,7 @@ public class Arena : RustPlugin
 		var menu = new PluginMenu { Title = /*lang*/ "Arena: best players", Icon = "emoji_events", Color = "#ff5040", Wide = true };
 		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Your kills", Value = Count( _data.Kills, p.SteamId ).ToString(), Icon = "my_location" } );
 		menu.Stats.Add( new PluginMenuStat { Label = /*lang*/ "Your rounds won", Value = Count( _data.Wins, p.SteamId ).ToString(), Icon = "emoji_events" } );
-		if ( _data.Kills.Count == 0 ) menu.Text = /*lang*/ "No arena kill yet.";
+		if ( _data.Kills.Count == 0 ) menu.Text = /*lang*/ "No arena kills yet.";
 		// plain loops: the script engine does not infer LINQ lambdas over KeyValuePair
 		var left = new List<string>( _data.Kills.Keys );
 		var first = 1;

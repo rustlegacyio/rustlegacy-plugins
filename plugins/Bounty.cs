@@ -407,7 +407,7 @@ public class Bounty : RustPlugin
 			var items = Stakes( p );
 			if ( items.Count == 0 )
 			{
-				menu.Text = /*lang*/ "You carry nothing to stake. It takes one of these:";
+				menu.Text = /*lang*/ "You have nothing to offer as a reward. You need one of these:";
 				foreach ( var i in _config.Items ) menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "{0} x {1}", i.Min, Lang.Name( i.Item ) ), Item = i.Item } );
 				ShowMenu( p, menu );
 				return;

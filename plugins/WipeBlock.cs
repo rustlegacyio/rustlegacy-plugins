@@ -110,9 +110,14 @@ public class WipeBlock : RustPlugin
 	long LockedFor( RustPlayer player, ItemDefinition item )
 	{
 		if ( _locked.Count == 0 || item == null || (_config.AdminsExempt && IsAdmin( player )) || Playing( player ) != "" ) return 0;   // a mini-game hands out its own weapons
+		// a plugin's weapon follows its own line when it has one, else the line of the item it is made from
+		long left = 0;
 		foreach ( var entry in _config.Items )
-			if ( entry.Item == item.Title || entry.Item == item.DisplayTitle ) return Left( entry, Wiped() );
-		return 0;
+		{
+			if ( entry.Item == item.DisplayTitle ) return Left( entry, Wiped() );
+			if ( entry.Item == item.Title ) left = Left( entry, Wiped() );
+		}
+		return left;
 	}
 
 	bool? Refuse( RustPlayer player, ItemDefinition item )

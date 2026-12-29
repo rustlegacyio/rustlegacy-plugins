@@ -303,6 +303,7 @@ public class Levels : RustPlugin
 		var d = Of( player );
 		var lost = d.Xp * Math.Clamp( _config.DeathLoss, 0f, 1f );
 		d.Xp -= lost;
+		if ( _config.XpBar == "always" ) Bar( player, 0f );
 		_dirty = true;
 		if ( lost >= 1f ) Reply( player, Lang.Msg( "This death cost you <color=#ff7a6b>{0} XP</color>.", $"{(int)lost:#,0}" ) );
 
@@ -436,7 +437,7 @@ public class Levels : RustPlugin
 				Icon = skill.Icon,
 				Bar = (float)rank / MaxRank,
 				Command = rank >= MaxRank || points == 0 ? "" : $"/skills up {skill.Id}",   // no point: a list to read
-				Tooltip = rank >= MaxRank ? /*lang*/ "Highest rank" : points == 0 ? /*lang*/ "No point left: level up" : /*lang*/ "Spend 1 point",
+				Tooltip = rank >= MaxRank ? /*lang*/ "Highest rank" : points == 0 ? /*lang*/ "No points left: level up" : /*lang*/ "Spend 1 point",
 			} );
 		}
 		if ( spent )
@@ -505,10 +506,10 @@ public class Levels : RustPlugin
 		Line( menu, /*lang*/ "Crafting", /*lang*/ "Long recipes are worth more", "construction", _config.CraftXpPerMinute, "minute" );
 		Line( menu, /*lang*/ "Small game", /*lang*/ "Chickens, rabbits, boars, stags", "pets", _config.SmallAnimalXp, "" );
 		Line( menu, /*lang*/ "Predators", /*lang*/ "Wolves, bears, mutants", "pets", _config.PredatorXp, "" );
-		Line( menu, /*lang*/ "Zombies", /*lang*/ "Every kind of them", "coronavirus", _config.ZombieXp, "" );
+		Line( menu, /*lang*/ "Zombies", /*lang*/ "All kinds", "coronavirus", _config.ZombieXp, "" );
 		Line( menu, /*lang*/ "AI survivors", /*lang*/ "The ones who roam the island", "smart_toy", _config.SurvivorXp, "" );
 		Line( menu, /*lang*/ "Players", Lang.Msg( "The same one again after {0} min", $"{_config.SameVictimMinutes:0}" ), "my_location", _config.PlayerXp, "" );
-		menu.Footer = Lang.Msg( "A death costs {0}% of the XP of your level under way, never a level.", $"{_config.DeathLoss * 100f:0}" );
+		menu.Footer = Lang.Msg( "A death costs {0}% of the XP earned in your current level, never a level.", $"{_config.DeathLoss * 100f:0}" );
 		ShowMenu( p, menu );
 	}
 

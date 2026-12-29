@@ -605,7 +605,7 @@ public class Stations : RustPlugin
 			AddSlider( menu, "raise", /*lang*/ "Higher or lower", /*lang*/ "Centimeters", -150f, 150f, 5f, place.Raise );
 			AddSlider( menu, "right", /*lang*/ "Left or right", /*lang*/ "Centimeters", -150f, 150f, 5f, place.Right );
 			AddSlider( menu, "forward", /*lang*/ "Back or forward", /*lang*/ "Centimeters", -150f, 150f, 5f, place.Forward );
-			AddSlider( menu, "around", /*lang*/ "Turn", /*lang*/ "Degrees, a Front sign", -180f, 180f, 5f, place.Around );
+			AddSlider( menu, "around", /*lang*/ "Turn", /*lang*/ "Degrees, for a Front sign", -180f, 180f, 5f, place.Around );
 			AddSlider( menu, "opacity", /*lang*/ "Plate opacity", /*lang*/ "Percent", 0f, 100f, 5f, place.Opacity );
 			AddSlider( menu, "glow", /*lang*/ "Halo of the sign", /*lang*/ "Percent", 0f, 100f, 5f, place.Glow );
 		}

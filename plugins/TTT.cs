@@ -108,6 +108,8 @@ public class TraitorBody
 	/// <summary>RealTime of the death.</summary>
 	public float At { get; set; }
 	public bool Found { get; set; }
+	/// <summary>The bots that could not get to it.</summary>
+	public List<TraitorPlayer> GaveUp { get; set; } = new List<TraitorPlayer>();
 }
 
 /// <summary>One match, from its first player to its end. Never saved.</summary>
@@ -377,7 +379,7 @@ public class TTT : RustPlugin
 		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "Examine the bodies", Description = /*lang*/ "No death is announced. E on the bag of a body tells everyone who it was, their role and the weapon", Icon = "person_search" } );
 		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "The innocents win", Description = /*lang*/ "When no traitor is left, or when the time runs out", Icon = "shield", Color = Green } );
 		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Rules", Label = /*lang*/ "The traitors win", Description = /*lang*/ "When no innocent is left", Icon = "skull", Color = Red } );
-		menu.Footer = /*lang*/ "Who falls watches, and only those who watch hear them.";
+		menu.Footer = /*lang*/ "Dead players spectate, and only other spectators can hear them.";
 		ShowMenu( p, menu );
 	}
 
@@ -405,7 +407,7 @@ public class TTT : RustPlugin
 		m.Waiting.Add( p.SteamId );
 		Lobby( m );
 		if ( m.Vote != null ) ShowVote( p, m.Vote, "/ttt vote", Accent );
-		else if ( m.Waiting.Count < Needed( m ) ) Reply( p, Lang.Msg( "It starts with {0} real players, {1} more needed. Go on with what you were doing: it takes you when it starts.", _config.MinPlayers, _config.MinPlayers - m.Waiting.Count ) );
+		else if ( m.Waiting.Count < Needed( m ) ) Reply( p, Lang.Msg( "It starts with {0} real players, {1} more needed. Keep doing what you were doing: you will be taken to the match when it starts.", _config.MinPlayers, _config.MinPlayers - m.Waiting.Count ) );
 	}
 
 	/// <summary>With a number: their choice. Without: the choices again.</summary>
@@ -868,7 +870,9 @@ public class TTT : RustPlugin
 			{
 				if ( body.Found || !Sees( m, me, body.Bag, 20f ) ) continue;
 				if ( Apart( me, body.Bag ) < 2.5f ) { Examine( m, body, f.Nick ); break; }
+				if ( body.GaveUp.Contains( f ) ) continue;
 				if ( f.Body.GoTo != body.Bag.WorldPosition ) { f.Body.GoTo = body.Bag.WorldPosition; f.MoveAt = RealTime.Now + 10f; }   // 10 s: it may not get there
+				else if ( RealTime.Now >= f.MoveAt ) { body.GaveUp.Add( f ); continue; }
 				break;
 			}
 		if ( RealTime.Now < f.MoveAt ) return;
@@ -1005,9 +1009,9 @@ public class TTT : RustPlugin
 		if ( WaitingFor( player ) != null || MatchOf( player ) != null ) OnMatchLeave( player );
 	}
 
-	/// <summary>No /home or /tpa out of the game.</summary>
+	/// <summary>No /home or /tpa out of the game. /vote moves nobody, and a vote of the server counts those who play too.</summary>
 	public override string CanRunCommand( RustPlayer player, string command, string[] args ) =>
-		MatchOf( player ) != null && command != "ttt" && !IsAdmin( player ) ? /*lang*/ "Leave the game first: /ttt leave" : null;
+		MatchOf( player ) != null && command != "ttt" && command != "vote" && !IsAdmin( player ) ? /*lang*/ "Leave the game first: /ttt leave" : null;
 
 	/// <summary>Anyone may hurt anyone, once the search is over.</summary>
 	public override bool? CanTakeDamage( RustPlayer victim, RustLegacy.DamageInfo info )

@@ -21,6 +21,7 @@ public sealed class PosterProp : Component
 	PluginPoster _look;
 	string _seen = "";
 	bool _asked;
+	RealTimeSince _sinceFailed = 100f;
 	Decal _decal;
 
 	protected override void OnAwake() => Age = 0;
@@ -29,7 +30,7 @@ public sealed class PosterProp : Component
 	internal void Stick( GameObject on )
 	{
 		// a thing of the map is not on the network: it does not move
-		if ( !on.IsValid() || !on.Network.Active ) return;
+		if ( !on.IsValid() || (!on.Network.Active && on.GetComponent<DeployableObject>() is not { Told: true }) ) return;
 		On = on.Id.ToString();
 		// without its scale: a decal has its own size
 		At = on.WorldRotation.Inverse * (WorldPosition - on.WorldPosition);
@@ -55,6 +56,7 @@ public sealed class PosterProp : Component
 		{
 			_seen = Picture;
 			_asked = false;
+			_sinceFailed = 100f;
 			_decal?.Destroy();
 			_decal = null;
 			try { _look = Json.Deserialize<PluginPoster>( Picture )?.Bounded(); }
@@ -62,7 +64,8 @@ public sealed class PosterProp : Component
 		}
 		if ( _look is null || !Scene.Camera.IsValid() ) return;
 		var near = !Rooms.Hidden( GameObject ) && Scene.Camera.WorldPosition.Distance( WorldPosition ) < _look.Meters.MeterToInch();
-		if ( near && !_asked )
+		// a picture that did not come: PluginPictures only downloads it again after 60 s
+		if ( near && !_asked && _sinceFailed > 61f )
 		{
 			_asked = true;
 			Draw( _seen, _look );
@@ -73,7 +76,13 @@ public sealed class PosterProp : Component
 	async void Draw( string picture, PluginPoster look )
 	{
 		var texture = await PluginPictures.Load( look.Image );
-		if ( texture is null || !this.IsValid() || picture != _seen ) return;
+		if ( !this.IsValid() || picture != _seen ) return;
+		if ( texture is null )
+		{
+			_sinceFailed = 0;
+			_asked = false;
+			return;
+		}
 		var (width, height) = look.SizeFor( texture.Width, texture.Height );
 		_decal = AddComponent<Decal>();
 		_decal.Flags |= ComponentFlags.NotNetworked;

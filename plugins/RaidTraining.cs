@@ -385,7 +385,7 @@ public class RaidTraining : RustPlugin
 			{
 				new PluginTile { Label = /*lang*/ "Your stars", Icon = "star", Command = "/raidtraining raids", Description = /*lang*/ "The eight raids, and what each one teaches" },
 				new PluginTile { Label = /*lang*/ "Records", Icon = "emoji_events", Command = "/raidtraining top", Description = /*lang*/ "Best time and least sulfur of each raid" },
-				new PluginTile { Label = /*lang*/ "Stop", Icon = "stop", Command = "/raidtraining stop", Description = /*lang*/ "The raid you are in or watch, else all of them", AdminOnly = true },
+				new PluginTile { Label = /*lang*/ "Stop", Icon = "stop", Command = "/raidtraining stop", Description = /*lang*/ "The raid you are in or watching, otherwise all of them", AdminOnly = true },
 			},
 		} );
 		Every( 1f, Tick );
@@ -565,9 +565,10 @@ public class RaidTraining : RustPlugin
 		else if ( what == "stop" && IsAdmin( p ) )
 		{
 			var stopped = 0;
+			var here = RoomOf( p );   // before the loop: stopping their raid sends them back to the island
 			foreach ( var m in _matches.ToList() )
 			{
-				if ( RoomOf( p ) != null && RoomOf( p ) != m.Room ) continue;
+				if ( here != null && here != m.Room ) continue;
 				m.Room.NotifyAll( new PluginNotice { Id = "raid", Style = "banner", Place = "top", Title = /*lang*/ "An admin stopped the raid", Icon = "construction", Color = Red, Seconds = 5f } );
 				Finish( m );
 				stopped++;
@@ -1008,6 +1009,10 @@ public class RaidTraining : RustPlugin
 					if ( !(Math.Abs( off.x ) <= across && Math.Abs( off.y ) <= along) && !(Math.Abs( off.y ) <= across && Math.Abs( off.x ) <= along) ) continue;
 					var cell = $"{x},{y},{floor}";
 					if ( m.Met.Contains( cell ) ) continue;
+					// a raider already walked in, by an open doorway or the stairs: nobody appears next to them
+					var entered = false;
+					foreach ( var f in m.In.Values ) if ( RoomAt( m, f.P.WorldPosition ) == cell ) entered = true;
+					if ( entered ) { m.Met.Add( cell ); continue; }
 					var vault = cell == main;
 					var last = Math.Min( m.Raid.Tier + 2, _defenders.Count - 1 );
 					var tier = vault ? last : Math.Min( m.Raid.Tier + m.Met.Count, last - 1 );
@@ -1150,6 +1155,7 @@ public class RaidTraining : RustPlugin
 	/// <summary>The way to go: the loot, the base when its windows must tell, the start once the loot is taken.</summary>
 	void Mark( RaidMatch m, RustPlayer p )
 	{
+		if ( m.State == "over" ) return;   // who joins between two raids has nowhere to go yet
 		var main = MainBox( m );
 		if ( main.By != "" ) SetMarker( p, "loot", m.Start + Vector3.Up * 60f, /*lang*/ "Get out", "directions_run", Green );
 		else if ( m.Raid.Shuffled ) SetMarker( p, "loot", m.Field.WorldPosition + Vector3.Up * 180f, /*lang*/ "One of three rooms", "search", Gold );
@@ -1235,6 +1241,7 @@ public class RaidTraining : RustPlugin
 		{
 			names.Add( Short( f.P.DisplayName ) );
 			Place( m, f );   // whoever walked up to the door starts with the others
+			_usedAtTick.Remove( f.P.SteamId );
 			Equip( m, f );
 			f.SafeUntil = RealTime.Now + SafeSeconds;
 			if ( m.Leader == f.P.SteamId ) SetButton( f.P, "again", /*lang*/ "Start again", "/raidtraining retry", 4 );
@@ -1366,13 +1373,33 @@ public class RaidTraining : RustPlugin
 
 	string Tint( bool star, string text ) => star ? Lang.Msg( "<color={0}><b>{1}</b></color>", Gold, Lang.Phrase( text ) ) : Lang.Msg( "<color={0}>{1}</color>", Red, Lang.Phrase( text ) );
 
+	/// <summary>SteamID → what this raider had used at the last tick of the raid.</summary>
+	Dictionary<string, Dictionary<string, int>> _usedAtTick = new Dictionary<string, Dictionary<string, int>>();
+
 	/// <summary>Every second.</summary>
 	void Tick()
 	{
 		foreach ( var m in _matches.ToList() )
 		{
 			foreach ( var f in new List<RaidRaider>( m.In.Values ) )
-				if ( !m.Room.Has( f.P ) ) TakeOut( m, f.P );   // taken out of the room by something else
+			{
+				var id = f.P.SteamId;
+				if ( m.Room.Has( f.P ) )
+				{
+					if ( m.State != "raid" ) continue;
+					var used = new Dictionary<string, int>();
+					AddUsed( used, f );
+					_usedAtTick[id] = used;
+					continue;
+				}
+				// taken out of the room by something else: they have their own things back, only the last count still tells what they used
+				if ( m.State == "raid" && _usedAtTick.ContainsKey( id ) )
+				{
+					var last = _usedAtTick[id];
+					foreach ( var item in new List<string>( last.Keys ) ) m.Used[item] = (m.Used.ContainsKey( item ) ? m.Used[item] : 0) + last[item];
+				}
+				TakeOut( m, f.P );
+			}
 			if ( m.In.Count == 0 ) { Close( m ); continue; }
 			var left = m.Until - RealTime.Now;
 			if ( m.State == "raid" )

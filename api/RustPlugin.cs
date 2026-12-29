@@ -121,8 +121,8 @@ public abstract class RustPlugin
 	/// <summary>A player repairs a building piece or a placed object: the price of <paramref name="amount"/> units of repair, in <paramref name="item"/>. The game's is
 	/// <paramref name="amount"/> itself; 0: free; <c>null</c>: the game's. Someone who has less repairs for what they have.</summary>
 	public virtual int? RepairCost( RustPlayer player, GameObject placed, ItemDefinition item, int amount ) => null;
-	/// <summary>A craft just ended, an admin's instant one too: <paramref name="count"/> is how many <paramref name="item"/> it made in all (5 crafts of 4 arrows: 20).
-	/// Once per order of the queue; a cancelled or failed craft calls nothing.</summary>
+	/// <summary>A craft just gave its items: <paramref name="count"/> is how many <paramref name="item"/> came at once. An order of 5 crafts of 4 arrows calls it 5 times
+	/// with 4; an instant craft, or a server with Legacy's crafting, once with 20. A cancelled or failed craft calls nothing.</summary>
 	public virtual void OnCrafted( RustPlayer player, ItemDefinition item, int count ) { }
 	/// <summary>Is this player at a workbench? <c>true</c> or <c>false</c> decides for the recipes that need one, the ×3 speed, the crafting window and the HUD;
 	/// <c>null</c>: the game's own rule. Asked twice a second for every player, so keep it cheap.</summary>
@@ -134,7 +134,7 @@ public abstract class RustPlugin
 	/// restarts for an update or the host leaves. The game waits for it: keep it short. A save asked for here is ignored.</summary>
 	public virtual void OnWorldSave() { }
 	/// <summary>A message of this plugin's script on the player's PC (<see cref="PluginLink.Send"/>). It comes from a machine that may be modified: check
-	/// everything, as for a chat command. 1,024 characters at most, about 20 a second.</summary>
+	/// everything, as for a chat command. 1,024 characters at most, about 20 a second. Not called for a player who is watching another plugin's game.</summary>
 	public virtual void OnClientMessage( RustPlayer player, string key, string value ) { }
 	/// <summary>A player gathers (ore, wood, tree, carcass): a number replaces <paramref name="amount"/> (0: nothing).
 	/// Each plugin receives the number of the previous one.</summary>
@@ -503,7 +503,8 @@ public abstract class RustPlugin
 	/// <para><paramref name="lives"/>: a second island, where everyone has another life. <see cref="PluginRoom.Add"/> puts aside what they have on the island and resumes their life
 	/// there where they left it (place, inventory, health), or starts it at random with the starting kit; <see cref="PluginRoom.Remove"/> does the reverse. They
 	/// die, respawn and sleep there as on the island. If they disconnect inside, they have a sleeper in both and come back inside.
-	/// Blueprints are shared.</para></summary>
+	/// Blueprints are shared.</para>
+	/// <para>Only a-z, 0-9 and - tell two names apart (capitals do not count): a second name that differs by nothing else is refused, null, and the console says why.</para></summary>
 	protected PluginRoom OpenSavedRoom( string name, string title = "", bool keep = false, bool lives = false ) => PluginRoom.OpenSaved( this, name, title, keep, lives );
 	/// <summary>Closes the saved room of that name and erases its save.</summary>
 	protected void DeleteSavedRoom( string name ) => PluginRoom.DeleteSaved( this, name );
@@ -610,7 +611,8 @@ public abstract class RustPlugin
 	/// <summary>The connection dropped, or the first try got no answer. The game keeps trying, 60 s apart at most.</summary>
 	public virtual void OnApDisconnected() { }
 
-	/// <summary>Plays a slot of an Archipelago room ("archipelago.gg:12345"), on the host. One plugin at a time; it ends with the plugin.</summary>
+	/// <summary>Plays a slot of an Archipelago room ("archipelago.gg:12345"), on the host. One plugin at a time; it ends with the plugin.
+	/// A plugin not called Archipelago must be named in rl_plugins_http by the server owner, else <see cref="OnApRefused"/>.</summary>
 	protected void ApConnect( string address, string slot, string password ) => ApLink.Open( this, address, slot, password );
 	protected void ApDisconnect() => ApLink.Close( this );
 	protected bool ApOnline => ApLink.Online( this );
@@ -729,6 +731,7 @@ public abstract class RustPlugin
 		var sack = bag.GetComponent<LootSack>();
 		sack.Skin = skin ?? "";
 		sack.BagModel = model ?? "";
+		sack.FromPlugin = true;
 		return bag;
 	}
 
@@ -1180,9 +1183,10 @@ public abstract class RustPlugin
 		// the host mounts a package first: its players get it from the host's list
 		PluginContent.Path( model.Trim() );
 		if ( !string.IsNullOrWhiteSpace( material ) ) PluginContent.Path( material.Trim() );
-		var piece = new PluginWearPiece { Plugin = Name, Model = model.Trim(), Material = material?.Trim() ?? "", Tint = tint?.Trim() ?? "", Bone = bone?.Trim() ?? "", KeepOnDeath = keepOnDeath };
+		var piece = new PluginWearPiece { Id = player.PluginWornLast + 1, Plugin = Name, Model = model.Trim(), Material = material?.Trim() ?? "", Tint = tint?.Trim() ?? "", Bone = bone?.Trim() ?? "", KeepOnDeath = keepOnDeath };
 		player.PluginWorn = PluginWearList.Add( player.PluginWorn, piece, out var id );
 		if ( id == 0 ) Log.Warning( $"[{Name}] AttachModel: this player already wears {PluginWearList.Max} models" );
+		else player.PluginWornLast = id;
 		return id;
 	}
 	/// <summary>Removes a model hung by this plugin (<see cref="AttachModel"/>).</summary>
@@ -1258,13 +1262,13 @@ public abstract class RustPlugin
 	PluginProp Mine( GameObject prop ) => Networking.IsHost && prop.IsValid() && prop.Components.Get<PluginProp>() is { } p && p.Plugin == Name ? p : null;
 
 	/// <summary>Lights a placed object or a plugin's prop for everyone ("#ffb347", radius in meters from 1 to 30); "" turns it off (a
-	/// custom item takes its own light back, <see cref="PluginItem.Light"/>). Not saved. strength (props only):
+	/// custom item takes its own light back, <see cref="PluginItem.Light"/>). Not saved, and over when the plugin stops: set it again in OnLoaded. strength (props only):
 	/// 1 is as bright as a fire, up to 20 for a street lamp.</summary>
 	protected void SetLight( GameObject placed, string color, float meters = 6f, float strength = 1f )
 	{
 		if ( !placed.IsValid() || !Networking.IsHost ) return;
 		if ( !string.IsNullOrEmpty( color ) && !PluginLights.Parse( color, meters ).Ok ) { Log.Warning( $"[{Name}] SetLight: '{color}' is not a color (#rrggbb)" ); return; }
-		if ( placed.Components.Get<DeployableObject>() is { } d ) { d.LightColor = color ?? ""; d.LightRadius = meters; }
+		if ( placed.Components.Get<DeployableObject>() is { } d ) { d.LightColor = color ?? ""; d.LightRadius = meters; d.LightBy = string.IsNullOrEmpty( color ) ? null : Name; }
 		else if ( placed.Components.Get<PluginProp>() is { } p ) { p.LightColor = color ?? ""; p.LightRadius = meters; p.LightStrength = float.IsFinite( strength ) ? Math.Clamp( strength, 0.1f, 20f ) : 1f; }
 		else Log.Warning( $"[{Name}] SetLight: only a placed object or a plugin prop can be lit" );
 	}
@@ -1777,6 +1781,8 @@ public abstract class RustPlugin
 	{
 		if ( !Networking.IsHost || !player.IsValid() || player.IsDead || Elsewhere( player ) ) return false;
 		PluginBox.CloseFor( player );
+		// what does not fit would be missing from the next OnBoxChanged, and lost once the plugin saves it
+		foreach ( var s in contents ?? new() ) slots = Math.Max( slots, s.Slot + 1 );
 		return PluginBox.Open( this, player, id, title, Math.Clamp( slots, 1, 40 ), contents );
 	}
 	/// <summary>Closes the chest open for this player; its last contents are passed to <see cref="OnBoxChanged"/> before this returns.</summary>
@@ -1795,6 +1801,7 @@ public abstract class RustPlugin
 	{
 		if ( string.IsNullOrWhiteSpace( nameOrId ) ) return null;   // every name starts with nothing
 		var list = Players.ToList();
+		if ( Permissions.IsSteamId( nameOrId ) ) return list.FirstOrDefault( p => p.SteamId == nameOrId );   // its owner or nobody: never read as a name
 		return list.FirstOrDefault( p => p.SteamId == nameOrId )
 			?? list.FirstOrDefault( p => string.Equals( p.DisplayName, nameOrId, StringComparison.OrdinalIgnoreCase ) )
 			?? list.FirstOrDefault( p => p.DisplayName?.StartsWith( nameOrId, StringComparison.OrdinalIgnoreCase ) == true );
@@ -1888,13 +1895,26 @@ public abstract class RustPlugin
 		player.HoldBack( def, Math.Clamp( seconds, 0f, 600f ) );
 		PluginHost.Hold( this, player, $"{PluginHost.Wait}{def.ItemId} {def.VariantId}", () => player.HoldBack( def, 0f ) );
 	}
+	/// <summary>How long this player waits with their weapons, times the game's own, 0 to 20: <paramref name="deploy"/>, taking one in hand before it can
+	/// fire, aim or be put away; <paramref name="reload"/>, reloading (a bow: how long it stays in hand after an arrow). 0: no wait at all, 0.5: half, 3: three
+	/// times as long, 1: the game's. The gauge on their belt, the animations and the server all follow. <paramref name="item"/>: for that item alone (its name or
+	/// id), which then wins over what is set for the others; empty: every item, and <c>SetWeaponWaits( player )</c> puts the game's back everywhere. A reload
+	/// under way ends as it began. Kept when they die, forgotten when they leave or the plugins restart.</summary>
+	protected void SetWeaponWaits( RustPlayer player, float deploy = 1f, float reload = 1f, string item = "" )
+	{
+		if ( !Networking.IsHost || !player.IsValid() ) return;
+		ItemDefinition def = null;
+		if ( !string.IsNullOrEmpty( item ) && (def = ItemVariants.Find( item ) ?? ItemDatabase.Find( item )) is null ) { Log.Warning( $"[{Name}] SetWeaponWaits: no item called '{item}'" ); return; }
+		player.SetWaits( def, (deploy, reload) );
+		PluginHost.Hold( this, player, $"weapon waits {def?.ItemId} {def?.VariantId}", () => player.SetWaits( def, null ) );
+	}
 	/// <summary>This player takes in hand the slot <paramref name="slot"/> of their belt, 1 to 6; 0: they put away what they hold.</summary>
 	protected void HoldSlot( RustPlayer player, int slot = 1 )
 	{
 		if ( Networking.IsHost && player.IsValid() && !Elsewhere( player ) ) player.Inventory.HoldBelt( Math.Clamp( slot, 0, PlayerInventory.BeltSlots ) - 1 );
 	}
 	/// <summary>This player enters a mini-game of this plugin, their inventory put aside (or leaves it): until then <see cref="Give"/>,
-	/// <see cref="CountItem"/>, <see cref="TakeItem"/> and <see cref="OpenBox"/> of the other plugins leave them alone (nothing fits,
+	/// <see cref="CountItem"/>, <see cref="TakeItem"/>, <see cref="GiveKit"/>, <see cref="RestoreInventory"/> and <see cref="OpenBox"/> of the other plugins leave them alone (nothing fits,
 	/// they have nothing), and <see cref="Playing"/> tells them where the player is. Call it before <see cref="SaveInventory"/>. Forgotten when the plugins restart.</summary>
 	protected void SetPlaying( RustPlayer player, bool playing )
 	{
@@ -2191,8 +2211,12 @@ public abstract class RustPlugin
 	protected bool IsItem( ItemDefinition item, string id ) => item is { VariantId: not 0 } && item.VariantId == ItemVariants.IdOf( id );
 	/// <summary>Is this stack the custom item <paramref name="id"/>?</summary>
 	protected bool IsItem( ItemStack stack, string id ) => stack.Variant != 0 && stack.Variant == ItemVariants.IdOf( id );
-	/// <summary>Gives a kit of the admin menu: starter, kevlar, builder, raider, mining, research, medical, resources.</summary>
-	protected void GiveKit( RustPlayer player, string kit ) => AdminKits.GiveKit( player.Inventory, kit );
+	/// <summary>Gives a kit of the admin menu: starter, kevlar, builder, raider, mining, research, medical, resources. Nothing is given to a player in
+	/// another plugin's mini-game: ask <see cref="Playing"/> before counting it as delivered.</summary>
+	protected void GiveKit( RustPlayer player, string kit )
+	{
+		if ( player.IsValid() && !Elsewhere( player ) ) AdminKits.GiveKit( player.Inventory, kit );
+	}
 	/// <summary>Copy of the inventory (slots that are not empty), serializable: it can go in <see cref="SaveData{T}"/> to survive
 	/// a restart. Give it back with <see cref="RestoreInventory"/>.</summary>
 	protected List<WorldSave.SlotData> SaveInventory( RustPlayer player ) => player.Inventory is { } inv
@@ -2204,11 +2228,12 @@ public abstract class RustPlugin
 	/// <summary>Puts a player back to the blueprints known by default, connected or not. False if this SteamID never played on this world.</summary>
 	protected bool ResetBlueprints( string steamId ) => Scene?.GetAllComponents<WorldSave>().FirstOrDefault()?.ResetBlueprints( steamId ) ?? false;
 	/// <summary>Empties the inventory then puts the copy back. Not for a dead player: their bag drops after <see cref="OnPlayerDeath"/> and they respawn with the
-	/// starting kit. Wait for <see cref="OnPlayerRespawned"/> (or <see cref="OnPlayerDisconnected"/>).</summary>
+	/// starting kit. Wait for <see cref="OnPlayerRespawned"/> (or <see cref="OnPlayerDisconnected"/>). Nothing changes for a player in another plugin's
+	/// mini-game: ask <see cref="Playing"/> first, and keep the copy until they are out.</summary>
 	protected void RestoreInventory( RustPlayer player, List<WorldSave.SlotData> slots )
 	{
 		var inv = player.Inventory;
-		if ( !inv.IsValid() || slots is null ) return;
+		if ( !inv.IsValid() || slots is null || Elsewhere( player ) ) return;
 		inv.Clear();
 		foreach ( var s in slots.Where( s => s.Slot >= 0 && s.Slot < inv.SlotCount ) ) inv.SetSlot( s.Slot, s.ToStack() );
 	}
@@ -2241,15 +2266,31 @@ public abstract class RustPlugin
 	/// <summary>Host: OnLoaded threw.</summary>
 	internal bool LoadFailed;
 	bool _dataRead, _saveRefused;
+	/// <summary>Names of the <see cref="DataFiles"/> this plugin has read or written since it started.</summary>
+	readonly HashSet<string> _filesKnown = new( StringComparer.OrdinalIgnoreCase );
 	/// <summary>Files of this plugin, one per thing that a server owner can copy or drop in (<c>plugins/data/Name/*.json</c>): their names, without .json.</summary>
 	protected List<string> DataFiles() => PluginHost.DataFiles( Name );
 	/// <summary>One of them; null: no such file, or unreadable (the console says why).</summary>
-	protected T LoadDataFile<T>( string file ) => PluginHost.DataFile( Name, file ) is { } path ? PluginHost.ReadJson<T>( path ) : default;
-	/// <summary><c>false</c>: not a file name (letters, digits, spaces and . , ' _ - only, 64 at most).</summary>
+	protected T LoadDataFile<T>( string file )
+	{
+		if ( PluginHost.DataFile( Name, file ) is not { } path ) return default;
+		var data = PluginHost.ReadJson<T>( path );
+		_filesKnown.Add( file );
+		return data;
+	}
+	/// <summary><c>false</c>: not a file name (letters, digits, spaces and . , ' _ - only, 64 at most), or OnLoaded failed before reading this file, which is kept.</summary>
 	protected bool SaveDataFile<T>( string file, T data )
 	{
 		if ( PluginHost.DataFile( Name, file ) is not { } path ) return false;
+		// as in SaveData: what the plugin holds may be empty
+		if ( LoadFailed && !_filesKnown.Contains( file ) && FileSystem.Data.FileExists( path ) )
+		{
+			if ( !_saveRefused ) Log.Warning( $"[{Name}] {path} is not saved: OnLoaded failed before reading it. Fix the plugin, its data is kept" );
+			_saveRefused = true;
+			return false;
+		}
 		PluginHost.WriteJson( path, data );
+		_filesKnown.Add( file );
 		return true;
 	}
 	protected void DeleteDataFile( string file )

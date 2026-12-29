@@ -17,7 +17,7 @@ public class Legendary : RustPlugin
 	{
 		// values are read from the base item, so they follow the game's balance
 		var m4 = ItemDatabase.Find( "M4" );
-		var golden = new PluginItem { Id = "legendary_golden_m4", Base = "M4", Title = /*lang*/ "Golden M4", Description = /*lang*/ "25 % more damage, a tighter spread.", Tint = "#ffc83c", Material = "gold" };
+		var golden = new PluginItem { Id = "legendary_golden_m4", Base = "M4", Title = /*lang*/ "Golden M4", Description = /*lang*/ "25% more damage, a tighter spread.", Tint = "#ffc83c", Material = "gold" };
 		golden.Stats["Damage"] = m4.Damage * 1.25f;
 		golden.Stats["DamageMin"] = m4.DamageMin * 1.25f;
 		golden.Stats["Spread"] = m4.Spread * 0.7f;
@@ -43,7 +43,7 @@ public class Legendary : RustPlugin
 		Define( vest );
 
 		// any item can zoom: a flare held to the eye
-		Define( new PluginItem { Id = "legendary_binoculars", Base = "Flare", Title = /*lang*/ "Binoculars", Description = /*lang*/ "Right click to look far.", Tint = "#3c3c3c", Zoom = 15 } );
+		Define( new PluginItem { Id = "legendary_binoculars", Base = "Flare", Title = /*lang*/ "Binoculars", Description = /*lang*/ "Right click to zoom in.", Tint = "#3c3c3c", Zoom = 15 } );
 
 		// a tool with a power of its own: see OnGather
 		Define( new PluginItem { Id = "legendary_molten_pick", Base = "Pick Axe", Title = /*lang*/ "Molten Pick Axe", Description = /*lang*/ "The ore it mines comes out smelted.", Tint = "#ff7a2a", PaintModel = true } );

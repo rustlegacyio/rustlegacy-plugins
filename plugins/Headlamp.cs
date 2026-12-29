@@ -16,7 +16,7 @@ public class HeadlampConfig
 
 public class Headlamp : RustPlugin
 {
-	public override string Description => /*lang*/ "A helmet with a lamp, both hands free. Everyone can craft it; F switches it.";
+	public override string Description => /*lang*/ "A helmet with a lamp, both hands free. Everyone can craft it; F turns it on and off.";
 
 	public override void OnLoaded()
 	{

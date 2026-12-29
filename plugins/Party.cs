@@ -226,6 +226,7 @@ public class Party : RustPlugin
 	/// <summary>Someone came or left: from 2 players on, the first vote is on its way.</summary>
 	void Changed( PartyEvening e )
 	{
+		e.Note = "";   // it spoke of who was there before: Next writes it again if it still holds
 		if ( e.State == "wait" && e.In.Count < 2 ) e.Until = 0f;
 		else if ( e.State == "wait" && e.Until == 0f ) e.Until = RealTime.Now + (e.Guests.Count > 0 ? AgainSeconds : _config.LobbySeconds);
 		if ( e.State == "wait" && e.Guests.Count > 0 && e.In.Count >= e.Guests.Count ) e.Until = RealTime.Now + 5f;   // everyone came back

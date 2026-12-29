@@ -274,7 +274,7 @@ public class Karma : RustPlugin
 		Rule( menu, /*lang*/ "Kill a bandit", /*lang*/ "Any rank below Neutral", _config.KillBandit, "gavel", "#9be15d" );
 		Rule( menu, /*lang*/ "Kill someone unarmed", /*lang*/ "No gun, bow or grenade in their belt", _config.KillUnarmed, "person", "#ffb347" );
 		Rule( menu, /*lang*/ "Kill a hero", Lang.Msg( "Karma {0} and up", _config.HeroFrom ), _config.KillHero, "shield", "#ff4040" );
-		menu.Footer = Lang.Msg( "Killing who hit you first is free. The same victim counts once per {0} min.", $"{_config.SameVictimMinutes:0.#}" );
+		menu.Footer = Lang.Msg( "Killing someone who hit you first costs no karma. The same victim counts once per {0} min.", $"{_config.SameVictimMinutes:0.#}" );
 		ShowMenu( p, menu );
 	}
 

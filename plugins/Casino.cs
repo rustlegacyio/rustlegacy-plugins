@@ -246,7 +246,7 @@ public class Casino : RustPlugin
 			Notify( p, new PluginNotice { Id = "result", Title = Signed( stake.Payout - stake.Amount, stake.Money ), Text = /*lang*/ "You win", Icon = "casino", Color = Gold, Sound = stake.Payout >= stake.Amount * 5 ? "plugin_win" : "plugin_coins" } );
 		if ( _config.AnnounceTimes > 0 && stake.Payout >= stake.Amount * _config.AnnounceTimes )
 			Broadcast( Lang.Msg( "<b>{0}</b> won <color={1}>{2}</color> at the casino.", p.DisplayName, Gold, Sum( stake.Payout, stake.Money ) ) );
-		if ( mine.OwedItems > 0 ) Notify( p, Lang.Msg( "{0} wait in /casino", Sum( mine.OwedItems, false ) ) );
+		if ( mine.OwedItems > 0 ) Notify( p, Lang.Msg( "{0} is waiting in /casino", Sum( mine.OwedItems, false ) ) );
 	}
 
 	/// <summary>Gives what the casino owes; the caller saves.</summary>
@@ -351,8 +351,8 @@ public class Casino : RustPlugin
 		for ( var i = 0; i < 3; i++ ) menu.Reel.Stops.Add( FirstOf( SlotCounts, SlotCounts.Length - 1 ) );
 		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Spin", Icon = "play_arrow", Command = "/casino slots {bet}", Color = Gold, Wait = SpinLeft( p ) } );
 		for ( var i = SlotPays.Length - 1; i >= 0; i-- )
-			menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "3 {0}", Lang.Name( SlotSymbols[i] ) ), Note = $"x{SlotPays[i]}", Item = SlotSymbols[i], Group = /*lang*/ "Pays, 93.9 % of all bets come back", Color = SlotColors[i], Tooltip = Lang.Msg( "{0} of the 20 symbols on each strip", SlotCounts[i] ) } );
-		menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "2 {0}", Lang.Name( SlotSymbols[0] ) ), Note = "x1", Item = SlotSymbols[0], Group = /*lang*/ "Pays, 93.9 % of all bets come back", Color = SlotColors[0], Tooltip = /*lang*/ "Your bet back" } );
+			menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "3 {0}", Lang.Name( SlotSymbols[i] ) ), Note = $"x{SlotPays[i]}", Item = SlotSymbols[i], Group = /*lang*/ "Payouts: 93.9% of all bets come back", Color = SlotColors[i], Tooltip = Lang.Msg( "{0} of the 20 symbols on each reel", SlotCounts[i] ) } );
+		menu.Buttons.Add( new PluginMenuButton { Label = Lang.Msg( "2 {0}", Lang.Name( SlotSymbols[0] ) ), Note = "x1", Item = SlotSymbols[0], Group = /*lang*/ "Payouts: 93.9% of all bets come back", Color = SlotColors[0], Tooltip = /*lang*/ "Your bet back" } );
 		ShowMenu( p, menu );
 	}
 
@@ -374,7 +374,7 @@ public class Casino : RustPlugin
 
 	void Wheel( RustPlayer p, bool refresh = false )
 	{
-		var menu = Window( p, "wheel", /*lang*/ "40 segments, each as likely as the next. 95 % of all bets come back to the players.", true );
+		var menu = Window( p, "wheel", /*lang*/ "40 segments, each as likely as the next. 95% of all bets come back to the players.", true );
 		menu.Refresh = refresh;
 		menu.Reel = WheelReel();
 		menu.Reel.Stops.Add( FirstOf( WheelCounts, WheelCounts.Length - 1 ) );
@@ -485,7 +485,7 @@ public class Casino : RustPlugin
 			menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Stay", Icon = "pan_tool", Command = "/casino blackjack stand" } );
 			if ( hand.Mine.Count == 2 && money == Rich() )
 				menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Double", Note = Sum( bet, money ), Icon = "looks_two", Command = "/casino blackjack double", Color = Gold, Disabled = Purse( p ) < bet, Tooltip = /*lang*/ "Twice the bet, one last card" } );
-			menu.Footer = Lang.Msg( "Bet: <b>{0}</b>. Leaving the server stands.", Sum( bet, money ) );
+			menu.Footer = Lang.Msg( "Bet: <b>{0}</b>. If you leave the server, you stand.", Sum( bet, money ) );
 		}
 		ShowMenu( p, menu );
 	}
@@ -581,7 +581,7 @@ public class Casino : RustPlugin
 
 	void Flip( RustPlayer p, bool refresh = false )
 	{
-		var menu = Window( p, "flip", /*lang*/ "Both put the same stake, the winner takes all of it. Pick a bet, then a player.", true );
+		var menu = Window( p, "flip", /*lang*/ "Both players put up the same stake, the winner takes it all. Pick a bet, then a player.", true );
 		menu.Refresh = refresh;
 		var offer = OfferTo( p.SteamId );
 		var from = offer != null ? FindPlayer( offer.From ) : null;

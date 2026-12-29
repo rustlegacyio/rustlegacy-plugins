@@ -66,8 +66,14 @@ internal static class PluginHttp
 		try
 		{
 			using var limit = new CancellationTokenSource( unlimited ? -1 : PluginHttpRules.TimeoutSeconds * 1000 );
-			var type = PluginHttpRules.BodyType( headers?.FirstOrDefault( h => h.Key.Equals( "Content-Type", StringComparison.OrdinalIgnoreCase ) ).Value );
-			using var content = string.IsNullOrEmpty( body ) ? null : new System.Net.Http.StringContent( body, Encoding.UTF8, type );
+			var header = headers?.FirstOrDefault( h => h.Key.Equals( "Content-Type", StringComparison.OrdinalIgnoreCase ) ).Value;
+			using var content = string.IsNullOrEmpty( body ) ? null : new System.Net.Http.StringContent( body, Encoding.UTF8, PluginHttpRules.BodyType( header ) );
+			// StringContent takes a type without parameters, and a multipart body cannot be read without its boundary
+			if ( content is not null && PluginHttpRules.BodyTypeWithParameters( header ) is { } whole )
+			{
+				content.Headers.Remove( "Content-Type" );
+				content.Headers.Add( "Content-Type", whole );
+			}
 			var others = headers?.Where( h => !h.Key.Equals( "Content-Type", StringComparison.OrdinalIgnoreCase ) ).ToDictionary( h => h.Key, h => h.Value );
 			// shortcut: the whole answer is in memory before its size is known; read it as a stream when s&box gives the status with one
 			using var response = await Http.RequestAsync( url, method, content, others, cancellationToken: limit.Token );

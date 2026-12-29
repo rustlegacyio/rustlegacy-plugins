@@ -140,7 +140,8 @@ public sealed class PluginZone : Component, IRoomed
 			|| player.DrivingVehicle.IsValid() || Passes.Contains( player.SteamId ) ) { _localKnown = false; return; }
 		var position = player.WorldPosition;
 		// a first look or a jump no legs make in one step: a teleport, the new side is theirs
-		if ( !_localKnown || position.Distance( _localLast ) > 3f * M ) _localInside = Within( position );
+		// (they are held a margin away from the wall: landing clear of it on the other side takes at least two)
+		if ( !_localKnown || position.Distance( _localLast ) > 2f * BodyMargin ) _localInside = Within( position );
 		else if ( !ZoneRules.Holds( Solid, _localInside ) ) _localInside = Within( position );
 		else
 		{
@@ -183,6 +184,7 @@ public sealed class PluginZone : Component, IRoomed
 		foreach ( var gone in _seen.Keys.Where( p => !p.IsValid() ).ToList() ) _seen.Remove( gone );
 		foreach ( var player in Scene.GetAllComponents<RustPlayer>().ToList() )
 		{
+			if ( !IsValid || GameObject.IsDestroyed ) return;   // a hook removed the zone: Destroy is deferred, IsValid stays true until the next frame
 			if ( !_seen.TryGetValue( player, out var seen ) ) _seen[player] = seen = new Seen();
 			var position = player.WorldPosition;
 			var here = Counts( player );
@@ -192,7 +194,6 @@ public sealed class PluginZone : Component, IRoomed
 			if ( inZone == seen.In ) continue;
 			seen.In = inZone;
 			PluginHost.ZoneCrossed( Plugin, player, this, inZone );
-			if ( !IsValid ) return;   // the hook removed the zone
 		}
 	}
 
@@ -214,6 +215,8 @@ public sealed class PluginZone : Component, IRoomed
 		}
 		if ( Keep( position, seen.Side, 0f ).Distance( position ) < HostMargin ) return;
 		player.Teleport( seen.Last );
+		// a moving wall went past that spot too: like any teleport, the side they end up on is theirs, or they would be sent back there for ever
+		if ( Within( seen.Last ) != seen.Side ) return;
 		seen.Moves = player.HostMoves;
 		seen.Returned = 2f;
 	}

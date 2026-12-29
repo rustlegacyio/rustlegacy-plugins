@@ -79,7 +79,7 @@ public class ApSeed
 /// <summary>A pack that waits for someone to take it.</summary>
 public class ApDelivery
 {
-	/// <summary>Its place in the list of items received: never twice in a seed.</summary>
+	/// <summary>Its place in the list of items received. Two can share it after the room went back to an older save: they are taken one after the other.</summary>
 	public long Id { get; set; }
 	public string Name { get; set; } = "";
 	public string From { get; set; } = "";
@@ -93,6 +93,8 @@ public class ApState
 	public long World { get; set; } = -1;
 	/// <summary>How many items of the list were given: the room sends the whole list at each connection.</summary>
 	public int ItemIndex { get; set; }
+	/// <summary>"player:location" of the items received from a check: a room that went back to an older save, or was made again, lists them in another order.</summary>
+	public List<string> Received { get; set; } = new List<string>();
 	public long Bank { get; set; }
 	/// <summary>"gather:Wood", "kill:zombie"... since the beginning of the seed, everyone together.</summary>
 	public Dictionary<string, long> Counters { get; set; } = new Dictionary<string, long>();
@@ -141,7 +143,8 @@ public class ApWorlds
 /// <summary>plugins/config/Archipelago.json.</summary>
 public class ArchipelagoConfig
 {
-	/// <summary>Where the vault stands and where it looks (degrees), on open ground away from the radiation.</summary>
+	/// <summary>Where the vault stands and where it looks (degrees), on open ground away from the radiation. This spot is rust_island's:
+	/// a generated island needs its own.</summary>
 	public float VaultX { get; set; } = 36500f;
 	public float VaultY { get; set; } = -12000f;
 	public float VaultZ { get; set; } = 5522f;
@@ -421,7 +424,11 @@ public class Archipelago : RustPlugin
 
 	void Connect( RustPlayer p, ApWorld room, bool force )
 	{
-		if ( ServerConfig.LegacyDetails ) { Refuse( p, /*lang*/ "Archipelago needs the Reforged preset: Classic has no zombies and hardly any airdrop. Change it in the server settings." ); return; }
+		// the vault's usual spot is in the air, buried or at sea on a generated island (the only map with a RandomLand): the goal would be out of reach
+		var usual = new ArchipelagoConfig();
+		var noSpot = _config.VaultX == usual.VaultX && _config.VaultY == usual.VaultY && GeneratedIsland.RandomLand() != null;
+		if ( ServerConfig.LegacyDetails ) { Refuse( p, /*lang*/ "Archipelago needs the Reforged preset: Classic has no zombies and hardly any airdrops. Change it in the server settings." ); return; }
+		if ( noSpot ) { Refuse( p, /*lang*/ "The vault has no place yet on a generated island: set VaultX, VaultY and VaultZ to a spot on open ground in plugins/config/Archipelago.json, then reload the plugin." ); return; }
 		var known = RoomOf( _world );
 		var played = known != null && known.File != "";
 		if ( _room != null ) Leave();
@@ -540,13 +547,17 @@ public class Archipelago : RustPlugin
 	{
 		if ( _state == null ) return;
 		var given = _state.ItemIndex;
+		var byPlace = _state.Received.Count == 0;   // a seed saved before Received existed: its first whole list fills it
 		var ready = VaultReady();
 		var news = new List<string>();
 		var learned = new List<string>();
 		for ( var i = 0; i < items.Count; i++ )
 		{
 			var item = items[i];
-			var isNew = index + i >= given;
+			var check = $"{item.Player}:{item.Location}";
+			// what the server gave by itself has no check: only its place tells it
+			var isNew = byPlace || item.Location < 0 ? index + i >= given : !_state.Received.Contains( check );
+			if ( item.Location >= 0 && !_state.Received.Contains( check ) ) _state.Received.Add( check );
 			var id = $"{item.Id}";
 			var name = Plain( item.Name );   // a number until the room has sent the names
 			if ( _state.Seed.recipes.ContainsKey( id ) )
@@ -577,7 +588,7 @@ public class Archipelago : RustPlugin
 		{
 			DressVault();
 			// not through Say: many items at once fill the chat, and this line must not be the one too many
-			var line = Lang.Msg( "<b>The vault can be opened!</b> You have every recipe of the Explosive Charge: follow the beam, {0} will do it.", Charges( _state.Seed.vault_charges ) );
+			var line = Lang.Msg( "<b>The vault can be opened!</b> You have every recipe for the Explosive Charge: follow the beam, {0} will do it.", Charges( _state.Seed.vault_charges ) );
 			Log( line );
 			Broadcast( line );
 		}
@@ -608,6 +619,7 @@ public class Archipelago : RustPlugin
 		if ( left.Count == 0 ) _state.Deliveries.Remove( pack );
 		else Reply( p, /*lang*/ "Your inventory is full: the rest waits here." );
 		Save();
+		SaveWorldSoon();   // the inventory is in the world's save: a crash before the next one would lose the pack
 		Deliveries( p );
 		Refresh();
 	}
@@ -701,6 +713,10 @@ public class Archipelago : RustPlugin
 		// what players stored is theirs: a world used "anyway" keeps its chests
 		var placed = container.Components.Get<DeployableObject>();
 		if ( placed != null && IsPerson( placed.OwnerSteamId ) ) return false;
+		// so is what they carried: their death bag, a pouch they threw, the bag of their broken box, a plugin's bag (their backpack), their sleeper
+		var sack = container.Components.Get<LootSack>();
+		if ( sack != null && ( sack.FromPlugin || IsPerson( sack.OwnerSteamId ) || IsPerson( sack.BoxOf ) || IsPerson( sack.ThrownBy ) ) ) return false;
+		if ( container.Components.Get<Sleeper>() != null ) return false;
 		var sold = new List<string>();
 		for ( var i = 0; i < box.Slots.Count; i++ )
 		{
@@ -863,7 +879,7 @@ public class Archipelago : RustPlugin
 	string WhyNot( ApSlot slot )
 	{
 		if ( _state.Bought.Contains( slot.id ) ) return /*lang*/ "Already bought.";
-		if ( NextOf( PathOf( slot.id ) ) != slot ) return /*lang*/ "Buy the one before first.";
+		if ( NextOf( PathOf( slot.id ) ) != slot ) return /*lang*/ "Buy the previous one first.";
 		var gate = Missing( slot.segment );
 		if ( gate != "" ) return Lang.Msg( "Needs {0} from the multiworld.", gate );
 		if ( Counter( slot.key ) < slot.amount ) return Lang.Msg( "{0} ({1}/{2})", Asks( slot ), $"{Counter( slot.key ):n0}", $"{slot.amount:n0}" );
@@ -880,7 +896,7 @@ public class Archipelago : RustPlugin
 			{
 				if ( HasOne( group ) ) continue;
 				if ( group.Count != 1 ) missing.Add( Lang.Msg( "a gun with its ammo" ) );
-				else foreach ( var title in group[0].Split( '+' ) ) missing.Add( Lang.Name( title ) );
+				else foreach ( var title in group[0].Split( '+' ) ) if ( !_state.Recipes.Contains( title ) ) missing.Add( Lang.Name( title ) );
 			}
 		return Joined( missing, false );
 	}
@@ -998,12 +1014,12 @@ public class Archipelago : RustPlugin
 		if ( IsAddress( what ) )
 		{
 			// "/ap archipelago.gg:12345 My Slot"
-			if ( !IsAdmin( p ) ) Reply( p, /*lang*/ "Only the host and the admins connect this world." );
+			if ( !IsAdmin( p ) ) Reply( p, /*lang*/ "Only the host and the admins can connect this world." );
 			else Try( p, cmd.Args[0], rest.Trim(), "" );
 		}
 		else if ( what == "connect" || what == "continue" || what == "disconnect" )
 		{
-			if ( !IsAdmin( p ) ) { Reply( p, /*lang*/ "Only the host and the admins connect this world." ); return; }
+			if ( !IsAdmin( p ) ) { Reply( p, /*lang*/ "Only the host and the admins can connect this world." ); return; }
 			if ( what == "disconnect" ) Disconnect( p );
 			else if ( what == "continue" ) Continue( p );
 			else OnConnect( p, cmd );
@@ -1066,6 +1082,8 @@ public class Archipelago : RustPlugin
 	{
 		var known = RoomOf( _world );
 		if ( known != null ) { known.On = false; SaveDataFile( "worlds", _worlds ); }
+		// recipes can be learned the usual way until the seed is back: everyone starts over then, with those received
+		if ( _state != null ) _state.Reset.Clear();
 		if ( _room != null ) Leave();
 		_refusal = "";
 		Connection( p );
@@ -1077,13 +1095,13 @@ public class Archipelago : RustPlugin
 		if ( text.Trim() == "" || text == "!hint " ) { Reply( p, hint ? "/ap hint <item>" : "/ap say <text>" ); return; }
 		if ( !ApOnline ) { Reply( p, /*lang*/ "The room is not connected." ); return; }
 		var command = text.TrimStart().StartsWith( "!" );
-		if ( !hint && command && !IsAdmin( p ) ) { Reply( p, /*lang*/ "Commands of the room are for the host and the admins." ); return; }
+		if ( !hint && command && !IsAdmin( p ) ) { Reply( p, /*lang*/ "Room commands are only for the host and the admins." ); return; }
 		if ( AdminMutes.Of( p.SteamId, false ) != null ) { Reply( p, /*lang*/ "You are muted." ); return; }
 		// every player of every game of the room reads it
-		if ( _saidAt.ContainsKey( p.SteamId ) && RealTime.Now - _saidAt[p.SteamId] < 2f ) { Reply( p, /*lang*/ "Wait 2 seconds between two lines." ); return; }
+		if ( _saidAt.ContainsKey( p.SteamId ) && RealTime.Now - _saidAt[p.SteamId] < 2f ) { Reply( p, /*lang*/ "Wait 2 seconds between messages." ); return; }
 		_saidAt[p.SteamId] = RealTime.Now;
-		// the room only knows the slot, and takes a line that starts with "!" for a command, whatever the player's name
-		ApSay( command ? text : $"{p.DisplayName.TrimStart( '!', ' ' )}: {text}" );
+		// the room only knows the slot, and tells a command by how the line starts: never with the player's name
+		ApSay( command ? text : $"[{p.DisplayName}] {text}" );
 	}
 
 	PluginMenu Window( RustPlayer p, string tab, string text )

@@ -190,7 +190,11 @@ public class Votes : RustPlugin
 		_wasNight = night;
 		if ( _poll == null ) return;
 		if ( RealTime.Now >= _poll.Ends ) Finish();
-		else if ( _changed ) Cards();
+		else if ( _changed )
+		{
+			Hurry();   // who left may have been the only one still to vote
+			Cards();
+		}
 	}
 
 	void Finish()

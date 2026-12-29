@@ -122,19 +122,26 @@ public class Economy : RustPlugin
 		if ( _config.CashItem != "" )
 		{
 			AddCommand( "withdraw", OnWithdraw, /*lang*/ "Take money out as cash", false, "<amount>" );
-			AddCommand( "deposit", OnDeposit, /*lang*/ "Put your cash on your balance", false, "[amount]" );
+			AddCommand( "deposit", OnDeposit, /*lang*/ "Add your cash to your balance", false, "[amount]" );
 		}
 		AddCommand( "balance", c => Reply( c.Player, Lang.Msg( "You have <b>{0}</b>.", Money( Balance( c.Player ) ) ) ), /*lang*/ "Your balance" );
 		AddCommand( "richest", c => Richest( c.Player ), /*lang*/ "The ten richest players" );
 		foreach ( var p in Players ) Welcome( p );
 		// payday and the HUD every 10 s
 		Every( 10f, Tick );
-		Every( 300f, SaveLater );   // an island that is not saved has no OnWorldSave
+		Every( 300f, SaveTimer );   // an island that is not saved has no OnWorldSave
 	}
 
 	/// <summary>With the inventories: after a crash, what was sold and the money it paid are of the same minute.</summary>
 	public override void OnWorldSave() => SaveLater();
 	public override void OnUnloaded() => SaveLater();
+
+	/// <summary>The world is asked for too: the balances alone would be ahead of the inventories after a crash.</summary>
+	void SaveTimer()
+	{
+		if ( _dirty ) SaveWorldSoon();
+		SaveLater();
+	}
 
 	void SaveLater()
 	{
@@ -187,6 +194,7 @@ public class Economy : RustPlugin
 		_data.Balances[id] = Math.Clamp( method == "take" ? have - amount : have + amount, 0, MaxAmount );
 		_dirty = false;
 		SaveData( _data );   // the other plugin saves its half at once too
+		SaveWorldSoon();   // the file holds every balance: the inventories of the latest sales must follow
 		Hud( FindPlayer( id ) );
 		return "ok";
 	}
@@ -316,7 +324,7 @@ public class Economy : RustPlugin
 		Reply( p, Lang.Msg( "{0} now has <b>{1}</b>.", target.DisplayName, Money( Balance( target ) ) ) );
 	}
 
-	/// <summary>Saved at once, and the HUD follows without waiting for the next tick.</summary>
+	/// <summary>Saved with the world, as the file also holds every balance; the HUD follows without waiting for the next tick.</summary>
 	void Change( RustPlayer p, string part, bool on )
 	{
 		var prefs = Prefs( p );
@@ -324,8 +332,7 @@ public class Economy : RustPlugin
 		else if ( part == "bar" ) prefs.Bar = on;
 		else prefs.Sound = on;
 		_data.Prefs[p.SteamId] = prefs;
-		_dirty = false;
-		SaveData( _data );
+		_dirty = true;
 		Hud( p );
 	}
 
@@ -405,7 +412,7 @@ public class Economy : RustPlugin
 		var p = cmd.Player;
 		if ( cmd.Args.Length > 0 && Playing( p ) != "" ) { Notify( p, /*lang*/ "Not during a game" ); return; }
 		if ( cmd.Args.Length > 0 ) { Sell( p, cmd.Arg( 0 ), cmd.Arg( 1 ) == "all" ); return; }
-		var menu = Window( p, "sell", /*lang*/ "A click sells one lot, <b>All</b> everything you carry of it." );
+		var menu = Window( p, "sell", /*lang*/ "A click sells one lot, <b>All</b> sells everything you carry of it." );
 		foreach ( var s in _config.Shop )
 		{
 			if ( s.SellPrice <= 0 ) continue;
@@ -434,6 +441,7 @@ public class Economy : RustPlugin
 		var s = _config.Shop[i];
 		var amount = Math.Max( 1, s.Amount );
 		var lots = all ? CountItem( p, s.Item ) / amount : 1;
+		if ( Balance( p ) + s.SellPrice * lots > MaxAmount ) { Notify( p, Lang.Msg( "A balance stops at {0}", Money( MaxAmount ) ) ); return; }
 		if ( lots <= 0 || !TakeItem( p, s.Item, lots * amount ) ) { Notify( p, Lang.Msg( "You need {0} x {1}", amount, Lang.Name( s.Item ) ) ); return; }
 		Add( p, s.SellPrice * lots );
 		Notify( p, new PluginNotice { Title = $"+{Money( s.SellPrice * lots )}", Text = Lang.Msg( "Sold {0} x {1}", lots * amount, Lang.Name( s.Item ) ), Icon = s.Item, Color = "#ccff00", Sound = "plugin_cash", Seconds = 3f, Id = "shop" } );
@@ -463,6 +471,7 @@ public class Economy : RustPlugin
 		if ( target == p ) { Reply( p, /*lang*/ "You cannot pay yourself." ); return; }
 		if ( amount < 0 ) { Notify( p, /*lang*/ "Type a whole amount above 0" ); return; }
 		if ( Balance( p ) < amount ) { Notify( p, Lang.Msg( "You only have {0}", Money( Balance( p ) ) ) ); return; }
+		if ( Balance( target ) + amount > MaxAmount ) { Notify( p, Lang.Msg( "A balance stops at {0}", Money( MaxAmount ) ) ); return; }
 		Add( p, -amount );
 		Add( target, amount );
 		Notify( p, new PluginNotice { Title = $"-{Money( amount )}", Text = Lang.Msg( "Sent to {0}", target.DisplayName ), Icon = "send", Color = "#ccff00" } );

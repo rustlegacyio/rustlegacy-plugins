@@ -34,6 +34,8 @@ public class MapMakerConfig
 /// <summary>What someone was building, not saved as a map yet.</summary>
 public class MapMakerDraft
 {
+	/// <summary>Someone else saved that map since it was opened.</summary>
+	public bool Outdated { get; set; }
 	/// <summary>The saved map it changes, "": a new one.</summary>
 	public string Name { get; set; } = "";
 	public PluginMap Map { get; set; }
@@ -73,6 +75,8 @@ public class MapMakerSession
 	/// <summary>In hand: an object, or a place of the games (its type, team and radius).</summary>
 	public MapMakerObject Held { get; set; }
 	public PluginMapThing Place { get; set; }
+	/// <summary>Someone else saved the same map since it was opened: asked before it is replaced.</summary>
+	public bool Outdated { get; set; }
 	/// <summary>Not saved as a map, and not in the drafts' file yet.</summary>
 	public bool Changed { get; set; }
 	public bool Unwritten { get; set; }
@@ -148,6 +152,8 @@ public class MapMaker : RustPlugin
 		foreach ( var s in _sessions.ToList() )
 		{
 			if ( s.P == null || !s.Room.Has( s.P ) ) { End( s ); continue; }
+			// the right was taken back meanwhile: /mapmaker refuses them, Leave included
+			if ( !Allowed( s.P ) ) { End( s ); Reply( s.P, /*lang*/ "Only for admins and players with the mapmaker.use permission." ); continue; }
 			s.P.Radiation = 0f;   // an hour of building near a rad town would kill them
 			Keep( s );
 		}
@@ -221,14 +227,23 @@ public class MapMaker : RustPlugin
 	{
 		name = name.Trim();
 		if ( name == "" ) { s.Tab = "map"; Window( s ); Reply( s.P, /*lang*/ "Give it a name first." ); return; }
-		if ( !replace && !string.Equals( name, s.Name, StringComparison.OrdinalIgnoreCase ) && Taken( name ) )
+		// a map already there keeps its capitals: with others, the games would go on with the old one
+		var files = DataFiles();
+		if ( !files.Contains( name ) )
+			foreach ( var known in files )
+				if ( string.Equals( known, name, StringComparison.OrdinalIgnoreCase ) ) { name = known; break; }
+		if ( !replace && (s.Outdated || !string.Equals( name, s.Name, StringComparison.OrdinalIgnoreCase )) && Taken( name ) )
 		{
 			Ask( s.P, Lang.Msg( "There is already a map called <b>{0}</b>.", name ), /*lang*/ "Replace it", $"/mapmaker replace {name}" );
 			return;
 		}
-		if ( !SaveDataFile( name, s.Map ) ) { Reply( s.P, /*lang*/ "Not a name for a file: letters, digits and spaces, 64 at most." ); return; }
+		if ( !SaveDataFile( name, s.Map ) ) { Reply( s.P, /*lang*/ "This name cannot be used: only letters, digits and spaces, 64 characters at most." ); return; }
 		s.Name = name;
 		s.Changed = false;
+		s.Outdated = false;
+		// whoever still builds on an older copy is asked before they replace this one
+		foreach ( var other in _sessions ) if ( other != s && string.Equals( other.Name, name, StringComparison.OrdinalIgnoreCase ) ) other.Outdated = true;
+		foreach ( var draft in _data.Drafts.Values ) if ( string.Equals( draft.Name, name, StringComparison.OrdinalIgnoreCase ) ) draft.Outdated = true;
 		s.Unwritten = true;
 		Keep( s );
 		ReadMap( name );   // the games get what is in the file, not what is still being built
@@ -237,6 +252,7 @@ public class MapMaker : RustPlugin
 		var missing = s.Map.Missing();
 		Reply( s.P, missing == "" ? Lang.Msg( "<color={0}>{1}</color> is saved.", Accent, name ) : Lang.Msg( "<color={0}>{1}</color> is saved. The games will list it once it has {2}.", Accent, name, Lang.Phrase( missing ) ) );
 		var trouble = GridTrouble( s );
+		TellNear( s );
 		if ( trouble != "" ) Reply( s.P, Lang.Msg( "<color={0}>{1}.</color> To move the start line, remove it, then place it again.", Red, Lang.Phrase( trouble ) ) );
 	}
 
@@ -293,7 +309,7 @@ public class MapMaker : RustPlugin
 	// ------------------------------------------------------------------ in and out
 
 	/// <summary>Opens a map to build on it, where <paramref name="at"/> is; they come back where they were, with their own things.</summary>
-	void Open( RustPlayer p, string name, PluginMap map, Vector3 at, bool changed )
+	void Open( RustPlayer p, string name, PluginMap map, Vector3 at, bool changed, bool outdated = false )
 	{
 		var why = CannotPlay( p );
 		if ( why != "" ) { Reply( p, why ); return; }
@@ -301,7 +317,8 @@ public class MapMaker : RustPlugin
 		if ( room == null ) { Reply( p, /*lang*/ "Too many games are open: try again later." ); return; }
 		if ( !room.Add( p, true ) ) { room.Close(); Reply( p, /*lang*/ "Not from here: get out of what you are in first." ); return; }
 		room.SetSky( null );
-		var s = new MapMakerSession { P = p, SteamId = p.SteamId, Room = room, Name = name, Map = map, At = at, Changed = changed };
+		// not their draft: they chose to discard it, the next Keep takes it out of the file
+		var s = new MapMakerSession { P = p, SteamId = p.SteamId, Room = room, Name = name, Map = map, At = at, Changed = changed, Unwritten = !changed, Outdated = outdated };
 		_sessions.Add( s );
 		foreach ( var thing in map.Things ) Show( s, thing );
 		Number( s );
@@ -329,7 +346,7 @@ public class MapMaker : RustPlugin
 	{
 		if ( !s.Unwritten ) return;
 		s.Unwritten = false;
-		if ( s.Changed ) _data.Drafts[s.SteamId] = new MapMakerDraft { Name = s.Name, Map = s.Map, At = s.At };
+		if ( s.Changed ) _data.Drafts[s.SteamId] = new MapMakerDraft { Name = s.Name, Map = s.Map, At = s.At, Outdated = s.Outdated };
 		else _data.Drafts.Remove( s.SteamId );
 		SaveData( _data );
 	}
@@ -387,6 +404,12 @@ public class MapMaker : RustPlugin
 		} );
 	}
 
+	/// <summary>The only building piece went, or came back: the one in hand must not keep the old floor.</summary>
+	void Refloor( MapMakerSession s, bool had )
+	{
+		if ( s.Held != null && s.Held.Piece != "" && (FloorOf( s.Map ) != null) != had ) Take( s, s.Held );
+	}
+
 	public override void OnPlaced( RustPlayer player, Vector3 position, float yaw, float pitch, float roll )
 	{
 		var s = SessionOf( player );
@@ -423,10 +446,7 @@ public class MapMaker : RustPlugin
 		foreach ( var t in s.Map.Things )
 			if ( t.Type == type && t.Team == s.Place.Team && (type == "flag" || type == "goal" || type == "edge") ) old = t;
 		if ( old == null && s.Map.Things.Count - s.Map.Props >= PluginMap.MaxPlaces ) { Notify( s.P, Lang.Msg( "{0} places is the most in a map", PluginMap.MaxPlaces ) ); return; }
-		// a checkpoint just removed: the next one takes its number, else a start line could not be moved without doing the whole track again
-		var index = s.Map.Things.Count;
-		var last = s.Steps.Count > 0 ? s.Steps[s.Steps.Count - 1] : null;
-		if ( type == "checkpoint" && last != null && !last.Added && last.Thing.Type == "checkpoint" ) index = Math.Min( last.Index, index );
+		var index = type == "checkpoint" ? NextCheckpoint( s ) : s.Map.Things.Count;
 		var order = 1;
 		if ( type == "checkpoint" )
 		{
@@ -440,7 +460,7 @@ public class MapMaker : RustPlugin
 			}
 			if ( Near( before, position ) || Near( after, position ) )
 			{
-				Notify( s.P, Near( before, position ) ? Lang.Msg( "Too close to the checkpoint before: {0} m at least", CheckpointMeters.ToString( "0" ) ) : Lang.Msg( "Too close to the checkpoint after: {0} m at least", CheckpointMeters.ToString( "0" ) ) );
+				Notify( s.P, Near( before, position ) ? Lang.Msg( "Too close to the previous checkpoint: {0} m at least", CheckpointMeters.ToString( "0" ) ) : Lang.Msg( "Too close to the next checkpoint: {0} m at least", CheckpointMeters.ToString( "0" ) ) );
 				return;
 			}
 		}
@@ -450,7 +470,47 @@ public class MapMaker : RustPlugin
 		if ( trouble != "" ) Notify( s.P, new PluginNotice { Id = "grid", Title = /*lang*/ "Little room for the cars", Text = Lang.Msg( "{0}. To move the start line, remove it, then place it again", Lang.Phrase( trouble ) ), Icon = "sports_score", Color = Red, Seconds = 9f, Sound = "plugin_error" } );
 	}
 
+	/// <summary>The rank of the next checkpoint in the map's list. Those just removed: the next ones take their numbers, else a start line could not be
+	/// moved without doing the whole track again. Else the end.</summary>
+	int NextCheckpoint( MapMakerSession s )
+	{
+		var placed = 0;
+		for ( var i = s.Steps.Count - 1; i >= 0 && s.Steps[i].Thing.Type == "checkpoint"; i-- )
+		{
+			if ( s.Steps[i].Added ) { placed++; continue; }
+			if ( placed > 0 ) { placed--; continue; }   // already replaced
+			// where its gap is now, after what was removed and placed since
+			var index = s.Steps[i].Index;
+			for ( var j = i + 1; j < s.Steps.Count; j++ )
+			{
+				var step = s.Steps[j];
+				if ( step.Added && step.Index <= index ) index++;
+				else if ( !step.Added && step.Index < index ) index--;
+			}
+			return index;
+		}
+		return s.Map.Things.Count;
+	}
+
 	bool Near( PluginMapThing t, Vector3 position ) => t != null && (position - new Vector3( t.X, t.Y, t.Z )).Length < CheckpointMeters * M;
+
+	/// <summary>Warns of the first checkpoint too near the one before it: removing the one between them does that.</summary>
+	void TellNear( MapMakerSession s )
+	{
+		PluginMapThing before = null;
+		var order = 0;
+		foreach ( var t in s.Map.Things )
+		{
+			if ( t.Type != "checkpoint" ) continue;
+			order++;
+			if ( Near( before, new Vector3( t.X, t.Y, t.Z ) ) )
+			{
+				Notify( s.P, new PluginNotice { Id = "near", Title = TitleOf( t, order ), Text = Lang.Msg( "Too close to the previous checkpoint: {0} m at least", CheckpointMeters.ToString( "0" ) ), Icon = "sports_score", Color = Red, Seconds = 9f, Sound = "plugin_error" } );
+				return;
+			}
+			before = t;
+		}
+	}
 
 	/// <summary>What is wrong with the start line, "": 6 cars fit behind it, the second checkpoint is not there yet, or Race, which decides, does not run.</summary>
 	string GridTrouble( MapMakerSession s )
@@ -515,7 +575,9 @@ public class MapMaker : RustPlugin
 	void Drop( MapMakerSession s, PluginMapThing thing )
 	{
 		s.Steps.Add( new MapMakerStep { Thing = thing, Index = s.Map.Things.IndexOf( thing ) } );
+		var had = FloorOf( s.Map ) != null;
 		s.Map.Things.Remove( thing );
+		Refloor( s, had );
 		Hide( s, thing );
 		Number( s );
 		Touch( s );
@@ -530,13 +592,18 @@ public class MapMaker : RustPlugin
 		// a place is easy to miss: the ground at its foot will do
 		if ( found == null )
 			foreach ( var t in s.Map.Things ) if ( t.Type != PluginMap.Prop && (aim.Point - new Vector3( t.X, t.Y, t.Z )).Length < 1.5f * M ) found = t;
-		if ( found != null ) Drop( s, found );
-		else Notify( s.P, /*lang*/ "Not something of this map" );
+		if ( found != null )
+		{
+			Drop( s, found );
+			if ( found.Type == "checkpoint" ) TellNear( s );
+		}
+		else Notify( s.P, /*lang*/ "That is not part of this map" );
 	}
 
 	void Undo( MapMakerSession s )
 	{
 		if ( s.Steps.Count == 0 ) { Notify( s.P, /*lang*/ "Nothing to take back" ); return; }
+		var had = FloorOf( s.Map ) != null;
 		var more = true;
 		while ( more && s.Steps.Count > 0 )
 		{
@@ -552,6 +619,7 @@ public class MapMaker : RustPlugin
 			s.Map.Things.Insert( Math.Min( step.Index, s.Map.Things.Count ), step.Thing );
 			Show( s, step.Thing );
 		}
+		Refloor( s, had );
 		Number( s );
 		Touch( s );
 	}
@@ -601,7 +669,7 @@ public class MapMaker : RustPlugin
 	void OnCommand( ChatCommand cmd )
 	{
 		var p = cmd.Player;
-		if ( !Allowed( p ) ) { Reply( p, /*lang*/ "Admins only, or who has the permission mapmaker.use." ); return; }
+		if ( !Allowed( p ) ) { Reply( p, /*lang*/ "Only for admins and players with the mapmaker.use permission." ); return; }
 		var s = SessionOf( p );
 		var what = cmd.Arg( 0 );
 		var rest = "";
@@ -617,10 +685,10 @@ public class MapMaker : RustPlugin
 		if ( what == "go" && draft != null )
 		{
 			draft.Map.Check( Models(), _config.MaxProps );   // the settings may have changed since
-			Open( p, draft.Name, draft.Map, draft.At, true );
+			Open( p, draft.Name, draft.Map, draft.At, true, draft.Outdated );
 		}
 		else if ( (what == "new" || what == "edit") && draft != null )
-			Ask( p, Lang.Msg( "You have a map that you did not save{0}.", draft.Name == "" ? "" : $": <b>{draft.Name}</b>" ), /*lang*/ "Lose it", $"/mapmaker {what}! {rest}", /*lang*/ "Go on with it", "/mapmaker go" );
+			Ask( p, Lang.Msg( "You have a map that you did not save{0}.", draft.Name == "" ? "" : $": <b>{draft.Name}</b>" ), /*lang*/ "Discard it", $"/mapmaker {what}! {rest}", /*lang*/ "Go on with it", "/mapmaker go" );
 		else if ( what == "new" || what == "new!" )
 			Open( p, "", new PluginMap { Kind = PluginMap.Kinds.Contains( rest ) ? rest : "arena" }, p.WorldPosition, false );
 		else if ( what == "edit" || what == "edit!" )

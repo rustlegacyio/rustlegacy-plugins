@@ -78,8 +78,15 @@ public class Give : RustPlugin
 		string last = words[words.Count - 1];
 		int n = 0;
 		var stacked = words.Count > 1 && last == "Stack";
-		if ( words.Count > 1 && (stacked || int.TryParse( last, out n )) ) { amount = n; words.RemoveAt( words.Count - 1 ); }
 		var name = string.Join( " ", words );
+		// some names end in a number of their own ("Armor Part 3")
+		var whole = ItemVariants.Find( name ) != null || ItemDatabase.Find( name ) != null;
+		if ( !whole && words.Count > 1 && (stacked || int.TryParse( last, out n )) )
+		{
+			amount = n;
+			words.RemoveAt( words.Count - 1 );
+			name = string.Join( " ", words );
+		}
 		var item = ItemVariants.Find( name );   // a plugin's item first
 		if ( item == null ) item = ItemDatabase.Find( name );
 		if ( item != null && item.IsTransient && !IsAdmin( p ) ) item = null;   // the admins' own (Uber, Invisible), which the menu leaves out

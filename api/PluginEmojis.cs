@@ -81,7 +81,8 @@ public static class PluginEmojis
 			.DistinctBy( f => EmojiText.Name( System.IO.Path.GetFileNameWithoutExtension( f ) ) ).ToList();   // pepe.png and pepe.webp: the first one
 		var there = files.Select( f => $"{PluginHost.Folder}/{folder}/{f}" ).ToHashSet();
 		foreach ( var (name, e) in _all.ToList() )
-			if ( e.Owner == owner && e.File is not null && e.File.StartsWith( $"{PluginHost.Folder}/{folder}/" ) && !there.Contains( e.File ) ) { _all.Remove( name ); Changed(); }
+			// directly in this folder only: the files of its subfolders are not in the list
+			if ( e.Owner == owner && e.File is not null && e.File[..e.File.LastIndexOf( '/' )] == $"{PluginHost.Folder}/{folder}" && !there.Contains( e.File ) ) { _all.Remove( name ); Changed(); }
 		return files.Count( f => Add( owner, System.IO.Path.GetFileNameWithoutExtension( f ), $"{folder}/{f}" ) );
 	}
 
@@ -100,15 +101,16 @@ public static class PluginEmojis
 		foreach ( var name in names.Split( ' ', StringSplitOptions.RemoveEmptyEntries ).Take( MaxNames ) )
 		{
 			var picture = Array.Empty<byte>();
-			var times = given.GetValueOrDefault( name );
+			var version = $"{name} {_all.GetValueOrDefault( name )?.Source}";   // a picture replaced by another counts from 0 again
+			var times = given.GetValueOrDefault( version );
 			if ( times >= 3 ) continue;
 			if ( _all.GetValueOrDefault( name ) is { File: { } file } )
 			{
 				try { if ( FileSystem.Data.FileSize( file ) <= MaxBytes ) picture = FileSystem.Data.ReadAllBytes( file ).ToArray(); }
-				catch ( Exception e ) { Log.Warning( $"[Plugins] emoji {file}: {e.Message}" ); }
+				catch ( Exception e ) { if ( _refused.Add( $"{file} {e.Message}" ) ) Log.Warning( $"[Plugins] emoji {file}: {e.Message}" ); }
 			}
 			if ( bytes.Count > 0 && bytes.Count + picture.Length > MaxBatch ) break;
-			if ( _all.ContainsKey( name ) ) given[name] = times + 1;
+			if ( picture.Length > 0 ) given[version] = times + 1;   // an empty answer does not count: the file may come back
 			lines.Add( $"{name}\t{picture.Length}" );
 			bytes.AddRange( picture );
 		}
@@ -120,8 +122,10 @@ public static class PluginEmojis
 
 	/// <summary>What the host said: name → source.</summary>
 	static readonly Dictionary<string, string> _known = new();
-	/// <summary>By source; null: refused or missing.</summary>
+	/// <summary>By source; null: not a picture, or too large.</summary>
 	static readonly Dictionary<string, Texture> _pictures = new();
+	/// <summary>By source: the host could not read it, when to ask again.</summary>
+	static readonly Dictionary<string, RealTimeUntil> _missing = new();
 	static readonly HashSet<string> _wanted = new();
 	static RealTimeUntil _mayAsk;
 	/// <summary>Changes with the list and with each picture that comes.</summary>
@@ -134,6 +138,7 @@ public static class PluginEmojis
 	internal static void Leave()
 	{
 		_pictures.Clear();
+		_missing.Clear();
 		Learn( "" );
 	}
 
@@ -159,6 +164,7 @@ public static class PluginEmojis
 		if ( !_known.TryGetValue( name ?? "", out var source ) ) { refused = true; return default; }
 		if ( !source.StartsWith( '#' ) ) return (source, null);
 		if ( _pictures.TryGetValue( source, out var picture ) ) { refused = picture is null; return (null, picture); }
+		if ( _missing.TryGetValue( source, out var again ) && !again ) { refused = true; return default; }
 		_wanted.Add( name );
 		return default;
 	}
@@ -179,7 +185,11 @@ public static class PluginEmojis
 			var p = line.Split( '\t' );
 			if ( p.Length != 2 || !int.TryParse( p[1], out var size ) || size < 0 || size > bytes.Length - at ) break;
 			_wanted.Remove( p[0] );
-			if ( _known.TryGetValue( p[0], out var source ) ) _pictures[source] = size == 0 ? null : Read( p[0], bytes[at..(at + size)] );
+			if ( _known.TryGetValue( p[0], out var source ) )
+			{
+				if ( size == 0 ) _missing[source] = 30f;
+				else _pictures[source] = Read( p[0], bytes[at..(at + size)] );
+			}
 			at += size;
 		}
 		_mayAsk = 0.25f;

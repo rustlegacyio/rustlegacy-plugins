@@ -17,7 +17,7 @@ public class HomeConfig
 
 public class HomeData
 {
-	/// <summary>SteamID (the home called "home") or "SteamID name" → its place.</summary>
+	/// <summary>SteamID (the home called "home") or "SteamID name" → its place. In a lobby, the world comes first: "wipe/SteamID".</summary>
 	public Dictionary<string, Vector3> Homes { get; set; } = new Dictionary<string, Vector3>();
 	/// <summary>The world's last wipe these homes belong to; -1: not known yet.</summary>
 	public long Wipe { get; set; } = -1;
@@ -38,6 +38,8 @@ public class Home : RustPlugin
 	/// <summary>SteamID → number of their teleport under way; gone once cancelled.</summary>
 	readonly Dictionary<string, int> _leaving = new Dictionary<string, int>();
 	int _count;
+	/// <summary>Last wipe of the lobby's world, part of its keys; 0: a dedicated server, or not known yet.</summary>
+	long _world;
 
 	public override void OnLoaded()
 	{
@@ -69,11 +71,20 @@ public class Home : RustPlugin
 	/// <summary>Another world than the one they were saved in: the homes go with it.</summary>
 	void CheckWipe()
 	{
-		// the lobbies of this machine share one data folder, each with its own world
-		if ( ServerSession.LobbyRequested ) return;
 		foreach ( var save in Scene.GetAllComponents<WorldSave>() )
 		{
-			if ( !save.IsLoaded || save.LastWipe == _data.Wipe ) return;
+			if ( !save.IsLoaded ) return;
+			if ( ServerSession.LobbyRequested )
+			{
+				// the lobbies of this machine share one data folder, each with its own world: nothing is erased, each has its own keys
+				if ( save.LastWipe == _world ) return;
+				foreach ( var p in Players ) foreach ( var name in HomesOf( p ) ) RemoveMapIcon( p, name );
+				KeepOldHomes( save.LastWipe );
+				_world = save.LastWipe;
+				foreach ( var p in Players ) ShowMap( p );
+				return;
+			}
+			if ( save.LastWipe == _data.Wipe ) return;
 			if ( _data.Wipe != -1 )
 			{
 				foreach ( var p in Players ) foreach ( var name in HomesOf( p ) ) RemoveMapIcon( p, name );
@@ -85,8 +96,25 @@ public class Home : RustPlugin
 		}
 	}
 
+	/// <summary>A lobby's homes saved before the world was part of their keys (3.7.3): they go under the world they were saved in, the one open
+	/// now when it was not written down.</summary>
+	void KeepOldHomes( long open )
+	{
+		var old = new List<string>();
+		foreach ( var key in _data.Homes.Keys ) if ( !key.Split( ' ' )[0].Contains( "/" ) ) old.Add( key );
+		if ( old.Count == 0 ) return;
+		var world = _data.Wipe == -1 ? open : _data.Wipe;
+		foreach ( var key in old )
+		{
+			if ( !_data.Homes.ContainsKey( $"{world}/{key}" ) ) _data.Homes[$"{world}/{key}"] = _data.Homes[key];
+			_data.Homes.Remove( key );
+		}
+		SaveData( _data );
+	}
+
 	bool Allowed( RustPlayer p )
 	{
+		CheckWipe();
 		// a place of a second island is someone's closed base on this one
 		if ( RoomOf( p ) != null ) { Reply( p, /*lang*/ "Homes are on the main island." ); return false; }
 		if ( HasPermission( p.SteamId, "home.use" ) ) return true;
@@ -94,15 +122,18 @@ public class Home : RustPlugin
 		return false;
 	}
 
-	static string Key( RustPlayer p, string name ) => name == "" || name == "home" ? p.SteamId : $"{p.SteamId} {name}";
+	string Owner( RustPlayer p ) => _world == 0 ? p.SteamId : $"{_world}/{p.SteamId}";
+
+	string Key( RustPlayer p, string name ) => name == "" || name == "home" ? Owner( p ) : $"{Owner( p )} {name}";
 
 	/// <summary>Names of this player's homes.</summary>
 	List<string> HomesOf( RustPlayer p )
 	{
 		var names = new List<string>();
+		var owner = Owner( p );
 		foreach ( var key in _data.Homes.Keys )
-			if ( key == p.SteamId ) names.Add( "home" );
-			else if ( key.StartsWith( p.SteamId + " " ) ) names.Add( key.Substring( p.SteamId.Length + 1 ) );
+			if ( key == owner ) names.Add( "home" );
+			else if ( key.StartsWith( owner + " " ) ) names.Add( key.Substring( owner.Length + 1 ) );
 		names.Sort();
 		return names;
 	}
@@ -120,10 +151,15 @@ public class Home : RustPlugin
 		var p = cmd.Player;
 		if ( !Allowed( p ) || p.IsDead ) return;
 		var name = Words( cmd, 0 );
-		if ( name == "" ) name = "home";
+		var mine = HomesOf( p );
+		if ( name == "" )
+		{
+			name = "home";
+			// a name left blank in the window comes as an empty word: a new home, never over the one they have
+			for ( var i = 2; cmd.Args.Length > 0 && mine.Contains( name ); i++ ) name = $"home {i}";
+		}
 		if ( name.Length > 16 ) { Reply( p, /*lang*/ "16 letters at most." ); return; }
 		if ( $"{name} ".StartsWith( "forget " ) || $"{name} ".StartsWith( "list " ) ) { Reply( p, /*lang*/ "Pick another name: <b>/home</b> already uses this word." ); return; }
-		var mine = HomesOf( p );
 		if ( !mine.Contains( name ) && mine.Count >= Math.Max( 1, _config.MaxHomes ) ) { Reply( p, Lang.Msg( "No room for another home. <b>/home forget {0}</b> frees a place.", mine[0] ) ); return; }
 		_data.Homes[Key( p, name )] = p.WorldPosition;
 		SaveData( _data );
@@ -169,6 +205,7 @@ public class Home : RustPlugin
 		_leaving[p.SteamId] = number;
 		Notify( p, new PluginNotice { Id = "home", Title = Lang.Msg( "Going to {0}", name ), Text = /*lang*/ "Don't move: {time}", Icon = "home", Color = Accent, Seconds = _config.WarmupSeconds, Progress = true, Place = "top" } );
 		After( _config.WarmupSeconds, () => Arrive( p, from, home, number ) );
+		After( 0.5f, () => Watch( p, from, number ) );
 	}
 
 	void Menu( RustPlayer p )
@@ -206,6 +243,14 @@ public class Home : RustPlugin
 
 	public override void OnPlayerDeath( RustPlayer player, RustLegacy.DamageInfo info ) => _leaving.Remove( player.SteamId );
 	public override void OnPlayerDisconnected( RustPlayer player ) => _leaving.Remove( player.SteamId );
+
+	/// <summary>During the whole wait: moving away cancels at once, even for who would be back in time.</summary>
+	void Watch( RustPlayer p, Vector3 from, int number )
+	{
+		if ( p == null || !p.IsValid || !_leaving.ContainsKey( p.SteamId ) || _leaving[p.SteamId] != number ) return;
+		if ( p.WorldPosition.Distance( from ) > 50f ) { Cancel( p, RoomOf( p ) != null ? /*lang*/ "You left the island" : /*lang*/ "You moved" ); return; }
+		After( 0.5f, () => Watch( p, from, number ) );
+	}
 
 	void Arrive( RustPlayer p, Vector3 from, Vector3 home, int number )
 	{

@@ -64,7 +64,8 @@ public class BuildCost : RustPlugin
 		if ( arg == "radius" || arg == "r" )
 		{
 			float meters = 20f;
-			if ( cmd.Args.Length > 1 ) float.TryParse( cmd.Args[1], out meters );
+			// a failed TryParse writes 0, and "nan" parses: back to the default
+			if ( cmd.Args.Length > 1 && (!float.TryParse( cmd.Args[1], out meters ) || !(meters > 0f)) ) meters = 20f;
 			meters = MathF.Max( 1f, MathF.Min( meters, _config.MaxRadius ) );
 			Count( player, PlacedNear( player.WorldPosition, meters ), $"Within {meters:0} m of you" );
 			return;
@@ -125,8 +126,12 @@ public class BuildCost : RustPlugin
 	/// <summary>Markers and glow go; the corners are kept, so moving one counts again with the other.</summary>
 	void Hide( RustPlayer player )
 	{
-		RemoveMarker( player, "c1" );
-		RemoveMarker( player, "c2" );
+		// a corner alone still waits for the opposite one: its marker stays
+		if ( _first.ContainsKey( player.SteamId ) == _second.ContainsKey( player.SteamId ) )
+		{
+			RemoveMarker( player, "c1" );
+			RemoveMarker( player, "c2" );
+		}
 		Unglow( player );
 	}
 
@@ -165,6 +170,7 @@ public class BuildCost : RustPlugin
 		if ( counted.Count == 0 )
 		{
 			Reply( player, $"{what}: nothing of yours to count{leftOut}." );
+			Glow( player, counted );   // nothing to light, but its timer takes the corner markers away
 			return;
 		}
 
@@ -241,7 +247,7 @@ public class BuildCost : RustPlugin
 	void Glow( RustPlayer player, List<GameObject> counted )
 	{
 		Unglow( player );
-		if ( _config.GlowSeconds <= 0f ) return;
+		if ( _config.GlowSeconds <= 0f ) { Hide( player ); return; }
 		var from = player.WorldPosition;
 		var nearest = counted.OrderBy( g => g.WorldPosition.Distance( from ) ).Take( Math.Max( 0, _config.GlowMax ) ).ToList();
 		var glow = new PluginGlow { Color = "#7fd34e", ThroughWalls = true, Opacity = 0.8f, Meters = 120f };

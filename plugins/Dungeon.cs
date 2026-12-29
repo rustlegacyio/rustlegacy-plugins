@@ -98,6 +98,8 @@ public class DungeonRun
 	/// <summary>How close each mob (its Id) came to somebody, and the RealTime it did.</summary>
 	public Dictionary<string, float> Closest { get; set; } = new Dictionary<string, float>();
 	public Dictionary<string, float> ClosestAt { get; set; } = new Dictionary<string, float>();
+	/// <summary>The SteamID of that somebody.</summary>
+	public Dictionary<string, string> ClosestTo { get; set; } = new Dictionary<string, string>();
 	/// <summary>Mobs of the wave still to appear, by name.</summary>
 	public List<string> Coming { get; set; } = new List<string>();
 	/// <summary>"gather" (others can still come), "break", "wave" or "won".</summary>
@@ -456,6 +458,7 @@ public class Dungeon : RustPlugin
 	void Out( DungeonRun r, RustPlayer p )
 	{
 		r.In.Remove( p.SteamId );
+		r.Closest.Clear();   // the mobs may have been after them: how close they came says nothing about who is left
 		HideCard( p );
 		foreach ( var id in r.Glows ) RemoveGlow( p, id );
 		RemoveGlow( p, "exit" );
@@ -619,13 +622,14 @@ public class Dungeon : RustPlugin
 	bool Walled( PluginRoom room, Vector3 mob, Vector3 prey ) =>
 		RoomTrace.RunIn( Scene.Trace.Ray( mob + Vector3.Up * 45f, prey + Vector3.Up * 45f ).WithoutTags( "player", "trigger", "animal", "zombie", "ragdoll" ), room.Id ).Hit;
 
-	/// <summary>A mob finds no way round a big building and walks up and down behind its wall for good: true when it came no closer to anybody for 8 s
-	/// and the nearest is behind a wall.</summary>
+	/// <summary>A mob finds no way round a big building and walks up and down behind its wall for good: true when the nearest player stayed behind a wall
+	/// for 8 s and it came no closer. Seeing them starts the 8 s again.</summary>
 	bool IsStuck( DungeonRun r, Animal mob )
 	{
 		if ( r.In.Count == 0 ) return false;
 		var id = mob.Id.ToString();
 		var away = float.MaxValue;
+		var who = "";
 		var near = mob.WorldPosition;
 		foreach ( var f in r.In.Values )
 		{
@@ -633,15 +637,19 @@ public class Dungeon : RustPlugin
 			if ( far >= away ) continue;
 			away = far;
 			near = f.P.WorldPosition;
+			who = f.P.SteamId;
 		}
-		if ( r.Closest.ContainsKey( id ) && away > r.Closest[id] - 2f * Meter )
+		// the one it came close to went away and someone else, much further, is the nearest now: start again
+		if ( r.Closest.ContainsKey( id ) && r.ClosestTo[id] != who && away > r.Closest[id] + 10f * Meter ) r.Closest.Remove( id );
+		if ( r.Closest.ContainsKey( id ) && away > r.Closest[id] - 2f * Meter && Walled( r.Room, mob.WorldPosition, near ) )
 		{
-			if ( RealTime.Now - r.ClosestAt[id] < 8f || !Walled( r.Room, mob.WorldPosition, near ) ) return false;
+			if ( RealTime.Now - r.ClosestAt[id] < 8f ) return false;
 			r.Closest.Remove( id );
 			return true;
 		}
 		r.Closest[id] = away;
 		r.ClosestAt[id] = RealTime.Now;
+		r.ClosestTo[id] = who;
 		return false;
 	}
 
@@ -808,6 +816,7 @@ public class Dungeon : RustPlugin
 		player.Bleeding = f.Bleeding;
 		player.Radiation = f.Radiation;
 		Out( r, player );
+		if ( r.State == "won" ) { PayOwed( player ); return; }   // the kill command or an admin, once the share is won
 		Notify( player, new PluginNotice { Title = /*lang*/ "You fell in the dungeon", Text = _portal == null ? /*lang*/ "You are back with all your things, without reward." : /*lang*/ "You are back with all your things, without reward. Press E on the portal to try again", Icon = "skull", Color = Red, Seconds = 8f, Sound = "plugin_lose" } );
 		foreach ( var other in r.In.Values ) Notify( other.P, new PluginNotice { Title = Lang.Msg( "{0} fell", player.DisplayName ), Icon = "skull", Color = Red, Seconds = 5f } );
 	}

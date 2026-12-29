@@ -121,6 +121,8 @@ public class PropHuntPlayer
 	public bool Out { get; set; }
 	public int Points { get; set; }
 	public int Changes { get; set; }
+	/// <summary>The model a player hides as, "" for a hunter.</summary>
+	public string Prop { get; set; } = "";
 	/// <summary>RealTime of the next noise they make by themselves, and from which they may taunt again.</summary>
 	public float TauntAt { get; set; }
 	public float TauntFrom { get; set; }
@@ -251,8 +253,16 @@ public class PropHunt : RustPlugin
 	bool Alive( PropHuntPlayer f ) => !f.Out && (f.P != null ? !f.P.IsDead : f.Body != null && f.Body.IsValid());
 	/// <summary>Only for one who is alive.</summary>
 	GameObject BodyOf( PropHuntPlayer f ) => f.P != null ? f.P.GameObject : f.Body.GameObject;
-	/// <summary>With bots, one player is enough.</summary>
-	int Needed( PropHuntMatch m ) => m.Fill > 1 ? 1 : _config.MinPlayers;
+	/// <summary>Bots the other matches leave.</summary>
+	int FreeBots()
+	{
+		var free = _config.MaxBots;
+		foreach ( var other in _matches ) free -= other.Bots.Count;
+		return free;
+	}
+
+	/// <summary>With bots, one player is enough; two when the other matches have them all: nobody hunts alone.</summary>
+	int Needed( PropHuntMatch m ) => m.Fill > 1 ? (FreeBots() > 0 ? 1 : 2) : _config.MinPlayers;
 
 	int Left( PropHuntMatch m, bool hunters )
 	{
@@ -274,7 +284,7 @@ public class PropHunt : RustPlugin
 		fields.AddRange( SkyFields() );
 		ListGame( new PluginGameInfo
 		{
-			Title = /*lang*/ "Prop Hunt", Command = "prophunt", Icon = "inventory_2", Color = Accent, Description = _config.Bots > 1 ? /*lang*/ "Hide as an object, or find the ones that are not. Bots fill the match. You lose nothing." : Lang.Msg( "Hide as an object, or find the ones that are not. It starts by itself with {0} players. You lose nothing.", _config.MinPlayers ),
+			Title = /*lang*/ "Prop Hunt", Command = "prophunt", Icon = "inventory_2", Color = Accent, Description = _config.Bots > 1 ? /*lang*/ "Hide as an object, or find the players who do. Bots fill the match. You lose nothing." : Lang.Msg( "Hide as an object, or find the players who do. It starts by itself with {0} players. You lose nothing.", _config.MinPlayers ),
 			PlayersCreate = _config.PlayersCreate, MaxMatches = _config.MaxMatches, Fields = fields, MinPlayers = _config.Bots > 1 ? 1 : _config.MinPlayers, MaxPlayers = _config.MaxPlayers,
 			Pages = new List<PluginTile> { new PluginTile { Label = /*lang*/ "Settings", Icon = "settings", Command = "/prophunt settings", AdminOnly = true } },
 		} );
@@ -376,7 +386,7 @@ public class PropHunt : RustPlugin
 		var menu = new PluginMenu { Title = /*lang*/ "Prop Hunt settings", Icon = "settings", Color = Accent, Text = /*lang*/ "The field is for the next matches: those in the list do not change." };
 		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Field", Label = /*lang*/ "Where I stand now", Icon = "my_location", Selected = _data.Placed, Command = "/prophunt here" } );
 		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Field", Label = /*lang*/ "Random place", Icon = "casino", Selected = !_data.Placed, Command = "/prophunt random" } );
-		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Matches", Label = /*lang*/ "Start now", Description = /*lang*/ "The match that waits, or a practice alone", Icon = "play_arrow", Command = "/prophunt start" } );
+		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Matches", Label = /*lang*/ "Start now", Description = /*lang*/ "The waiting match, or a solo practice", Icon = "play_arrow", Command = "/prophunt start" } );
 		menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Matches", Label = /*lang*/ "Stop", Description = /*lang*/ "The match you play or watch, otherwise all of them", Icon = "stop", Command = "/prophunt stop" } );
 		ShowMenu( p, menu );
 	}
@@ -567,8 +577,7 @@ public class PropHunt : RustPlugin
 			SetCompass( p, true );   // where their team is
 			m.In[p.SteamId] = new PropHuntPlayer { P = p };
 		}
-		var free = _config.MaxBots;
-		foreach ( var other in _matches ) free -= other.Bots.Count;
+		var free = FreeBots();
 		for ( var i = 0; i < Math.Min( Math.Min( free, _names.Count ), m.Fill - m.In.Count ); i++ ) m.Bots[$"{_names[i]}"] = new PropHuntPlayer { Bot = _names[i] };
 		m.Practice = ready.Count + m.Bots.Count == 1;
 		StartRound( m );
@@ -649,7 +658,8 @@ public class PropHunt : RustPlugin
 		p.Bleeding = 0f;
 		if ( f.Hunter ) m.Hunters.Add( p );
 		else m.Hidden.Add( p );
-		SetDisguise( p, f.Hunter ? "" : PathOf( RandomProp( m ) ) );
+		f.Prop = f.Hunter ? "" : RandomProp( m );
+		SetDisguise( p, f.Hunter ? "" : PathOf( f.Prop ) );
 		SetFrozen( p, f.Hunter && m.State == "hide" );
 		HideKeys( p );
 		if ( !f.Hunter )
@@ -701,6 +711,7 @@ public class PropHunt : RustPlugin
 		f.Body = null;
 		f.Suspect = null;
 		f.Looked.Clear();
+		f.Shots = 0;   // those left from its last hunt were for another prop
 		if ( f.Hunter && m.State == "hide" ) return;
 		var kit = new Dictionary<string, int>();
 		if ( f.Hunter )
@@ -824,7 +835,7 @@ public class PropHunt : RustPlugin
 	public override bool? CanDamageBot( HostileBot bot, RustLegacy.DamageInfo info )
 	{
 		var m = MatchOf( bot );
-		return m == null ? null : m.State == "hunt" && Hits( FighterOf( m, info.Attacker ), m.Bots[bot.PluginName] );
+		return m == null ? null : m.State == "hunt" && Hits( FighterOf( m, info.Attacker ), m.Bots[bot.PluginName], info );
 	}
 
 	public override void OnBotKilled( HostileBot bot, RustPlayer killer, RustLegacy.DamageInfo info )
@@ -836,12 +847,15 @@ public class PropHunt : RustPlugin
 	}
 
 	/// <summary>A hunter hits a hidden one: that shot costs nothing, and pays for missed ones.</summary>
-	bool Hits( PropHuntPlayer by, PropHuntPlayer victim )
+	bool Hits( PropHuntPlayer by, PropHuntPlayer victim, RustLegacy.DamageInfo info )
 	{
 		if ( by == null || !by.Hunter || by.Out || victim.Hunter || victim.Out ) return false;
+		victim.SeenUntil = RealTime.Now + 10f;
+		// a bleeding has its attacker too, but it is no hit: it pays nothing
+		var wound = info.Type == RustLegacy.DamageType.Bullet || info.Type == RustLegacy.DamageType.Melee || info.Type == RustLegacy.DamageType.Explosion;
+		if ( !wound ) return true;
 		by.HitAt = RealTime.Now;
 		if ( by.P != null ) by.P.Health = Math.Min( by.P.MaxHealth, by.P.Health + _config.HitGain );
-		victim.SeenUntil = RealTime.Now + 10f;
 		return true;
 	}
 
@@ -854,8 +868,6 @@ public class PropHunt : RustPlugin
 		if ( found ) by.Points++;
 		foreach ( var other in m.In.Values )
 			Notify( other.P, new PluginNotice { Title = other == f ? /*lang*/ "You are out" : found ? Lang.Msg( "{0} found {1}", NameOf( by ), NameOf( f ) ) : Lang.Msg( "{0} is out", NameOf( f ) ), Text = other == f ? /*lang*/ "Watch the others until the next round" : "", Icon = f.Hunter ? "my_location" : "inventory_2", Color = Accent, Seconds = 5f, Sound = found ? "plugin_coin" : "" } );
-		// only bots are left: nobody waits three minutes for them
-		if ( m.State == "hunt" && m.In.Values.All( x => x.Out ) ) m.Until = Math.Min( m.Until, RealTime.Now + 10f );
 		After( 0f, () => { if ( _matches.Contains( m ) ) CheckRound( m ); } );
 	}
 
@@ -866,11 +878,15 @@ public class PropHunt : RustPlugin
 		var m = MatchOf( p );
 		if ( m == null || (m.State != "hide" && m.State != "hunt") ) { Reply( p, /*lang*/ "Only during a round." ); return; }
 		var f = m.In[p.SteamId];
-		if ( f.Hunter || f.Out || p.IsDead ) { Reply( p, /*lang*/ "Only hidden players change." ); return; }
-		if ( f.Changes < 1 ) { Reply( p, /*lang*/ "No change left in this round." ); return; }
+		if ( f.Hunter || f.Out || p.IsDead ) { Reply( p, /*lang*/ "Only hidden players can change props." ); return; }
+		// never the same one again: it would cost a change for nothing
+		var others = new List<string>();
+		foreach ( var kind in m.Kinds ) if ( kind != f.Prop ) others.Add( kind );
+		if ( f.Changes < 1 || others.Count == 0 ) { Reply( p, /*lang*/ "No change left in this round." ); return; }
 		f.Changes--;
 		ShowKeys( f );
-		SetDisguise( p, PathOf( RandomProp( m ) ) );
+		f.Prop = others[Game.Random.Int( 0, others.Count - 1 )];
+		SetDisguise( p, PathOf( f.Prop ) );
 		Notify( p, new PluginNotice { Id = "change", Title = /*lang*/ "New prop", Text = Lang.Msg( "{0} left in this round", f.Changes ), Icon = "autorenew", Color = Accent, Seconds = 3f } );
 	}
 
@@ -880,7 +896,7 @@ public class PropHunt : RustPlugin
 		var m = MatchOf( p );
 		if ( m == null || (m.State != "hide" && m.State != "hunt") ) { Reply( p, /*lang*/ "Only during a round." ); return; }
 		var f = m.In[p.SteamId];
-		if ( f.Hunter || f.Out || p.IsDead ) { Reply( p, /*lang*/ "Only hidden players taunt." ); return; }
+		if ( f.Hunter || f.Out || p.IsDead ) { Reply( p, /*lang*/ "Only hidden players can taunt." ); return; }
 		if ( RealTime.Now < f.TauntFrom ) return;   // silent: the key is pressed again and again
 		f.TauntFrom = RealTime.Now + _config.TauntCooldown;
 		NextNoise( m, f );
@@ -1019,6 +1035,8 @@ public class PropHunt : RustPlugin
 	{
 		m.State = "hunt";
 		m.Until = RealTime.Now + m.RoundMinutes * 60f;
+		// who stays still from here on has not moved
+		foreach ( var f in All( m ) ) if ( !f.Hunter && Alive( f ) ) f.Last = BodyOf( f ).WorldPosition;
 		foreach ( var f in m.Bots.Values ) if ( f.Hunter ) PutBot( m, f );
 		foreach ( var f in m.In.Values )
 		{
@@ -1036,6 +1054,8 @@ public class PropHunt : RustPlugin
 		if ( m.State != "hide" && m.State != "hunt" ) return;
 		if ( m.Practice ? Left( m, true ) + Left( m, false ) == 0 : Left( m, false ) == 0 ) EndRound( m, true );
 		else if ( !m.Practice && Left( m, true ) == 0 ) EndRound( m, false );
+		// only bots are left: nobody waits three minutes for them
+		if ( m.State == "hunt" && m.In.Values.All( x => x.Out ) ) m.Until = Math.Min( m.Until, RealTime.Now + 10f );
 	}
 
 	void EndRound( PropHuntMatch m, bool found )
@@ -1084,6 +1104,8 @@ public class PropHunt : RustPlugin
 		_matches.Remove( m );
 		Reveal( m, false );
 		if ( m.Room != null ) m.Room.Close();
+		// its bots are free: a match that waited for them can start
+		foreach ( var other in _matches ) if ( other.State == "" && other.StartsAt == 0f ) Lobby( other );
 	}
 
 	/// <summary>Out of the room, which puts them back where they were, with their things; their HUD goes.</summary>
@@ -1156,7 +1178,7 @@ public class PropHunt : RustPlugin
 		var v = m.In[victim.SteamId];
 		if ( m.State != "hunt" || v.Out ) return false;
 		if ( info.Attacker == null ) return null;
-		return Hits( FighterOf( m, info.Attacker ), v );
+		return Hits( FighterOf( m, info.Attacker ), v, info );
 	}
 
 	/// <summary>A shot at a real object is paid, once for all its pellets, and a moment later: once it is known that none of them hit someone.</summary>

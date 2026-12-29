@@ -155,7 +155,7 @@ public class Skinner : RustPlugin
 		if ( held != null && worn != "" ) foreach ( var look in _looks ) if ( look.Item == held.Title ) mine.Add( look );
 		if ( mine.Count == 0 )
 		{
-			menu.Text = held == null ? /*lang*/ "Take a weapon or a tool in hand, then come back."
+			menu.Text = held == null ? /*lang*/ "Hold a weapon or a tool, then come back."
 				: worn == "" ? Lang.Msg( "<b>{0}</b> has a look of its own.", Lang.Name( held.DisplayTitle ) ) : Lang.Msg( "No skin for <b>{0}</b>.", Lang.Name( held.Title ) );
 			var told = new List<string>();
 			foreach ( var look in _looks )

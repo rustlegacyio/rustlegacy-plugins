@@ -67,7 +67,7 @@ public class ChatGames : RustPlugin
 {
 	const string Accent = "#ccff00";
 
-	public override string Description => /*lang*/ "Small games to win in the chat: math, mixed up words, a hidden number, a quiz. /game";
+	public override string Description => /*lang*/ "Small games to win in the chat: math, scrambled words, a hidden number, a quiz. /game";
 
 	ChatGamesConfig _config;
 	ChatGamesData _data;
@@ -286,7 +286,11 @@ public class ChatGames : RustPlugin
 		if ( said == Plain( _answer ) )
 		{
 			Stop();
-			After( 0.3f, () => Won( player ) );   // their line shows first
+			// kept now: another game may start before the delay ends
+			var answer = _answer;
+			var item = _prize;
+			var prize = PrizeText();
+			After( 0.3f, () => Won( player, answer, item, prize ) );   // their line shows first
 			return null;
 		}
 		int guess = 0;
@@ -297,22 +301,21 @@ public class ChatGames : RustPlugin
 		return null;
 	}
 
-	void Won( RustPlayer p )
+	void Won( RustPlayer p, string answer, ChatGamesPrize item, string prize )
 	{
 		if ( !p.IsValid() ) return;
 		var id = p.SteamId;
 		_data.Wins[id] = Wins( id ) + 1;
 		_data.Names[id] = p.DisplayName;
-		var prize = PrizeText();
 		if ( Paid() ) CallPlugin( "Economy", "give", id, _config.Money.ToString() );
-		else if ( _prize != null )
+		else if ( item != null )
 		{
 			if ( !_data.Owed.ContainsKey( id ) ) _data.Owed[id] = new List<ChatGamesPrize>();
-			_data.Owed[id].Add( _prize );
+			_data.Owed[id].Add( item );
 		}
 		SaveData( _data );
 		foreach ( var other in Players )
-			Notify( other, new PluginNotice { Title = Lang.Msg( "{0} wins", p.DisplayName ), Text = prize == "" ? Lang.Msg( "<b>{0}</b>", _answer ) : Lang.Msg( "<b>{0}</b>   {1}", _answer, prize ), Icon = "emoji_events", Color = Accent, Seconds = 6, Sound = other == p ? "plugin_win" : "" } );
+			Notify( other, new PluginNotice { Title = Lang.Msg( "{0} wins", p.DisplayName ), Text = prize == "" ? Lang.Msg( "<b>{0}</b>", answer ) : Lang.Msg( "<b>{0}</b>   {1}", answer, prize ), Icon = "emoji_events", Color = Accent, Seconds = 6, Sound = other == p ? "plugin_win" : "" } );
 		PayOwed();
 	}
 
@@ -375,7 +378,7 @@ public class ChatGames : RustPlugin
 			StartButton( menu, /*lang*/ "Quiz", "quiz", "quiz" );
 		}
 		if ( _config.EveryMinutes > 0f )
-			menu.Footer = PlayerCount >= _config.MinPlayers ? Lang.Msg( "The next game in {0} min. The first right answer in the chat wins.", (int)Math.Max( 1f, MathF.Ceiling( (_nextAt - RealTime.Now) / 60f ) ) ) : Lang.Msg( "A game every {0} min, from {1} players online.", $"{_config.EveryMinutes:0}", _config.MinPlayers );
+			menu.Footer = PlayerCount >= _config.MinPlayers ? Lang.Msg( "The next game in {0} min. The first right answer in the chat wins.", (int)Math.Max( 1f, MathF.Ceiling( (_nextAt - RealTime.Now) / 60f ) ) ) : Lang.Msg( "A game every {0} min, with at least {1} players online.", $"{_config.EveryMinutes:0}", _config.MinPlayers );
 		ShowMenu( p, menu );
 	}
 

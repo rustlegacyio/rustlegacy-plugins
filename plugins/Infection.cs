@@ -66,8 +66,8 @@ public class InfectionPlayer
 	public int Turned { get; set; }
 	/// <summary>RealTime a bot goes to another place, or comes back as a zombie.</summary>
 	public float NextAt { get; set; }
-	/// <summary>A bot's zombie: how close it came to a survivor, and the RealTime it did.</summary>
-	public float Closest { get; set; } = float.MaxValue;
+	/// <summary>A bot's zombie: how close it came to each survivor it was after (SteamID or bot name), and the RealTime it last came closer to one.</summary>
+	public Dictionary<string, float> Closest { get; set; } = new Dictionary<string, float>();
 	public float ClosestAt { get; set; }
 	public int Outside { get; set; }
 }
@@ -224,8 +224,16 @@ public class Infection : RustPlugin
 		return f.Body != null && f.Body.IsValid() ? f.Body.GameObject : null;
 	}
 
-	/// <summary>With bots, one player is enough.</summary>
-	int Needed( InfectionMatch m ) => m.Fill > 1 ? 1 : _config.MinPlayers;
+	/// <summary>Bots the matches have not taken yet.</summary>
+	int FreeBots()
+	{
+		var free = _config.MaxBots;
+		foreach ( var m in _matches ) free -= m.Bots.Count;
+		return free;
+	}
+
+	/// <summary>With bots, one player is enough; two when the other matches have them all.</summary>
+	int Needed( InfectionMatch m ) => m.Fill > 1 ? FreeBots() > 0 ? 1 : 2 : _config.MinPlayers;
 
 	// ------------------------------------------------------------------ the Games window
 
@@ -446,9 +454,7 @@ public class Infection : RustPlugin
 			Equip( m, m.In[p.SteamId] );
 			Notify( p, new PluginNotice { Id = "infection", Style = "banner", Place = "top", Title = /*lang*/ "Run and hide", Text = /*lang*/ "One of you is about to turn. Shoot the zombies, hold out until the end", Icon = "directions_run", Color = Accent, Seconds = 7f, Sound = "plugin_start" } );
 		}
-		var free = _config.MaxBots;
-		foreach ( var other in _matches ) free -= other.Bots.Count;
-		var count = Math.Min( Math.Min( free, _names.Count ), m.Fill - m.In.Count );
+		var count = Math.Min( Math.Min( FreeBots(), _names.Count ), m.Fill - m.In.Count );
 		for ( var i = 0; i < count; i++ ) PutBot( m, _names[i] );
 		Check( m );
 	}
@@ -632,22 +638,25 @@ public class Infection : RustPlugin
 			else if ( RealTime.Now >= f.NextAt )
 			{
 				PutMob( m, f, FarSpot( m ) );
-				f.Closest = float.MaxValue;
+				f.Closest = new Dictionary<string, float>();
 			}
 			return;
 		}
 		var prey = Nearest( m, false, f.Mob.WorldPosition );
+		// one distance for each survivor: behind a wall the nearest one keeps changing, and going back to the other is no progress
+		var hunted = FighterOf( m, prey );
+		var who = hunted != null ? hunted.P != null ? hunted.P.SteamId : hunted.Bot : "";
 		// a mob finds no way round a big building and walks up and down behind its wall for good
 		var away = prey == null ? 0f : prey.WorldPosition.Distance( f.Mob.WorldPosition );
-		if ( away < f.Closest - 2f * 39.37f )
+		if ( !f.Closest.ContainsKey( who ) || away < f.Closest[who] - 2f * 39.37f )
 		{
-			f.Closest = away;
+			f.Closest[who] = away;
 			f.ClosestAt = RealTime.Now;
 		}
 		else if ( prey != null && RealTime.Now - f.ClosestAt > 6f && Walled( m.Room, f.Mob.WorldPosition, prey.WorldPosition ) && NearSpot( m, prey ) is Vector3 open )
 		{
 			f.Mob.WorldPosition = open;
-			f.Closest = float.MaxValue;
+			f.Closest = new Dictionary<string, float>();
 		}
 		// a blow of 0 from them: the mob turns on them, unless it already hunts someone
 		if ( prey != null && prey.WorldPosition.Distance( f.Mob.WorldPosition ) > 400f ) f.Mob.TakeDamage( new RustLegacy.DamageInfo( 0f, RustLegacy.DamageType.Melee, prey, f.Mob.WorldPosition ) );
@@ -705,6 +714,7 @@ public class Infection : RustPlugin
 		{
 			if ( m.State != "" ) Play( m );
 			else if ( m.StartsAt > 0f && RealTime.Now >= m.StartsAt ) Start( m );
+			else if ( m.StartsAt == 0f && m.Waiting.Count >= Needed( m ) ) Lobby( m );   // another match gave its bots back
 		}
 		foreach ( var p in Players.ToList() )
 		{

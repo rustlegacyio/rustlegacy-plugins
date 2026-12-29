@@ -24,7 +24,7 @@ See [Plugins in a Workshop addon](#plugins-in-a-workshop-addon).
 
 ## 1. Install a plugin
 
-**Lobby hosted from the main menu**: the plugins of rustlegacy.io/plugins come with the game. In **host game**, open the
+**Lobby hosted from the main menu**: the plugins of rustlegacy.io/plugins come with the game. In **host lobby**, open the
 **Plugins** tab of the game settings and turn on the ones you want: each save has its own list, none by default. To run
 your own plugin, or your edited copy of one, put its `.cs` file in `data/redfive/rustlegacy/plugins/` inside the s&box
 install (Steam: `steamapps/common/sbox`): it shows in the same tab (a file named like a bundled plugin replaces it), turn
@@ -46,9 +46,9 @@ addons, with an On/Off switch. On a lobby it changes the save's list, on a dedic
 - A plugin's settings are in `plugins/config/<Name>.json`, written the first time it runs. Edit the file, then run `rl_plugins_reload <Name>` to apply them.
 - Its saved data (scores, positions...) is in `plugins/data/<Name>.json`.
 - `rl_plugins` in the server console lists the plugins and whether they run. Errors in a plugin show in the server console with the file, line and column; the game keeps running.
-- `rl_plugins_reload Arena` restarts that plugin only (after version 3.6.0): the others go on. `rl_plugins_reload` alone restarts every plugin.
+- `rl_plugins_reload Arena` restarts that plugin only: the others go on. `rl_plugins_reload` alone restarts every plugin.
 
-**What restarts what** (after version 3.6.0). The plugins that go on keep their memory, timers, commands and HUD, and hear neither `OnUnloaded` nor
+**What restarts what**. The plugins that go on keep their memory, timers, commands and HUD, and hear neither `OnUnloaded` nor
 `OnLoaded`:
 
 | You | Restarts |
@@ -90,7 +90,7 @@ owner decides who may, by putting players in groups and granting permissions to 
 admins (and members of the `admin` group) have every permission. A permission ending in `.*` grants all those under
 it (`kits.*`), `*` grants everything. It is all kept in `plugins/permissions.json`.
 
-From the server console (or an admin's console):
+From the server console (or the console of the host or of an admin listed in `config/users.json`):
 
 | Command | Does |
 | --- | --- |
@@ -106,7 +106,7 @@ With [Groups.cs](https://rustlegacy.io/plugins/Groups.cs), admins do the same in
 Only install plugins you trust. A plugin can do anything an admin can: give items, teleport, kill, kick. It cannot
 read or write files outside the game's data folder or touch the players' computers (the script engine blocks it).
 
-**Internet access** (after version 3.6.0). A plugin sends [web requests](#web-requests), for example to Discord, only if you name it in
+**Internet access**. A plugin sends [web requests](#web-requests), for example to Discord, only if you name it in
 `rl_plugins_http` (server console or command line, kept from one start to the next):
 
 ```
@@ -120,7 +120,7 @@ get around it. One exception to the list: a plugin can play an [Archipelago](#ar
 the game, which writes the address of every room in the console.
 
 An allowed plugin has [limits](#web-requests) on the number, the size and the time of its requests. To lift them for a plugin you wrote or know well,
-name it in a second list (after version 3.7.0); `*` lifts them for every allowed plugin:
+name it in a second list; `*` lifts them for every allowed plugin:
 
 ```
 rl_plugins_http_unlimited MyStats
@@ -369,7 +369,7 @@ permission `kits.event` is claimed by whoever gets it (`rl_perm grant event kits
 
 [ReservedSlots.cs](https://rustlegacy.io/plugins/ReservedSlots.cs): priority access to a full server, for the players with
 `reservedslots.use` (the `vip` group, and admins). On a dedicated server they go first in the [queue](hosting.md#slots-and-queue), right after
-the staff: nobody else is refused and no slot stays empty (after version 3.6.0). Without a queue (`rl_queue 0`, or a lobby), the
+the staff: nobody else is refused and no slot stays empty. Without a queue (`rl_queue 0`, or a lobby), the
 last slots (2 by default) are kept for them: when only those are left, anyone else is refused with a message and tries again later.
 
 ### Home
@@ -1116,7 +1116,7 @@ Killing who hit you first costs nothing. The same victim counts once per 30 minu
 [RaidBlock.cs](https://rustlegacy.io/plugins/RaidBlock.cs): no teleporting out of a raid. When an explosive (C4, F1 grenade)
 hurts someone else's base, everyone within 150 m is raid blocked for 5 minutes, and each piece destroyed starts the 5 minutes
 again. A base is its pieces and what stands on them, a storage box or a shelter: a campfire, a sleeping bag or a barricade alone in the wild
-starts nothing (after version 3.6.0). Who walks up to the raid later is blocked too, and leaving the server does not clear it. A **RAID BLOCK** plaque shows
+starts nothing. Who walks up to the raid later is blocked too, and leaving the server does not clear it. A **RAID BLOCK** plaque shows
 the time left, and `/home`, `/kit`, `/shop`, `/case`, `/trade`... are refused until it ends (`Commands` in the config; `"arena join"`
 refuses only that use of a command). So are all the mini-games. The owner, if online, gets one alert per raid with the map square. Blowing up your own
 base, your team's or your clan's blocks nobody.
@@ -1569,7 +1569,7 @@ server owner decides (`rl_perm revoke vip home.use` sticks).
 You do not need a dedicated server to try a plugin, or to write one:
 
 1. Put the plugin in the s&box install's `data/redfive/rustlegacy/plugins/` folder.
-2. Start Rust Legacy, pick **host game** in the main menu, turn the plugin on in the **Plugins** tab of the game settings and start. Your lobby runs the plugin; its messages and errors are in the s&box console.
+2. Start Rust Legacy, pick **host lobby** in the main menu, turn the plugin on in the **Plugins** tab of the game settings and start. Your lobby runs the plugin; its messages and errors are in the s&box console.
 3. Edit and save the file while you play: it restarts within 2 seconds.
 
 To test a dedicated server before opening it to players, start `sbox-server` on your own computer as in the hosting
@@ -1618,7 +1618,7 @@ that returns something other than `null` decides.
 | `void OnLoaded()` | The plugin starts (server start, or a plugin file changed) |
 | `void OnUnloaded()` | The plugin stops. Its commands and timers are removed for you |
 | `string CanConnect( PluginConnection c )` | Someone asks to join, before they appear: return a text to refuse them with it (reserved slots, whitelist, bad names), `null` to let them in. You can read `c.SteamId`, `c.Name` and `c.IsAdmin` |
-| `bool GoesFirstInQueue( PluginConnection c )` | 🆕 The server is full and someone goes in its queue (`rl_queue`): return `true` to put them before the others, right after the staff (after version 3.6.0) |
+| `bool GoesFirstInQueue( PluginConnection c )` | The server is full and someone goes in its queue (`rl_queue`): return `true` to put them before the others, right after the staff |
 | `void OnPlayerConnected( RustPlayer player )` | A player appears on the server; their own screen is still loading |
 | `void OnPlayerReady( RustPlayer player )` | Their loading screen just went and they see the world: the place for a welcome window or a notice, instead of a wait of a few seconds in `OnPlayerConnected`. Once per visit; `OnLoaded` sees to the players already there when the plugins restart |
 | `void OnPlayerDisconnected( RustPlayer player )` | A player leaves, before their sleeper and inventory are saved. `player.Teleport( position )` here chooses where their sleeper lies (a plain `WorldPosition` does nothing: their machine is gone) |
@@ -1634,35 +1634,35 @@ that returns something other than `null` decides.
 | Hook | When |
 | --- | --- |
 | `bool? CanTakeDamage( RustPlayer victim, RustLegacy.DamageInfo info )` | A player is about to take damage. `false`: no damage. `true`: damage even with `rl_pvp 0`. `info.Attacker` is the GameObject that hit (null for the environment), `info.Amount`, `info.Weapon`, `info.Bone` |
-| `void OnDamaged( RustPlayer victim, RustLegacy.DamageInfo info, float lost, bool lethal )` | 🆕 After version 3.7.1. A player lost health: `lost` is what they really lost, armor counted, and `lethal` says it killed them (`OnPlayerDeath` comes right after). Nothing is called for damage that was refused. Hunger, cold and falls come here too, some a few hundredths at a time: look at `info.Type` and keep it cheap |
-| `void OnBotDamaged( HostileBot bot, RustLegacy.DamageInfo info, float lost, bool lethal )` | 🆕 After version 3.7.1. The same for an AI survivor or an NPC, before `OnBotKilled` |
+| `void OnDamaged( RustPlayer victim, RustLegacy.DamageInfo info, float lost, bool lethal )` | A player lost health: `lost` is what they really lost, armor counted, and `lethal` says it killed them (`OnPlayerDeath` comes right after). Nothing is called for damage that was refused. Hunger, cold and falls come here too, some a few hundredths at a time: look at `info.Type` and keep it cheap |
+| `void OnBotDamaged( HostileBot bot, RustLegacy.DamageInfo info, float lost, bool lethal )` | The same for an AI survivor or an NPC, before `OnBotKilled` |
 | `void OnPlayerDeath( RustPlayer player, RustLegacy.DamageInfo info )` | A player died. Their inventory is still full. `info` says who killed them, with what and where (`info.Position`) |
 | `bool? CanDropDeathBag( RustPlayer player )` | `false`: no bag on death, the inventory is lost |
 | `Vector3? OnPlayerRespawn( RustPlayer player )` | A player respawns. Return a position to replace the sleeping bag or the beach |
 | `void OnPlayerRespawned( RustPlayer player )` | A player respawned, with the starting Rock, Bandage and Torch |
 | `void OnZoneEnter( RustPlayer player, PluginZone zone )`, `void OnZoneExit( RustPlayer player, PluginZone zone )` | A living player entered or left a zone of your plugin, on foot, in a vehicle or teleported; a death in the zone is an exit. Not called when they disconnect. See [Zones](#zones) |
-| `void OnPlayerMove( RustPlayer player, PlayerMove move )` | 🆕 After version 3.6.0. The server received a new position of a living player on foot, up to 30 times a second for each one who moves, so keep it cheap. See **Player movement** |
-| `void OnTeleport( RustPlayer player, Vector3 from, Vector3 to )` | 🆕 After version 3.7.1. The server is about to send a player somewhere else: an admin's teleport, the map's, a plugin's, a room's door. They have not left yet. It cannot refuse. A `Teleport` called from here takes the place of this one, and calls no hook. See [Player movement](#player-movement) |
-| `void OnPlayerLook( RustPlayer player, PlayerLook look )` | 🆕 After version 3.7.1. A new view of a player your plugin watches with `WatchLook`, even when they turn without walking. See [Player movement](#player-movement) |
+| `void OnPlayerMove( RustPlayer player, PlayerMove move )` | The server received a new position of a living player on foot, up to 30 times a second for each one who moves, so keep it cheap. See **Player movement** |
+| `void OnTeleport( RustPlayer player, Vector3 from, Vector3 to )` | The server is about to send a player somewhere else: an admin's teleport, the map's, a plugin's, a room's door. They have not left yet. It cannot refuse. A `Teleport` called from here takes the place of this one, and calls no hook. See [Player movement](#player-movement) |
+| `void OnPlayerLook( RustPlayer player, PlayerLook look )` | A new view of a player your plugin watches with `WatchLook`, even when they turn without walking. See [Player movement](#player-movement) |
 
 #### Building, doors and placed objects
 
 | Hook | When |
 | --- | --- |
 | `bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 position )` | A player is about to place an object or a building piece, before it leaves their inventory. `item.DisplayTitle` is its name (a custom item's too). `false`: refused (tell them why with `Reply`) |
-| `bool? CanPlace( RustPlayer player, BuildSpot spot )` | 🆕 After version 3.7.1. The same once the server has worked out the exact place, after the snapping, and still before the item leaves the inventory. `false`: refused. See [Building pieces](#building-pieces) |
+| `bool? CanPlace( RustPlayer player, BuildSpot spot )` | The same once the server has worked out the exact place, after the snapping, and still before the item leaves the inventory. `false`: refused. See [Building pieces](#building-pieces) |
 | `void OnBuilt( RustPlayer player, GameObject placed )` | A player placed an object or a piece. `PlacedItem( placed )` tells what it is, `OwnerOf( placed )` whose |
 | `bool? CanDamageBuilding( GameObject target, RustLegacy.DamageInfo info )` | A building piece or a placed object is about to take damage (bullets, melee, explosives). `false`: no damage |
-| `int? RepairCost( RustPlayer player, GameObject placed, ItemDefinition item, int amount )` | 🆕 After version 3.7.1. A player repairs a piece or a placed object. `amount` is the game's price, in `item`. Return yours, 0 for a free repair, `null` for the game's. Who has less repairs for what they have. Vehicles are not asked |
+| `int? RepairCost( RustPlayer player, GameObject placed, ItemDefinition item, int amount )` | A player repairs a piece or a placed object. `amount` is the game's price, in `item`. Return yours, 0 for a free repair, `null` for the game's. Who has less repairs for what they have. Vehicles are not asked |
 | `void OnBuildingDestroyed( GameObject target, RustPlayer attacker, RustLegacy.DamageInfo info )` | A building piece or a placed object is about to fall to damage. It is still whole: `PlacedItem( target )`, `OwnerOf( target )` and its position answer. `attacker` is null when it was not a player. Not called for what falls with it, for decay, nor for `Demolish` |
 | `bool? CanUseDoor( RustPlayer player, GameObject door )` | A player opens or closes a placed door. `true`: they may, even locked (clan or friends' doors); `false`: they may not; `null`: owner, code and lock decide |
 | `void OnDoorUsed( RustPlayer player, GameObject door, bool open )` | A player just opened (`open`) or closed a placed door |
-| `void OnDoorUsed( RustPlayer player, GameObject door, bool open, bool mapDoor )` | 🆕 After version 3.7.1. The same, and for the doors of the map too (`mapDoor`), once they really turned. Write only one of the two |
+| `void OnDoorUsed( RustPlayer player, GameObject door, bool open, bool mapDoor )` | The same, and for the doors of the map too (`mapDoor`), once they really turned. Write only one of the two |
 | `void OnAttack( RustPlayer player, ItemDefinition item )` | A shot left (bullet, arrow) or a swing was made, hit or not, before its damage. Called for every bullet: keep it short |
-| `void OnShot( RustPlayer player, PlayerShot shot )` | 🆕 After version 3.7.1. The server accepted a shot: a bullet, a shell with all its pellets, an arrow or a rocket. See [Shots and hits](#shots-and-hits) |
-| `void OnShotHit( RustPlayer player, PlayerShot shot, GameObject target, Vector3 point, string bone )` | 🆕 After version 3.7.1. That shot landed, before its damage. See [Shots and hits](#shots-and-hits) |
-| `bool? CanThrow( RustPlayer player, ItemDefinition item, Vector3 origin, Vector3 direction )` | 🆕 After version 3.7.1. A player throws a grenade, a flare or a supply signal: the server checked the throw, and the item is still theirs. `false`: they keep it, though their hand makes the gesture |
-| `void OnReload( RustPlayer player, ItemDefinition item )` | 🆕 After version 3.6.0. A reload the server accepted begins. The Shotgun and the Bolt Action Rifle then take their rounds one at a time (`rl_partial_reloads`), and the player may stop it halfway |
+| `void OnShot( RustPlayer player, PlayerShot shot )` | The server accepted a shot: a bullet, a shell with all its pellets, an arrow or a rocket. See [Shots and hits](#shots-and-hits) |
+| `void OnShotHit( RustPlayer player, PlayerShot shot, GameObject target, Vector3 point, string bone )` | That shot landed, before its damage. See [Shots and hits](#shots-and-hits) |
+| `bool? CanThrow( RustPlayer player, ItemDefinition item, Vector3 origin, Vector3 direction )` | A player throws a grenade, a flare or a supply signal: the server checked the throw, and the item is still theirs. `false`: they keep it, though their hand makes the gesture |
+| `void OnReload( RustPlayer player, ItemDefinition item )` | A reload the server accepted begins. The Shotgun and the Bolt Action Rifle then take their rounds one at a time (`rl_partial_reloads`), and the player may stop it halfway |
 | `void OnDeployableUse( RustPlayer player, GameObject deployable )` | A player picked the action of a custom placed object (`UseLabel`, see [Custom items](#custom-items)) |
 | `void OnBotUse( RustPlayer player, HostileBot bot )` | A player picked the action of a human NPC (`UseLabel`, see [Human NPCs](#human-npcs)) |
 | `void OnPropUse( RustPlayer player, GameObject prop )` | A player picked the action of a prop of your plugin (`SetPropUse`, see [Props, signs and texts in the world](#props-signs-and-texts-in-the-world)) |
@@ -1676,8 +1676,8 @@ that returns something other than `null` decides.
 | --- | --- |
 | `int? OnGather( RustPlayer player, ItemDefinition item, int amount )` | A player gathers from ore, a wood pile, a tree or a carcass; `amount` is what fits in their inventory, and a full one does not call it. Return a number to replace `amount`, what the player gets (0: nothing); the ore, tree or carcass loses the same as without it. Each plugin gets the number the previous one returned |
 | `bool? CanCraft( RustPlayer player, ItemDefinition item, int amount )` | A player starts a craft, before the resources are taken. `false`: refused |
-| `List<ItemContainer> CraftFrom( RustPlayer player )` | 🆕 After version 3.7.1. Containers this player crafts from besides their inventory. See [Recipes, loot and weather](#recipes-loot-and-weather) |
-| `void OnCrafted( RustPlayer player, ItemDefinition item, int count )` | A craft just ended and its items were given, an instant one too. `count` is how many it made in all (5 crafts of 4 arrows: 20). Once per order of the queue; a canceled craft calls nothing |
+| `List<ItemContainer> CraftFrom( RustPlayer player )` | Containers this player crafts from besides their inventory. See [Recipes, loot and weather](#recipes-loot-and-weather) |
+| `void OnCrafted( RustPlayer player, ItemDefinition item, int count )` | A craft just gave its items. `count` is how many came at once. After version 3.8.0, an order gives its items one by one: 5 crafts of 4 arrows call it 5 times with 4 (up to 3.8.0, and still for an instant craft or with `rl_craft_comfort` off, once with 20). A canceled craft calls nothing |
 | `bool? HasWorkbench( RustPlayer player )` | Is this player at a workbench? (3.2) `true` or `false` decides for the recipes that need one, the x3 speed, the crafting window and the HUD; `null`: the game's own rule. Asked twice a second for every player, so keep it cheap |
 
 #### Items
@@ -1686,14 +1686,14 @@ that returns something other than `null` decides.
 | --- | --- |
 | `void OnItemAdded( RustPlayer player, ItemDefinition item, int amount )` | Items entered a player's inventory: picked up, taken from a box or a body, crafted, given, or the respawn kit. Not gathering (`OnGather`), not a move within the inventory, not the inventory found again when connecting |
 | `void OnItemStored( RustPlayer player, ItemContainer container, ItemDefinition item, int amount )` | A player just put items in a placed container: box, stash, furnace, campfire... Once per item, after the whole move (**Store all** too). Not a bag, a vehicle's trunk nor a box of `OpenBox` |
-| `void OnItemMoved( RustPlayer player, ItemContainer from, ItemContainer to, ItemStack stack )` | 🆕 After version 3.7.1. A player moved items between their inventory and any container: box, furnace, bag, body, trunk (not a box of `OpenBox`). Once per stack, with what really went through: a part of a stack, each stack of **Take All**, both ways of a swap. `from == player.Inventory` is a deposit. Told after the whole move; what plugins move calls nothing |
-| `bool OnItemsMade( ItemOutput output )` | 🆕 After version 3.7.1. The game made items and stored what it could, even all of it or nothing. See [Items the game makes](#items-the-game-makes) |
+| `void OnItemMoved( RustPlayer player, ItemContainer from, ItemContainer to, ItemStack stack )` | A player moved items between their inventory and any container: box, furnace, bag, body, trunk (not a box of `OpenBox`). Once per stack, with what really went through: a part of a stack, each stack of **Take All**, both ways of a swap. `from == player.Inventory` is a deposit. Told after the whole move; what plugins move calls nothing |
+| `bool OnItemsMade( ItemOutput output )` | The game made items and stored what it could, even all of it or nothing. See [Items the game makes](#items-the-game-makes) |
 | `void OnContainerChanged( ItemContainer container )` | The contents of a placed container changed, whoever did it: a player, the fire burning in it, an AI survivor or a plugin. Once per container and frame, not when the world loads. Read it with `container.Get( slot )` and `container.Slots.Count`; `PlacedItem( container.GameObject )` is what it is, `OwnerOf( container.GameObject )` who placed it. What plugins change from inside this hook does not call it again, so no loop; a change made later (`After`) does |
 | `bool? CanUseItem( RustPlayer player, ItemDefinition item )` | A player is about to eat, heal (themself or the player in front), study a blueprint or draw blood. `false`: nothing happens and nothing is used up |
 | `bool? CanResearch( RustPlayer player, ItemDefinition item )` | A player studies an item with a research kit, at a workbench, and would learn its recipe. `false`: they do not, and the kit is not used |
 | `void OnItemUsed( RustPlayer player, ItemDefinition item )` | After its effect: where a custom item gets an effect of its own. `IsItem( item, "id" )` tells which |
 | `bool? CanHoldItem( RustPlayer player, ItemDefinition item )` | A player takes an item in hand. `false`: it is put away at once, and the server refuses its shots and blows (no weapons in a town, a bow-only event) |
-| `bool? CanReload( RustPlayer player, ItemDefinition item )` | 🆕 After version 3.6.0. A player reloads a gun (not the bow). `false`: no round leaves the bag and the gesture stops at once |
+| `bool? CanReload( RustPlayer player, ItemDefinition item )` | A player reloads a gun (not the bow). `false`: no round leaves the bag and the gesture stops at once |
 | `void OnBoxChanged( RustPlayer player, string id, List<WorldSave.SlotData> contents )` | The contents of a box opened with `OpenBox` changed: save them here |
 
 #### World
@@ -1708,13 +1708,13 @@ that returns something other than `null` decides.
 | `void OnBotKilled( HostileBot bot, RustPlayer killer, DamageInfo info )` | An AI survivor or an NPC was killed. `killer` is null when it was not a player |
 | `void OnLootBagSpawned( LootSack bag )` | A loot bag fell, already filled: a dead player's, a sleeper's, a mob's, a dropped item's pouch, yours. See [Loot bags](#loot-bags) |
 | `bool? CanLoot( RustPlayer player, GameObject container )` | A player is about to open a container (box, crate, furnace, bag, trunk, sleeper) or pick up a dropped item, or a placed object (Pick Up of a box, furnace, bench...). `false`: they cannot |
-| `void OnLootOpened( RustPlayer player, GameObject container )` | 🆕 After version 3.7.1. A player opened a container (box, furnace, bag, trunk, sleeper; not a box of `OpenBox`) |
-| `void OnLootClosed( RustPlayer player, GameObject container )` | 🆕 After version 3.7.1. It closed, whatever the reason: they left it, walked away, died or disconnected, or it was destroyed. Then `container.IsValid()` may be false: note what you need in `OnLootOpened` |
+| `void OnLootOpened( RustPlayer player, GameObject container )` | A player opened a container (box, furnace, bag, trunk, sleeper; not a box of `OpenBox`) |
+| `void OnLootClosed( RustPlayer player, GameObject container )` | It closed, whatever the reason: they left it, walked away, died or disconnected, or it was destroyed. Then `container.IsValid()` may be false: note what you need in `OnLootOpened` |
 | `bool? CanDropItem( RustPlayer player, ItemDefinition item )` | A player is about to throw an item on the ground. `false`: they keep it |
 | `bool? CanBotTarget( HostileBot bot, RustPlayer player )` | A bot (the game's or a plugin's) is about to go after this player: seen, heard, or who hit it. `false`: it ignores them |
 | `bool? CanDamageBot( HostileBot bot, RustLegacy.DamageInfo info )` | A bot is about to lose health. `false`: no damage, and it does not turn round |
 | `void OnWipe( bool full )` | The world was just wiped (3.2): buildings, objects and inventories are gone; `full`: the blueprints too. Clear here what belongs to the old world: balances, homes, levels. A plugin that can be off at that moment also compares `WipedAt` (Unix seconds, when this world was last wiped or created; 0 while it loads: wait for another value) with the one it saved beside its data |
-| `void OnWorldSave()` | 🆕 The world was just saved (after version 3.6.0): write your plugin's data here. See [Save with the world](#save-with-the-world) |
+| `void OnWorldSave()` | The world was just saved: write your plugin's data here. See [Save with the world](#save-with-the-world) |
 | `bool? CanChangeWeather( string next )` | The weather is about to change to `"clear"`, `"rain"` or `"storm"`: a shower drawn by the game, the admin menu, `rl_rain`. `false`: it does not. A plugin's `SetWeather` always goes through |
 
 #### Vehicles
@@ -1756,7 +1756,7 @@ public override bool? CanBuild( RustPlayer player, ItemDefinition item, Vector3 
 
 #### Shots and hits
 
-🆕 After version 3.7.1. `OnShot` comes once per shot the server accepted, right after `OnAttack`, then `OnShotHit` for what it touched. `RustLegacy.DamageInfo` has the
+`OnShot` comes once per shot the server accepted, right after `OnAttack`, then `OnShotHit` for what it touched. `RustLegacy.DamageInfo` has the
 number of the shot too, in `info.Shot`: it is 0 for a blow, a grenade or a fall.
 
 | `shot.` | |
@@ -1785,7 +1785,7 @@ public override void OnDamaged( RustPlayer victim, RustLegacy.DamageInfo info, f
 
 #### Items the game makes
 
-🆕 After version 3.7.1. `OnItemsMade` is called each time the game makes items and tries to store them.
+`OnItemsMade` is called each time the game makes items and tries to store them.
 
 | `output.` | |
 | --- | --- |
@@ -1825,8 +1825,8 @@ public override bool OnItemsMade( ItemOutput output )
 | `LanguageOf( player )` | `"en"`, `"fr"`, `"de"`, `"es"`, `"it"`, `"pl"`, `"pt"`, `"ru"`, `"tr"` or `"uk"` |
 | `Puts( text )` | Line in the server console |
 | `Players`, `FindPlayer( nameOrSteamId )` | Connected players |
-| `IsIgnoring( player, other )` | 🆕 Does `player` ignore `other` (`/ignore`, or their chat muted)? For requests and private messages between players (after version 3.6.0). See [Ignored players](#ignored-players) |
-| `IgnoredPlayers( player )` | 🆕 SteamIDs of the players this connected player ignores, the last 256 (after version 3.6.0) |
+| `IsIgnoring( player, other )` | Does `player` ignore `other` (`/ignore`, or their chat muted)? For requests and private messages between players. See [Ignored players](#ignored-players) |
+| `IgnoredPlayers( player )` | SteamIDs of the players this connected player ignores, the last 256 |
 | `Give( player, "M4", 1 )`, `GiveKit( player, "kevlar" )` | Items by their name in the admin menu; kits of the admin menu (`starter`, `kevlar`, `builder`, `raider`, `mining`, `research`, `medical`, `resources`). `Give` returns how many did not fit in the inventory (0: all given), so a shop can pay the rest back |
 | `MoveItem( from, slot, to, toSlot, amount )` | Moves items from a slot of a container to another container, or to another slot of the same one, and returns how many moved. Nothing is ever copied nor lost: what does not fit stays where it was. Without `toSlot` (-1): on the same items first, then the free slots. A chosen slot must be free or hold the same item. Without `amount` (0): the whole stack. `0` is returned when the target is full, refuses the item (an armor slot, a campfire slot) or is a crate of the world, which players only take from. `player.Inventory` is a container too |
 | `SetPlaying( player, true )`, `Playing( player )` | A mini-game that puts inventories aside calls it when a player comes in, before `SaveInventory`, and with `false` when they leave. Until then `Give`, `CountItem`, `TakeItem` and `OpenBox` of the other plugins leave them alone (nothing fits, they carry nothing), so no prize is lost and no kit is sold. `Playing` is the name of that plugin, `""` for nobody's: do not count those kills |
@@ -1837,7 +1837,7 @@ public override bool OnItemsMade( ItemOutput output )
 | `Respawn( player )` | Respawn a dead player now, without a sleeping bag. Called in `OnPlayerDeath`, they respawn as soon as their bag has dropped: no death screen, no corpse |
 | `LookAt( player, target )`, `LookAt( player, point )` | Turn a player's view to a `GameObject` (the head of a player or an NPC, the middle of anything else) or a point of the world. After a `Teleport`, it counts from where they arrive |
 | `SetLook( player, yaw, pitch )` | Turn a player's view to an angle in degrees; `pitch` is positive downwards, 0 by default |
-| `WatchLook( player, perSecond )` | 🆕 After version 3.7.1. Ask for this player's view as it comes in (`OnPlayerLook`), 20 times a second by default, 30 at most; 0 stops it. See [Player movement](#player-movement) |
+| `WatchLook( player, perSecond )` | Ask for this player's view as it comes in (`OnPlayerLook`), 20 times a second by default, 30 at most; 0 stops it. See [Player movement](#player-movement) |
 | `IsAdmin( player )` | The host of a lobby, or an admin of the dedicated server (`admin` claim in `users.json`, or made admin from Admin > Players). Commands with `adminOnly` use it. The server owner can also reserve a whole plugin for admins (`rl_plugins_admin_only`, [Install a plugin](#1-install-a-plugin)) |
 | `SetButton( player, "id", "label", "/command", key )`, `RemoveButton( player, "id" )` | A button in the player's inventory screen that runs a chat command. `key` 1 to 4 also binds it to **Server plugin key N** (0: no key; a key another plugin already took stays theirs). Same `id` again: the button is updated (its label can show a state, "Fly: ON") |
 | `SetKey( player, "id", "title", "M", "/command" )`, `RemoveKey( player, "id" )` | A key of its own for your plugin (3.2), with no limit of four: see [Buttons, keys and menus](#buttons-keys-and-menus) |
@@ -1851,11 +1851,12 @@ public override bool OnItemsMade( ItemOutput output )
 | `Tiles( player )` | The tiles this player sees, from every plugin (Stations lists them) |
 | `SetFly( player, on )` | Fly like an admin (it stops at death and when the plugins restart). `player.IsFlying` tells the state |
 | `SetPractice( player, on )` | A shooting range: the player's bullets go through people, bots and animals without touching them and only hit things (`SetPropHealth`, `OnPropDamaged`), with a hit marker. Their guns never empty and show ∞, whoever stands between them and the targets is not drawn on their screen, and no prop offers them its E action. Two players at practice neither see nor hear each other: with `SetPropFor`, each has their own targets. Over when the plugins restart |
-| `SetSanta( player, on )` | Father Christmas's suit over what the player wears, seen by everyone. `Holidays` tells whether it is the season on this server (`rl_snow` 2, or 3 without snow, from 15 December to 6 January, after 3.7.1 to 31 December at 23:00 UTC, or 1 all year). Over when the plugins restart |
+| `SetSanta( player, on )` | Father Christmas's suit over what the player wears, seen by everyone. `Holidays` tells whether it is the season on this server (`rl_snow` 2, or 3 without snow, from 15 to 31 December at 23:00 UTC, or 1 all year). Over when the plugins restart |
 | `SetOutfit( player, new List<string> { "Kevlar Vest", "my_blue_boots" } )` | Clothes to look at, over what the player really wears: armor pieces by name, your custom ones with their `Dye`, `Tint` or `Material`, seen by everyone. Protection and inventory do not change. An empty list: bare; `null`: their own again. Over when the plugins restart |
 | `SetFrozen( player, on, look )` | Freeze a player: they cannot walk or jump, they can still look, shoot and talk (jail, AFK check, an admin's freeze). `look: true`: they cannot turn their head either, for a countdown face to face (`LookAt` still turns them, their menus still open). `player.IsFrozen` tells the state. Released when the plugins restart |
 | `SetGhost( player, on )` | A pale, see-through body that nothing hurts and bots ignore: the wait before a fight. What they hold is up to you. Over when they change room and when the plugins restart |
 | `SetItemCooldown( player, "M4", 8f )` | This item stays in their belt for 8 seconds (600 at most): put away if it is in hand, it cannot be taken out, and its icon shows the wait. 0: ready at once. Over when the plugins restart |
+| `SetWeaponWaits( player, deploy, reload, item )` | How long they wait with their weapons, times the game's own (0 to 20, 1 by default): `deploy`, taking one in hand before it can fire, aim or be put away; `reload`, reloading (a bow: how long it stays in hand after an arrow). `SetWeaponWaits( player, 0f, 0f )`: no wait at all, `0.5f` half, `3f` three times as long. The gauge on the belt, the animations and the server's own check follow. With an `item` (`"M4"`, or a custom one), for it alone, whatever is set for the others. `SetWeaponWaits( player )`: the game's again. Kept when they die, forgotten when they leave or the plugins restart: for a whole server, call it in `OnPlayerConnected`. After a car: `SetSetting( "rl_vehicle_weapon_wait", 0f )`. A time in seconds, the same for everyone: a custom item's `Stats` (see **Weapon numbers**) |
 | `HoldSlot( player, 1 )` | They take slot 1 to 6 of their belt in hand: a kit given with the gun already out. 0: hands empty |
 | `ChangeHeld( player, "legendary_golden_m4" )` | What they hold becomes this custom item, or plain again with its base's name (`"M4"`): its wear, rounds, uses and accessories stay. `false` if it is not made from what they hold: a skin, an upgrade |
 | `SetSkins( player, new List<string> { "legendary_golden_m4" } )` | Only the look: every M4 they hold is drawn as this custom item, for them and for everyone, even in another plugin's mini-game. The item stays a plain M4 (name, numbers, `CountItem`, belt icon), and a custom item keeps its own look. One look per game item; the list replaces the last one, `null` takes them all off. Forgotten when they leave or the plugins restart: give it again in `OnLoaded` and `OnPlayerConnected` |
@@ -1873,7 +1874,7 @@ public override bool OnItemsMade( ItemOutput output )
 | `SetMarker( player, "id", position, label, icon, color, inSight )`, `RemoveMarker( player, "id" )` | A marker on a point of the world: its label and ground distance float over the point (at the screen's edge when it is out of view), with a flag on the map (G) and on the compass. The label shrinks with the distance, to 65 % at 200 m. `icon` and `color` (optional) replace the flag and its color. `inSight` (optional, `false`): with `true`, the label only shows on screen while the player really sees the point, in their view with nothing in front of it; the map and the compass still show it. Same `id` again: moved |
 | `CreateTeam( players )` | Put these players in a new team of the game, led by the first; each leaves their old team. `false`, and nothing changes: teams are off (`rl_team_size`) or there are more players than its limit |
 | `AddToTeam( player, mate )` | Put a player in the team of `mate` without an invitation. `false`: teams are off or that team is full |
-| `AddToTeam( steamId, mateSteamId )` | 🆕 After version 3.7.1. The same by SteamID, for players who are offline, one or both. Same rules: teams on, room left, and the player leaves their old team. A `mate` without a team starts one |
+| `AddToTeam( steamId, mateSteamId )` | The same by SteamID, for players who are offline, one or both. Same rules: teams on, room left, and the player leaves their old team. A `mate` without a team starts one |
 | `TeamOf( steamId )`, `LeaveTeam( steamId )`, `DisbandTeam( steamId )` | SteamIDs of a player's team, the leader first (empty: no team); take a player out; end their whole team. They also work for offline players |
 | `SetGlow( player, "id", target, glow )`, `RemoveGlow( player, "id" )` | A glowing outline round a `GameObject` (a player, a bot, an animal, a car, a bag) that only `player` sees: `new PluginGlow { Color = "#ff3030", ThroughWalls = true }`. On someone disguised (`SetDisguise`), round their model. `Opacity` (1), `Fill` (color over the body, 0), `Width` (0.25, up to 2), `ThroughWalls` (off), `Meters` (from how far it shows, 0: any distance). It shows only where the target is loaded for that player |
 | `Meters( a, b )`, `Compass( from, to )`, `MapCell( position )` | Ground distance in meters; direction on the game's map ("north-east"); map square ("F7") |
@@ -1885,10 +1886,10 @@ public override bool OnItemsMade( ItemOutput output )
 | `RegisterPermission( "kits.vip" )` | Declare a permission of your plugin (listed by `rl_perm list`) |
 | `HasPermission( steamId, "kits.vip" )` | May this player use it? Admins may use everything |
 | `InGroup( steamId, "vip" )`, `GroupsOf( steamId )`, `AllGroups` | Groups of a player, all groups |
-| `GroupInherits( "mod", "admin" )` | 🆕 Is this group the other one, or below it (its parent, the parent of its parent...)? Before you let someone put players in a group (after version 3.6.0) |
+| `GroupInherits( "mod", "admin" )` | Is this group the other one, or below it (its parent, the parent of its parent...)? Before you let someone put players in a group |
 | `CreateGroup( "vip", parent )`, `AddToGroup( steamId, "vip" )`, `RemoveFromGroup( ... )` | Manage groups (saved at once) |
 | `GrantPermission( groupOrSteamId, perm )`, `RevokePermission( ... )` | Manage permissions |
-| `PlayerCount`, `MaxPlayers`, `QueueSize` | 🆕 Players connected and slots of the server, without its queue; how many can wait in the queue, 0 without one (`QueueSize`: after version 3.6.0) |
+| `PlayerCount`, `MaxPlayers`, `QueueSize` | Players connected and slots of the server, without its queue; how many can wait in the queue, 0 without one |
 | `LoadConfig<T>()` | Settings from `plugins/config/<Name>.json`, written with `T`'s defaults the first time; a file that does not read (a typo) is left as it is and the defaults are used until it is fixed |
 | `SaveConfig( config )` | Write the settings back (an admin changed them in game) |
 | `LoadData<T>()`, `SaveData( data )` | Your data in `plugins/data/<Name>.json`, kept across restarts: scores, positions, each player's settings (Airdrop keeps what every player chose to see). `T` is a class of your file with properties `{ get; set; }`; lists and dictionaries work |
@@ -1914,8 +1915,8 @@ change them without knowing the game's classes:
 | `SetDoor( door, open )` | Open or close a placed door, whatever its lock. `false` if it is not a door |
 | `AimBuilding( player, "Wood Wall" )` | Where that player would build the piece (3.2), see [Building pieces](#building-pieces) |
 | `PlaceBuilding( player, "Wood Wall", position, yaw, near )` | Places a real building piece for that player (3.2), see [Building pieces](#building-pieces) |
-| `UpgradeBuilding( piece, "Metal Wall" )` | 🆕 After version 3.7.1. Turns a piece into another of the same type, see [Building pieces](#building-pieces) |
-| `SetPlacedHealth( placed, health )` | 🆕 After version 3.7.1. Sets the health of a piece or a placed object, from 1 to its maximum, `PlacedItem( placed ).MaxHealth`: a repair, or wear |
+| `UpgradeBuilding( piece, "Metal Wall" )` | Turns a piece into another of the same type, see [Building pieces](#building-pieces) |
+| `SetPlacedHealth( placed, health )` | Sets the health of a piece or a placed object, from 1 to its maximum, `PlacedItem( placed ).MaxHealth`: a repair, or wear |
 
 ```csharp
 // /owner: an admin looks at a wall and learns whose it is
@@ -1988,7 +1989,7 @@ void OnFreeWall( ChatCommand cmd )
 - It calls `OnBuilt`, like any piece: do not place another one from there without a test that ends it.
 - A custom item based on a piece (`Base = "Wood Wall"`) can have its own `Model`, a triangle or a round wall, solid as it is drawn.
 
-**Refuse a place.** 🆕 After version 3.7.1. `CanBuild` comes first, with the point the player asked for. `CanPlace` comes once the server has worked out and checked
+**Refuse a place.** `CanBuild` comes first, with the point the player asked for. `CanPlace` comes once the server has worked out and checked
 where the piece or the object really goes, for the game's own building and for `PlaceBuilding`:
 
 | `spot.` | |
@@ -2011,7 +2012,7 @@ public override bool? CanPlace( RustPlayer player, BuildSpot spot )
 }
 ```
 
-**Upgrade a base.** 🆕 After version 3.7.1. `UpgradeBuilding` changes a piece where it stands: same owner, same doors, same things on it, and the same share of its health.
+**Upgrade a base.** `UpgradeBuilding` changes a piece where it stands: same owner, same doors, same things on it, and the same share of its health.
 It returns `false`, and changes nothing, for anything but a piece of the same type. It takes no item: you choose the price.
 
 ```csharp
@@ -2089,7 +2090,7 @@ only get your own zones. [KingOfTheHill.cs](https://rustlegacy.io/plugins/KingOf
 
 ### Player movement
 
-🆕 After version 3.6.0. A player's own PC moves their body and sends the server its position. There is no RPC to hook: positions travel in
+A player's own PC moves their body and sends the server its position. There is no RPC to hook: positions travel in
 the engine's own network updates, up to 30 a second. `OnPlayerMove` is called for each one the server receives, for a movement log, an
 anticheat of your own or a game with a rule about moving. A server without a plugin that has this hook does no extra work.
 
@@ -2130,10 +2131,10 @@ public override void OnPlayerDisconnected( RustPlayer player ) => _ways.Remove( 
   other players: the calls follow the smoothed way, one a frame. The host's own body is told too.
 - In a room, only the room's plugin is called, unless yours has `HearsRooms`.
 
-**Teleports.** 🆕 After version 3.7.1. `OnTeleport` is called before the server sends a player somewhere else, with where they are and where they go: forget what you
+**Teleports.** `OnTeleport` is called before the server sends a player somewhere else, with where they are and where they go: forget what you
 had measured there, without waiting for the update marked `Teleported`. A respawn and the way out of a vehicle do not call it (`OnPlayerRespawned`, `OnVehicleExit`).
 
-**Where they look.** 🆕 After version 3.7.1. The server knows the last view of each player, but not when it came. `WatchLook( player, 20 )` asks one player's game to
+**Where they look.** The server knows the last view of each player, but not when it came. `WatchLook( player, 20 )` asks one player's game to
 send their view on purpose, 20 times a second, and `OnPlayerLook` gets each one:
 
 | `look.` | |
@@ -2457,7 +2458,7 @@ match. Your plugin has nothing to do, but to let `OnMatchLeave` take a player ou
 
 ### Translate your plugin
 
-The game exists in English, German, Spanish, French, Italian, Portuguese (Brazil) and Russian, and each player reads it in their own. A
+The game exists in English, German, Spanish, French, Italian, Polish, Portuguese (Brazil), Russian, Turkish and Ukrainian, and each player reads it in their own. A
 plugin can do the same: write its texts in English, and give the translations you have. A text without a translation is shown in English, so
 you can start with one language, or a few sentences.
 
@@ -2500,7 +2501,7 @@ anything. `[Name]` is added in front of every line in the plugin's color.
 
 ### Ignored players
 
-🆕 A player who types `/ignore Bob`, or mutes Bob's chat from his name, no longer sees Bob's messages. After version 3.6.0, a plugin can respect that
+A player who types `/ignore Bob`, or mutes Bob's chat from his name, no longer sees Bob's messages. A plugin can respect that
 too: ask `IsIgnoring( target, player )` before a request or a private message of `player` reaches `target`.
 
 ```csharp
@@ -2695,7 +2696,7 @@ nothing while they type or have a menu open. Set it in `OnPlayerConnected`, and 
 | --- | --- |
 | `Title`, `Text`, `Image` | Window title; text under it (rich text); a banner image above the text |
 | `Cover` | A picture across the top of the page (`"ui/games/shots/lobby.jpg"`, or an address, see [Images](#images)), with `Image` as a logo and `Text` over it |
-| `Logo` | 🆕 A small square picture beside `Text`, in place of the banner: the server's logo and its greeting |
+| `Logo` | A small square picture beside `Text`, in place of the banner: the server's logo and its greeting |
 | `Wide` | A large window with the tabs down its left side: a server's main menu, a shop |
 | `Icon`, `Color` | An icon beside the title, and the color of the window: the line under its title, the lit tab, notes, bars |
 | `Stats` | Figures in a row at the top: `new PluginMenuStat { Label = "Kills", Value = "128", Icon = "my_location", Color = "#9be15d" }` |
@@ -2706,7 +2707,7 @@ nothing while they type or have a menu open. Set it in `OnPlayerConnected`, and 
 | `Buttons` | `PluginMenuButton`s, small buttons side by side (see below) |
 | `Cards` | Cards on a line, for buttons with a `Cover`: 3 (default) or 4. A small card (4) shows the first sentence of its description, the rest under the mouse |
 | `Rows` | Two buttons to a line, each with a large icon, its label, its description and its note: a long list to read |
-| `Filters` | 🆕 `PluginTag`s, each named after a `Group` of the buttons: a click shows that group alone, on the player's screen, without asking your plugin. A row above the buttons, or the column on the left of a `Wide` window without `Tabs`. A button without a group always stays |
+| `Filters` | `PluginTag`s, each named after a `Group` of the buttons: a click shows that group alone, on the player's screen, without asking your plugin. A row above the buttons, or the column on the left of a `Wide` window without `Tabs`. A button without a group always stays |
 | `Grid` | The buttons become tiles, a big icon above the label and the note: a shop |
 | `Search` | A search box that filters the buttons by label or group (long lists) |
 | `Input` | A text field with this placeholder (`"Amount"`). What the player types replaces `{input}` in the command of the button they click: `"/pay 7656... {input}"`. Only letters, digits, spaces and `. , ' _ -` go through, and a button with `{input}` does nothing while the field is empty. Check it in your command like anything a player types |
@@ -2724,10 +2725,10 @@ nothing while they type or have a menu open. Set it in `OnPlayerConnected`, and 
 | `Label`, `Command` | Text (rich text) and the chat command a click runs. Without a command it is a line to read, drawn flat: a rank, a reward, a rule |
 | `Item`, `Image` or `Icon` | Its icon: an item's (`"M4"`), an image address (see [Images](#images)), or a [Material icon](https://fonts.google.com/icons?icon.set=Material+Icons) (`"home"`) |
 | `Cover` | A picture that fills the button, with its icon, label and description over it: a card, three to a row in a `Wide` window. The game has one for each mini-game, `"ui/games/shots/arena.jpg"` |
-| `Big` | 🆕 With a `Cover`: the card takes two thirds of its line, the next one the rest; in a `Grid`, a line of its own. The first thing to click |
+| `Big` | With a `Cover`: the card takes two thirds of its line, the next one the rest; in a `Grid`, a line of its own. The first thing to click |
 | `Action` | One word drawn on the button as a filled one, in the color of the window: `"Start"`, `"Claim"`. A click anywhere on the button does the same. In a list, the icon of the button also gets a lighter plate |
-| `Tags` | 🆕 Small facts under the description, each with an icon: `new PluginTag { Icon = "groups", Text = "2 to 16" }` |
-| `Side`, `SideCommand` | 🆕 A small button on the right, with a command of its own: **Watch** beside a match to join, **Info** on a card that plays |
+| `Tags` | Small facts under the description, each with an icon: `new PluginTag { Icon = "groups", Text = "2 to 16" }` |
+| `Side`, `SideCommand` | A small button on the right, with a command of its own: **Watch** beside a match to join, **Info** on a card that plays |
 | `Group` | Heading: consecutive buttons with the same group sit under it |
 | `Description` | A smaller second line under the label; the button then takes the whole row |
 | `Note` | Text on the right (in tiles: under the label), in the plugin color: a price, a delay |
@@ -2736,7 +2737,7 @@ nothing while they type or have a menu open. Set it in `OnPlayerConnected`, and 
 | `Color` | A colored edge (`"#ffd700"`): a rarity, a team, a danger |
 | `Selected` | Highlighted: the current choice |
 | `Bottom` | Stays in a row at the bottom of the window while the rest scrolls: **Save** under a long form. Only its icon and label show |
-| `Filled` | 🆕 With `Bottom`: the button is filled with its `Color`. Keep it for one button, what the player came for |
+| `Filled` | With `Bottom`: the button is filled with its `Color`. Keep it for one button, what the player came for |
 | `Bar` | A progress bar at the bottom of the button, filled from 0 to 1: a quest, an experience level |
 | `Wait` | Seconds before it can be clicked: the button counts them down by itself and lights up at 0 (a kit, a daily reward). Check the time in your command all the same |
 
@@ -2823,7 +2824,7 @@ UpdatePreview( player, new PluginPreview { Body = "Survivor", Sign = new PluginS
 | `Scale` | Size of the model, 1 by default |
 | `Body`, `Wears` | `Survivor`, `Soldier` or `Pilot`, and the armor a survivor wears. `None`: nobody, only the sign and the item |
 | `Pose`, `Holds` | As for a `PluginBot`. A custom item shows its skin, its color or its own model, worn or held |
-| `Models` | 🆕 A list of `PluginPreviewModel` on the person, 8 at most: hair, a beard, a hat. Each has a `Model`, a `Material`, a `Tint` and a `Bone`, the same values as in `AttachModel` |
+| `Models` | A list of `PluginPreviewModel` on the person, 8 at most: hair, a beard, a hat. Each has a `Model`, a `Material`, a `Tint` and a `Bone`, the same values as in `AttachModel` |
 | `FirstPerson` | `true`: what is in `Holds` as its holder sees it on their screen, with their field of view, bare-armed. A drag then moves the view sideways. An item with nothing to show in first person (wood, ammo) is seen from outside, as without it |
 | `Sign` | The `PluginSign` it carries, or `null` |
 | `Item` | The `PluginFloat` over it, or `null` |
@@ -2964,7 +2965,7 @@ public override void OnPlayerDeath( RustPlayer player, RustLegacy.DamageInfo inf
 | `Rows`, `Header` | A table under the text: one string per line, its cells split by `\|` (`"RedFive\|12\|3"`). `Header = true`: the first line is the title line |
 | `Bar` | A bar under the text, filled from 0 to 1; -1 (default): none |
 | `Countdown` | Seconds. The player's game counts them by itself and empties the bar; the block goes away at the end |
-| `Track` | 🆕 A `PluginHudTrack`: a course seen from the side, with the player on it (below) |
+| `Track` | A `PluginHudTrack`: a course seen from the side, with the player on it (below) |
 | `Blind` | `true` for a block that covers the view (a hunter while the others hide): it stays behind the pause menu and when the player hides their HUD, where everything else goes away. It never covers the menu itself |
 | `Animation` | `"fade"` or `"slide"` (from the nearest edge): how it comes on screen, not played again when you set the same `id` with another text. `"pulse"`: it beats as long as it is there. `"shake"`: it shakes once each time you set it. `""` (default): a card or a pill slides in, anything else fades in; `"none"`: it is just there. A `Css` cannot animate. Whatever you choose, a line or a score that changes jumps once, a `Bar` glides to its new length, and the last 5 seconds of a `Countdown` beat in red |
 | `Css`, `TextCss`, `IconCss`, `BarCss` | Your own style |
@@ -2987,11 +2988,11 @@ for ( var i = stage; i < 5; i++ ) track.Images.Add( $"ui/my_tower/stage{i}.png" 
 SetHud( player, "climb", new PluginHudBlock { X = 100, Y = 45, Look = "card", Text = "<b>The tower</b>", Track = track } );
 ```
 
-| `PluginHudTrack` | 🆕 |
+| `PluginHudTrack` | |
 | --- | --- |
 | `Images` | Pictures of the same frame, one over another, the first at the back: files of the game or of an addon, or web ones (see [Images](#images)), 40 at most. Take one out of the list and what is under it shows at once, without a blink |
 | `Width`, `Height` | Pixels of a 1080-pixel-high screen, 20 to 1000 |
-| `From`, `To` | 🆕 The points of the world at the bottom left and top right corners of the pictures: they also say from which side it is seen |
+| `From`, `To` | The points of the world at the bottom left and top right corners of the pictures: they also say from which side it is seen |
 | `Label` | Rich text beside the dot; `{height}` is the player's height in meters over the bottom of the pictures. `""`: none |
 
 | `PluginMinimap` | |
@@ -3203,7 +3204,7 @@ It closes when the player closes their inventory, dies or leaves. Only that play
 
 ### Save with the world
 
-🆕 `OnWorldSave` (after version 3.6.0) is called each time the server saves the world. Data that changes all the time (play time, kills, balances) can stay in memory and
+`OnWorldSave` is called each time the server saves the world. Data that changes all the time (play time, kills, balances) can stay in memory and
 be written there: after a crash, your file and the world are from the same moment.
 
 ```csharp
@@ -3372,7 +3373,7 @@ unit: 39.37 per meter.
 | `FireRate` | Seconds between two shots (the M4: 0.125); `Automatic` 1 or 0 |
 | `ClipSize` | Rounds in the magazine |
 | `ReloadTime` | Seconds to reload: the hotbar slot fills meanwhile |
-| `DeployTime` | Seconds after taking it in hand before it can fire or aim (switching weapons): the hotbar slot fills meanwhile |
+| `DeployTime` | Seconds after taking it in hand before it can fire or aim (switching weapons): the hotbar slot fills meanwhile. 0 for `DeployTime` or `ReloadTime`: no wait. The game's own items, or one player only: `SetWeaponWaits` |
 | `RecoilPitchMin`, `RecoilPitchMax`, `RecoilYawMin`, `RecoilYawMax` | Kick of a shot, in degrees, drawn between min and max; `AimRecoilSubtract`, `CrouchRecoilSubtract` take a share off while aiming or crouching |
 | `Spread`, `Pellets` | Shotgun pellets and their spread in degrees |
 | `LosesCondition` | 1: it wears with use, 0: never (any item: weapons, tools, armor) |
@@ -3769,11 +3770,11 @@ foreach ( var item in ItemDatabase.Items )
 would. When the plugins restart their recipes are forgotten and the game's come back: define yours in `OnLoaded`. Players
 see them in their crafting window at once.
 
-🆕 After version 3.7.1. `ReplaceRecipe( recipe )` is `DefineRecipe` while people craft: the waiting orders of that item are canceled, and each gives back
+`ReplaceRecipe( recipe )` is `DefineRecipe` while people craft: the waiting orders of that item are canceled, and each gives back
 exactly what it had taken, not the price of the new recipe. An order that is paid when it ends (Classic) had taken nothing and gets nothing back. The other orders keep their
 place and their progress. It returns how many orders were canceled. Players who are away have none: their orders are canceled and paid back when they leave.
 
-**Craft from the chests around.** 🆕 After version 3.7.1. `CraftFrom` returns the containers a player crafts from besides their inventory. The crafting window counts them, the inventory is
+**Craft from the chests around.** `CraftFrom` returns the containers a player crafts from besides their inventory. The crafting window counts them, the inventory is
 emptied first, and a canceled order gives its ingredients back in the inventory:
 
 ```csharp
@@ -3805,14 +3806,14 @@ changes it. `CanChangeWeather` keeps a weather: ClearSky refuses everything but 
 
 ### Web requests
 
-🆕 A plugin can send to a Discord channel, or ask a web service something (after version 3.6.0). The server owner allows it first, by name:
+A plugin can send to a Discord channel, or ask a web service something. The server owner allows it first, by name:
 `rl_plugins_http MyPlugin` in the server console. The game never waits: the answer comes later, in the function you give.
 
 | Helper | Does |
 | --- | --- |
-| `HttpGet( url, reply => ..., headers )` | 🆕 Read an address |
-| `HttpPost( url, body, reply => ..., headers )` | 🆕 Send `body`: an object of a class of your file, written as JSON, or a text sent as it is |
-| `HttpSend( "PUT", url, text, reply => ..., headers )` | 🆕 The same with `PUT`, `PATCH`, `DELETE` or `HEAD` |
+| `HttpGet( url, reply => ..., headers )` | Read an address |
+| `HttpPost( url, body, reply => ..., headers )` | Send `body`: an object of a class of your file, written as JSON, or a text sent as it is |
+| `HttpSend( "PUT", url, text, reply => ..., headers )` | The same with `PUT`, `PATCH`, `DELETE` or `HEAD` |
 
 `reply` and `headers` (a `Dictionary<string, string>`) can be left out; without `reply`, a failure is written in the console. The three return
 `false` when nothing was sent (not allowed, wrong address, over a limit): the console says why, and `reply` is not called.
@@ -3846,7 +3847,7 @@ public chat to a Discord channel, several lines at a time, waits when Discord as
   public. Players receive neither. The console only names the site, never the whole address.
 - **Limits**, per plugin: 8 requests waiting for their answer, 120 a minute, 256 KB sent, 1 MB received, 15 seconds. Group what happens often: one message
   every few seconds, not one per event. The server owner can lift them all for a plugin: `rl_plugins_http_unlimited MyPlugin`, on top of
-  `rl_plugins_http` (after version 3.7.0). Then nothing holds back a loop that sends too much, and a big answer fills the server's memory. If you share your
+  `rl_plugins_http`. Then nothing holds back a loop that sends too much, and a big answer fills the server's memory. If you share your
   plugin, make it work within the limits.
 - **Addresses**: `http` and `https`, by name. s&box refuses bare IP addresses and the private network. On the server's own machine it reaches
   `http://localhost` on ports 80, 443, 8080 and 8443 only; the dedicated server's option `-allowlocalhttp` lifts both rules, for every plugin allowed here.
@@ -3946,8 +3947,8 @@ These work on the props of `SpawnProp` that your own plugin placed:
 | `SetPropItem( prop, item )` | A `PluginFloat`: an item that floats over a prop, or alone over a `SpawnSign`. `null` removes it. [Its fields](#props-signs-and-texts-in-the-world) |
 | `SetPropUse( prop, "Open" )` | An action on the E key, for a solid prop or an item that floats alone: your plugin gets `OnPropUse`. `""`: none |
 | `SetPropLook( prop, "#ff8800", scale )` | Its tint and its size (0.05 to 20) |
-| `SetPropMaterial( prop, "materials/dev/reflectivity_50.vmat" )` | 🆕 After version 3.7.1. A material over its whole model, for everyone who sees it: a path, or a package of sbox.game. `""`: its own again |
-| `SetPropOpacity( prop, 0.4 )` | 🆕 After version 3.7.1. A see-through prop for everyone, from 0 (hardly there) to 1 (solid). Under 1 it looks like the ghost of something about to be placed: no textures, in the color of `SetPropLook`. A solid prop still stops people and shots |
+| `SetPropMaterial( prop, "materials/dev/reflectivity_50.vmat" )` | A material over its whole model, for everyone who sees it: a path, or a package of sbox.game. `""`: its own again |
+| `SetPropOpacity( prop, 0.4f )` | A see-through prop for everyone, from 0 (hardly there) to 1 (solid). Under 1 it looks like the ghost of something about to be placed: no textures, in the color of `SetPropLook`. A solid prop still stops people and shots |
 | `SetPropHealth( prop, 200 )`, `PropHealth( prop )` | Let bullets, blows and explosions damage a solid prop (`OnPropDamaged`); at 0 it goes away. 0 makes it unbreakable again |
 | `SetPropFor( prop, player )` | There for one player only: the others do not see its model, walk and shoot through it. `null`: for everyone again |
 | `MoveProp( prop, position, yaw, seconds, spin, pitch, roll )` | Move it smoothly for everyone: a gate, a lift, a falling meteor. `spin` (optional): it tumbles by that many degrees a second on the way. `pitch` and `roll` (optional): how it is tilted once there, as for `SpawnProp`; give them again to a tilted prop, or it lies flat |
@@ -4187,7 +4188,6 @@ SpawnProp( "models/legacy/spool_a1_01/spool_a1_01.vmdl", position, yaw );
 
 Sizes are in meters: X is where `yaw` points to, Y its left and right, Z its height. `SetPropLook( prop, "#ffffff", 0.5f )` makes one half as big.
 For an item of the game that floats or turns, see `SetPropItem`; for people and animals, [Human NPCs](#human-npcs) and [Custom mobs](#custom-mobs).
-`models/store/silhouette.vmdl` comes after version 3.6.0.
 
 <!-- models: generated by tools/plugin_models.py, do not edit -->
 
@@ -4270,6 +4270,7 @@ For an item of the game that floats or turns, see `SetPropItem`; for people and 
 | `models/legacy/c130/c130_door.vmdl` | 8.2 × 9.1 × 3.8 m |
 | `models/legacy/c130/c130_prop.vmdl` | 13.7 × 1.1 × 13.7 m |
 | `models/legacy/c130/c130_ramp.vmdl` | 8.5 × 9.5 × 4.8 m |
+| `models/legacy/c130/c130_wreck.vmdl` | 100.0 × 85.7 × 27.4 m |
 | `models/legacy/catamount/catamount_body.vmdl` | 5.4 × 2.3 × 1.4 m |
 | `models/legacy/catamount/catamount_body_convertible.vmdl` | 5.4 × 2.3 × 1.4 m |
 | `models/legacy/catamount/catamount_body_open.vmdl` | 5.4 × 2.3 × 1.4 m |
@@ -4622,7 +4623,7 @@ public override object OnPluginCall( string method, object[] args ) =>
 	method == "inside" && args.Length == 2 && args[0] is RustPlayer p && args[1] is Vector3 at ? IsInside( p, at ) : null;
 ```
 
-Ask `HasPlugin` each time you need it, not once in `OnLoaded`: the other plugin may stop or come back while yours goes on (after version 3.6.0).
+Ask `HasPlugin` each time you need it, not once in `OnLoaded`: the other plugin may stop or come back while yours goes on.
 
 The two kinds mix: a typed call reaches a plugin that only answers in text (a player becomes their SteamId, numbers are
 written with a dot), and a text answer is read into `T` (`"50"` becomes `50`). Plugins stop and start
@@ -4653,7 +4654,7 @@ hook or a library call becomes the line below.
 | `OnItemAdded`, `OnItemRemoved` | `OnItemAdded( player, item, amount )` for a player's inventory, `OnContainerChanged( container )` for a box or a furnace |
 | `OnAirdrop( Vector3 )` | `OnAirdrop( crate )`: `crate.WorldPosition` |
 | `OnResearchItem` | `CanResearch` |
-| `OnServerSave` | 🆕 `OnWorldSave()` |
+| `OnServerSave` | `OnWorldSave()` |
 | (no Oxide hook) | `OnGather`, `CanSpawnAnimal`, `CanDropDeathBag`, `OnDeployableUse`, the vehicle hooks (Legacy had no cars) |
 | `rust.SendChatMessage`, `SendReply` | `Reply( player, text )` |
 | `rust.BroadcastChat` | `Broadcast( text )` |
@@ -4662,7 +4663,8 @@ hook or a library call becomes the line below.
 | `timer.Once`, `timer.Repeat`, `NextFrame` | `After( seconds, ... )`, `Every( seconds, ... )`, `After( 0, ... )` |
 | `permission.RegisterPermission`, `UserHasPermission`, groups | `RegisterPermission`, `HasPermission`, `CreateGroup`, `AddToGroup`... ([Groups and permissions](#groups-and-permissions)) |
 | `webrequest.EnqueueGet` | `HttpGet( url, reply => ... )`, and `HttpPost`: once the server owner allows it, see [Web requests](#web-requests) |
-| `OnStructureDecay`, `OnRunCommand`, loot tables | Not yet. Decay has its server settings (`rl_decay`, `rl_decay_rate`), loot its scale (`rl_loot_scale_min`) |
+| Loot tables | `OnLootSpawned( table, position, drops )`; loot also has its scale (`rl_loot_scale_min`) |
+| `OnStructureDecay`, `OnRunCommand` | Not yet. Decay has its server settings (`rl_decay`, `rl_decay_rate`) |
 
 ### Script engine rules
 
@@ -4703,7 +4705,7 @@ file, under the MIT license. Bug reports are welcome there too.
 
 ### What players see
 
-🆕 The server browser shows the names of the plugins a server runs, and its search box finds servers by plugin name. The
+The server browser shows the names of the plugins a server runs, and its search box finds servers by plugin name. The
 selected server's panel also describes the ready-made ones. Dedicated servers send this list to
 [rustlegacy.io/servers](https://rustlegacy.io/servers); with [`rl_directory_enabled 0`](https://docs.rustlegacy.io/hosting/settings/#public-pages-statistics-and-alerts), the
 browser only shows how many plugins they run.

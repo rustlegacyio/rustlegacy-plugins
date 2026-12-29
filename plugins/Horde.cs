@@ -678,7 +678,7 @@ public class Horde : RustPlugin
 		{
 			if ( RoomOf( p ) != null ) { Reply( p, /*lang*/ "Leave the game first, then type it where the field should be." ); return; }
 			_data.Field = p.WorldPosition;
-			SetPlace( p, true, /*lang*/ "The horde of the next games comes here. /horde join" );
+			SetPlace( p, true, /*lang*/ "The next Horde games will be played here. /horde join" );
 		}
 		else if ( what == "random" && IsAdmin( p ) ) SetPlace( p, false, /*lang*/ "Each of the next games picks a place at random." );
 		else if ( what == "stop" && IsAdmin( p ) )
@@ -993,7 +993,7 @@ public class Horde : RustPlugin
 		if ( has && gun )
 		{
 			if ( CountItem( p, first.AmmoItem.Title ) >= Pockets( first.ClipSize ) ) { Notify( p, new PluginNotice { Id = "buy", Title = /*lang*/ "Full of ammo", Icon = wall.Items[0], Seconds = 2f, Sound = "plugin_error" } ); return; }
-			if ( Spend( f, wall.AmmoPrice ) ) FillAmmo( p );
+			if ( Spend( f, wall.AmmoPrice ) ) FillGun( p, wall.Items[0] );
 			return;
 		}
 		if ( !Spend( f, wall.Price ) ) return;
@@ -1010,9 +1010,18 @@ public class Horde : RustPlugin
 		if ( item == null ) return;
 		if ( !item.IsFirearm || item.ClipSize <= 0 ) { Give( p, name, amount ); return; }
 		p.Inventory.Give( item, 1, item.ClipSize );
-		FillAmmo( p );
+		FillGun( p, name );
 		for ( var slot = 1; slot <= PlayerInventory.BeltSlots; slot++ )
 			if ( p.Inventory.Get( PlayerInventory.BeltStart + slot - 1 ).Definition == item ) HoldSlot( p, slot );
+	}
+
+	/// <summary>All the ammo they can carry for that gun alone: each has its own price.</summary>
+	void FillGun( RustPlayer p, string name )
+	{
+		var gun = ItemOf( name );
+		if ( gun == null || gun.AmmoItem == null ) return;
+		var missing = Pockets( gun.ClipSize ) - CountItem( p, gun.AmmoItem.Title );
+		if ( missing > 0 ) Give( p, gun.AmmoItem.Title, missing );
 	}
 
 	/// <summary>All the ammo they can carry for each of their guns.</summary>
@@ -1122,6 +1131,12 @@ public class Horde : RustPlugin
 			if ( m.Bag.Count == 0 ) m.Bag.AddRange( new List<string> { "ammo", "deadly", "double", "nuke", "health" } );
 			kind = m.Bag[Game.Random.Int( 0, m.Bag.Count - 1 )];
 			m.Bag.Remove( kind );
+		}
+		if ( Away( at.WithZ( 0f ), m.Center.WithZ( 0f ) ) > Reach( m.Area ) )
+		{
+			// fell out in the fog, where nobody can walk: just inside the edge, on the same side
+			var inside = m.Room.FreeSpot( m.Center + Toward( YawOf( at - m.Center ), Reach( m.Area ) - 4f ), 3f );
+			if ( inside != null ) at = inside.Value;
 		}
 		var floor = Look( m, at + Up( 0.5f ), at - Up( 4f ) );
 		var foot = floor.Hit ? floor.EndPosition : at;
@@ -1417,6 +1432,7 @@ public class Horde : RustPlugin
 			{
 				if ( m.Room.Has( f.P ) ) continue;   // else taken out of the room by something else
 				TakeOut( f.P, m );
+				Reward( m, f, false );
 				gone = true;
 			}
 			if ( gone ) CheckStanding( m );
@@ -1468,6 +1484,7 @@ public class Horde : RustPlugin
 				}
 				if ( left == 0 ) EndWave( m );
 			}
+			else m.FewSince = 0f;   // a screamer called more: the last ones get their full time again
 			Scream( m );
 			SendBots( m );
 		}
@@ -1801,13 +1818,18 @@ public class Horde : RustPlugin
 	void Reward( HordeMatch m, HordePlayer f, bool gone )
 	{
 		var earned = false;
-		foreach ( var reward in _config.Rewards ) if ( f.Cleared >= reward.Wave ) earned = true;
+		var key = $"{m.Id} {f.P.SteamId}";
+		// the same rounds are not paid twice to who comes back to this game
+		var cleared = f.Cleared - (_roundsPaid.ContainsKey( key ) ? _roundsPaid[key] : 0);
+		foreach ( var reward in _config.Rewards ) if ( cleared >= reward.Wave ) earned = true;
 		if ( m.Private || m.Helped || !earned ) return;
 		var id = f.P.SteamId;
 		var wait = _data.Rewarded.ContainsKey( id ) ? _data.Rewarded[id] + _config.RewardMinutes * 60L - Now() : 0L;
 		if ( wait > 0 ) { Reply( f.P, Lang.Msg( "Your next horde rewards are {0} min away.", wait / 60 + 1 ) ); return; }
+		foreach ( var old in _roundsPaid.Keys.ToList() ) if ( !_matches.Any( x => old.StartsWith( $"{x.Id} " ) ) ) _roundsPaid.Remove( old );   // games that are over
+		_roundsPaid[key] = f.Cleared;
 		_data.Rewarded[id] = Now();
-		_data.Owed[id] = new HordeOwed { Cleared = f.Cleared, Wipe = LastWipe() };
+		_data.Owed[id] = new HordeOwed { Cleared = cleared, Wipe = LastWipe() };
 		SaveData( _data );
 		if ( !gone ) PayOwed( f.P );
 	}
@@ -1855,7 +1877,13 @@ public class Horde : RustPlugin
 		if ( !m.Room.Add( p, aside: true ) ) { Reply( p, /*lang*/ "You cannot play now." ); return; }   // the game keeps their things and gives them back
 		CloseMenu( p );
 		_data.Names[p.SteamId] = p.DisplayName;   // written at the end of the wave
-		m.In[p.SteamId] = new HordePlayer { P = p, Points = Purse( m.Wave ) };
+		var left = $"{m.Id} {p.SteamId}";
+		m.In[p.SteamId] = new HordePlayer { P = p, Points = _leftWith.ContainsKey( left ) ? _leftWith[left] : Purse( m.Wave ) };
+		if ( _leftAs.ContainsKey( left ) )
+		{
+			m.In[p.SteamId].Cleared = _leftAs[left].Cleared;
+			m.In[p.SteamId].Kills = _leftAs[left].Kills;
+		}
 		m.Side.Add( p );
 		if ( m.State == "wave" )
 		{
@@ -1882,11 +1910,33 @@ public class Horde : RustPlugin
 			if ( !other.IsDead && Playing( other ) == "" && RoomOf( other ) == null ) Notify( other, new PluginNotice { Id = "invite", Title = /*lang*/ "Horde", Text = text, Icon = "waves", Color = Accent, Seconds = 12f, Accept = $"/games join horde {m.Id}", AcceptText = /*lang*/ "Join", RefuseText = /*lang*/ "Not now" } );
 	}
 
+	/// <summary>"match player": the points of who left a game still running, theirs again if they come back to it.</summary>
+	readonly Dictionary<string, int> _leftWith = new Dictionary<string, int>();
+
+	/// <summary>"match player": how many of their rounds in that game were already paid.</summary>
+	readonly Dictionary<string, int> _roundsPaid = new Dictionary<string, int>();
+
+	/// <summary>The same as the points, for their rounds and kills.</summary>
+	readonly Dictionary<string, HordePlayer> _leftAs = new Dictionary<string, HordePlayer>();
+
 	/// <summary>No more part of the game: their HUD goes.</summary>
 	void TakeOut( RustPlayer p, HordeMatch m )
 	{
-		if ( m.In.ContainsKey( p.SteamId ) ) Unmark( m.In[p.SteamId] );
+		if ( m.In.ContainsKey( p.SteamId ) )
+		{
+			Unmark( m.In[p.SteamId] );
+			_leftWith[$"{m.Id} {p.SteamId}"] = m.In[p.SteamId].Points;
+			_leftAs[$"{m.Id} {p.SteamId}"] = m.In[p.SteamId];
+		}
 		m.In.Remove( p.SteamId );
+		// nobody left: the game closes
+		if ( m.In.Count == 0 )
+			foreach ( var key in _leftWith.Keys.ToList() )
+			{
+				if ( !key.StartsWith( $"{m.Id} " ) ) continue;
+				_leftWith.Remove( key );
+				_leftAs.Remove( key );
+			}
 		ClearGlows( m, p );
 		HideHud( p );
 		CloseMenu( p );

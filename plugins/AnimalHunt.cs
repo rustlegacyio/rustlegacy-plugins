@@ -80,6 +80,8 @@ public class AnimalHuntPlayer
 	/// <summary>Where they were a second ago, and the RealTime until which the bots know what they are.</summary>
 	public Vector3 Last { get; set; }
 	public float KnownUntil { get; set; }
+	/// <summary>RealTime the match last moved them itself: that is not running.</summary>
+	public float MovedAt { get; set; }
 }
 
 /// <summary>One match, from its first player to its scoreboard. Never saved.</summary>
@@ -492,6 +494,7 @@ public class AnimalHunt : RustPlugin
 			// in turn, and another one the next time they are a beast
 			if ( IsBeast( m, f ) ) { f.Beast = (FirstOf( m ) + beasts) % _config.Disguises.Count; beasts++; }
 			f.KnownUntil = 0f;
+			f.MovedAt = RealTime.Now;
 			if ( f.P.IsDead ) Respawn( f.P );   // OnPlayerRespawned gives the role
 			else
 			{
@@ -713,10 +716,11 @@ public class AnimalHunt : RustPlugin
 			if ( !m.Room.Has( f.P ) ) { OnMatchLeave( f.P ); return; }   // something else took them out of the room
 			// another plugin's teleport, asked for before the start: back to the match (3 s: a teleport takes a moment to show here)
 			f.Outside = f.Out || f.P.IsDead || m.Field.Contains( f.P.WorldPosition ) ? 0 : f.Outside + 1;
-			if ( f.Outside >= 3 ) { f.Outside = 0; f.P.Teleport( SpotOf( m, f ) ); f.Last = f.P.WorldPosition; }
+			if ( f.Outside >= 3 ) { f.Outside = 0; f.P.Teleport( SpotOf( m, f ) ); f.Last = f.P.WorldPosition; f.MovedAt = RealTime.Now; }
 			// no animal goes that fast in peace; faster than a wolf, it was a teleport
 			var ran = f.P.WorldPosition.Distance( f.Last );
-			if ( ran > 5.5f * M && ran < 25f * M ) f.KnownUntil = Math.Max( f.KnownUntil, RealTime.Now + 5f );
+			// (3 s after the match moved them: their new place takes a moment to show here)
+			if ( RealTime.Now - f.MovedAt > 3f && ran > 5.5f * M && ran < 25f * M ) f.KnownUntil = Math.Max( f.KnownUntil, RealTime.Now + 5f );
 			f.Last = f.P.WorldPosition;
 		}
 		if ( m.State == "play" ) LeadHerd( m );

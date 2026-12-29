@@ -75,6 +75,8 @@ public class Kits : RustPlugin
 		_data = LoadData<KitsData>();
 		RegisterPermission( "kits.vip" );
 		RegisterPermission( "kits.admin" );
+		// a name is one word of /kit, as in Save: a space written in the config file would cut it
+		foreach ( var kit in _config.Kits ) kit.Name = kit.Name.Trim().Replace( ' ', '_' );
 		foreach ( var kit in _config.Kits ) if ( kit.Permission != "" ) RegisterPermission( kit.Permission );
 		// the vip group gets its kit the first time only: the server owner may change it afterwards
 		if ( !_data.DefaultsGranted )
@@ -155,7 +157,7 @@ public class Kits : RustPlugin
 	static string Locked( KitDef kit ) => kit.Permission == "kits.vip" ? /*lang*/ "VIP only" : kit.Permission == "kits.admin" ? /*lang*/ "Admins only" : /*lang*/ "Not for your group";
 
 	/// <summary>The answer to who claims a kit kept for others.</summary>
-	static string Refused( KitDef kit ) => kit.Permission == "kits.vip" ? Lang.Msg( "The <b>{0}</b> kit: vip only.", Lang.Phrase( kit.Name ) )
+	static string Refused( KitDef kit ) => kit.Permission == "kits.vip" ? Lang.Msg( "The <b>{0}</b> kit: VIP only.", Lang.Phrase( kit.Name ) )
 		: kit.Permission == "kits.admin" ? Lang.Msg( "The <b>{0}</b> kit: admins only.", Lang.Phrase( kit.Name ) ) : Lang.Msg( "The <b>{0}</b> kit: not for your group.", Lang.Phrase( kit.Name ) );
 
 	static string Often( KitDef kit ) => kit.CooldownMinutes > 0f ? Lang.Msg( "Every {0}", Time( (long)(kit.CooldownMinutes * 60f) ) ) : Lang.Msg( "As often as you like" );
@@ -226,6 +228,9 @@ public class Kits : RustPlugin
 		ShowMenu( p, menu );
 	}
 
+	/// <summary>The wait as the form shows it, rounded up: half a minute must not read as no wait.</summary>
+	static int WholeMinutes( KitDef kit ) => (int)kit.CooldownMinutes < kit.CooldownMinutes ? (int)kit.CooldownMinutes + 1 : (int)kit.CooldownMinutes;
+
 	/// <summary>The form of a kit; a new one, or one whose "Replace its items" is on, takes what the admin carries.</summary>
 	void Form( RustPlayer p, KitDef kit )
 	{
@@ -238,7 +243,7 @@ public class Kits : RustPlugin
 		if ( fresh ) menu.Fields.Add( new PluginMenuField { Id = "name", Label = /*lang*/ "Name", Hint = /*lang*/ "One word: players type /kit name", Placeholder = /*lang*/ "builder" } );
 		menu.Fields.Add( new PluginMenuField { Id = "about", Label = /*lang*/ "Description", Value = kit.Description, Placeholder = /*lang*/ "Wood and tools to build" } );
 		menu.Fields.Add( new PluginMenuField { Id = "who", Label = /*lang*/ "For", Type = "choice", Options = who, Value = now } );
-		menu.Fields.Add( new PluginMenuField { Id = "wait", Label = /*lang*/ "Minutes between two claims", Type = "number", Value = ((int)kit.CooldownMinutes).ToString() } );
+		menu.Fields.Add( new PluginMenuField { Id = "wait", Label = /*lang*/ "Minutes between two claims", Type = "number", Value = WholeMinutes( kit ).ToString() } );
 		// without Economy, only a kit that already has a price shows it: 0 opens it to everyone again
 		var priced = HasPlugin( "Economy" ) || kit.Price > 0;
 		if ( priced ) menu.Fields.Add( new PluginMenuField { Id = "price", Label = /*lang*/ "Price", Hint = Closed( kit ) ? /*lang*/ "Closed without Economy. 0: free" : /*lang*/ "0: free", Type = "number", Value = kit.Price.ToString() } );
@@ -263,7 +268,12 @@ public class Kits : RustPlugin
 		if ( name == "" || name == "new" || name == "edit" || name == "save" || name == "ask" || name == "delete" ) { Notify( p, /*lang*/ "Give the kit a name" ); return; }
 		var kit = Find( name );
 		if ( fresh && kit != null ) { Notify( p, Lang.Msg( "There is already a kit {0}", name ) ); return; }
-		if ( !fresh && kit == null ) { Notify( p, Lang.Msg( "No kit {0} any more", name ) ); return; }
+		if ( !fresh && kit == null ) { Notify( p, Lang.Msg( "Kit {0} no longer exists", name ) ); return; }
+		// refused before anything changes: read as 0, a mistyped number would open the kit to everyone
+		int minutes = 0;
+		int price = 0;
+		if ( !int.TryParse( cmd.Args[4], out minutes ) ) { Notify( p, Lang.Msg( "{0}: {1}", Lang.Phrase( /*lang*/ "Minutes between two claims" ), "0, 1, 2 ... 100000" ) ); return; }
+		if ( !int.TryParse( cmd.Args[5], out price ) ) { Notify( p, Lang.Msg( "{0}: {1}", Lang.Phrase( /*lang*/ "Price" ), "0, 1, 2 ... 1000000000" ) ); return; }
 		if ( fresh ) kit = new KitDef { Name = name };
 		if ( fresh || cmd.Args[7] == "1" )
 		{
@@ -275,11 +285,8 @@ public class Kits : RustPlugin
 		if ( cmd.Args[3] == "Everyone" ) kit.Permission = "";
 		else if ( cmd.Args[3] == "VIP" ) kit.Permission = "kits.vip";
 		else if ( cmd.Args[3] == "Admins" ) kit.Permission = "kits.admin";
-		int minutes = 0;
-		int price = 0;
-		int.TryParse( cmd.Args[4], out minutes );
-		int.TryParse( cmd.Args[5], out price );
-		kit.CooldownMinutes = Math.Clamp( minutes, 0, 100000 );
+		// left as shown: keep the exact wait of the config file, which may be a fraction
+		if ( minutes != WholeMinutes( kit ) ) kit.CooldownMinutes = Math.Clamp( minutes, 0, 100000 );
 		kit.Price = Math.Clamp( price, 0, 1000000000 );
 		kit.Icon = cmd.Args[6] != "" ? cmd.Args[6] : kit.Items.Count > 0 ? kit.Items[0].Item : "";
 		if ( fresh ) _config.Kits.Add( kit );

@@ -121,7 +121,11 @@ public static class Permissions
 	public static bool DeleteGroup( string name )
 	{
 		if ( name is null || name.Equals( DefaultGroup, StringComparison.OrdinalIgnoreCase ) || name.Equals( AdminGroup, StringComparison.OrdinalIgnoreCase ) ) return false;
-		if ( !Book.Groups.Remove( name ) ) return false;
+		if ( Group( name ) is not { } gone ) return false;
+		Book.Groups.Remove( name );
+		// the groups below move up to its parent: a later group of the same name must not get them back
+		foreach ( var child in Book.Groups.Values )
+			if ( string.Equals( child.Parent, name, StringComparison.OrdinalIgnoreCase ) ) child.Parent = gone.Parent ?? "";
 		foreach ( var user in Book.Users.Values ) user.Groups.RemoveAll( g => g.Equals( name, StringComparison.OrdinalIgnoreCase ) );
 		Save();
 		return true;

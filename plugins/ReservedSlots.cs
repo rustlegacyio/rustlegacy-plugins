@@ -41,7 +41,7 @@ public class ReservedSlots : RustPlugin
 	}
 
 	string Status() => QueueSize > 0 ? Lang.Msg( "{0}/{1} players, VIPs go first in the queue.", PlayerCount, MaxPlayers )
-		: Lang.Msg( "{0}/{1} players, {2} slots reserved for VIP.", PlayerCount, MaxPlayers, _config.Reserved );
+		: Lang.Msg( "{0}/{1} players, {2} slots reserved for VIPs.", PlayerCount, MaxPlayers, _config.Reserved );
 
 	public override bool GoesFirstInQueue( PluginConnection c ) => HasPermission( c.SteamId, "reservedslots.use" );
 

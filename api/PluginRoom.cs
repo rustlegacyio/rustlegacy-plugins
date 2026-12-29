@@ -31,6 +31,7 @@ public sealed class PluginRoom
 	internal static void Forget()
 	{
 		Open.Clear();
+		Names.Clear();
 		SceneEnds = false;
 	}
 
@@ -75,12 +76,14 @@ public sealed class PluginRoom
 		if ( At( player.GameObject ) is { } other && other != this && (other.Plugin != Plugin || other.Lives || Lives) ) return false;   // one life aside at a time
 		var rejoins = SavedAs is not null && player.RoomToRejoin == SavedAs;
 		var life = Lives && !guest && player.Aside is null;
+		var again = aside && player.Aside is not null && !Has( player );   // from another match: what they had on the island is aside already
 		aside = life || (aside && player.Aside is null);
-		if ( aside ) player.Crafting.CancelAll( refund: true );   // before they go: what does not fit stays on the island
+		if ( aside || again ) player.Crafting.CancelAll( refund: true );   // before they go: what does not fit stays where they were
 		player.StopWatching();
 		if ( !Has( player ) ) Rooms.Enter( player, Id, guest );
 		if ( !IsHere( player ) ) return false;   // a plugin told of their closed box closed the room
 		if ( aside ) player.PutAside( life );
+		else if ( again ) player.EmptyForGame();
 		if ( life ) Live( player, rejoins );
 		return true;
 	}
@@ -127,8 +130,19 @@ public sealed class PluginRoom
 
 	static WorldSave SaveOf( Scene scene ) => scene?.GetAllComponents<WorldSave>().FirstOrDefault();
 
-	static string KeyOf( RustPlugin plugin, string name ) =>
-		$"{plugin.Name}/{string.Concat( (name ?? "").ToLowerInvariant().Select( c => char.IsAsciiLetterOrDigit( c ) || c == '-' ? c : '_' ) )}";
+	/// <summary>By key, the name a plugin uses for it: the keys are in the saves and cannot change, so two names must not share one.</summary>
+	[SkipHotload]
+	static readonly Dictionary<string, string> Names = new();
+
+	/// <summary>Null, said in the console: the plugin already uses another name with the same key.</summary>
+	static string KeyOf( RustPlugin plugin, string name )
+	{
+		name = (name ?? "").ToLowerInvariant();
+		var key = $"{plugin.Name}/{string.Concat( name.Select( c => char.IsAsciiLetterOrDigit( c ) || c == '-' ? c : '_' ) )}";
+		if ( Names.TryAdd( key, name ) || Names[key] == name ) return key;
+		Log.Warning( $"[{plugin.Name}] saved room '{name}' refused, it would share the save of '{Names[key]}': only a-z, 0-9 and - tell two names apart" );
+		return null;
+	}
 
 	/// <summary>Everyone has another life there (<see cref="RustPlugin.OpenSavedRoom"/>).</summary>
 	public bool Lives { get; private init; }
@@ -179,7 +193,7 @@ public sealed class PluginRoom
 
 	internal static PluginRoom OpenSaved( RustPlugin plugin, string name, string title, bool keep, bool lives )
 	{
-		var key = KeyOf( plugin, name );
+		if ( KeyOf( plugin, name ) is not { } key ) return null;
 		if ( Open.Values.FirstOrDefault( r => r.SavedAs == key && r.IsOpen ) is { } there ) return there;
 		if ( Create( plugin, title, key, keep, lives ) is not { } room ) return null;
 		room._lives = SaveOf( plugin.Scene )?.SpawnRoom( key, keep, room.Id ) is { } saved ? new( saved ) : new();
@@ -190,9 +204,10 @@ public sealed class PluginRoom
 
 	internal static void DeleteSaved( RustPlugin plugin, string name )
 	{
-		var key = KeyOf( plugin, name );
+		if ( KeyOf( plugin, name ) is not { } key ) return;
 		Open.Values.FirstOrDefault( r => r.SavedAs == key )?.Close();
 		SaveOf( plugin.Scene )?.DeleteRoom( key );
+		Names.Remove( key );
 	}
 
 	internal static void StoreAll( WorldSave save = null )
@@ -207,6 +222,7 @@ public sealed class PluginRoom
 		foreach ( var room in Open.Values.Where( r => of is null || r.Plugin == of ).ToList() )
 			try { room.Close(); }
 			catch ( Exception e ) { DashboardFeed.Error( $"Room {room.Id} close failed: {e.Message}" ); }
+		foreach ( var key in Names.Keys.Where( k => of is null || k.StartsWith( $"{of.Name}/" ) ).ToList() ) Names.Remove( key );
 	}
 
 	/// <param name="save">The one being written; null: it will be written soon.</param>

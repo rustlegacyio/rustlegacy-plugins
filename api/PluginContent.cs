@@ -34,9 +34,9 @@ public static class PluginContent
 		if ( !IsPackage( asset ) ) return RenamedModels.Now( asset );
 		if ( _paths.TryGetValue( asset, out var path ) ) return path;
 		if ( _pending.Contains( asset ) && !(_retry.TryGetValue( asset, out var at ) && RealTime.Now >= at) ) return null;
-		_retry.Remove( asset );
 		string versioned = null;
-		if ( !IsHost && (versioned = ClientRevision( asset )) is null ) return null;
+		if ( !IsHost && (versioned = ClientRevision( asset )) is null ) return null;   // a due retry stays due until the host's list is here
+		_retry.Remove( asset );
 		_pending.Add( asset );
 		Mount( asset, versioned );
 		return null;

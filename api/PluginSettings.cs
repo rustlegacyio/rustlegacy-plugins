@@ -13,6 +13,8 @@ public static class PluginSettings
 		public float PluginValue { get; set; }
 		/// <summary>What a plugin had set before that: the saved ConVar may still say it when the host crashes.</summary>
 		public float? Earlier { get; set; }
+		/// <summary>All the recent ones, the last at the end: a plugin can change a setting several times before the ConVars are written.</summary>
+		public List<float> Past { get; set; }
 		/// <summary>Put back in memory. The engine writes the saved ConVars once a minute: until then the file still has the plugin's
 		/// value, and a crash would make it the host's own, so the entry is kept for a while (<see cref="PluginHost"/>).</summary>
 		public bool Restored { get; set; }
@@ -27,14 +29,16 @@ public static class PluginSettings
 	{
 		backups.TryGetValue( conVar, out var b );
 		var held = b is { Restored: false } && b.PluginValue == current;
-		backups[conVar] = new Backup { Origin = held ? b.Origin : current, PluginValue = pluginValue, Earlier = b?.PluginValue };
+		var past = b is null ? null : (b.Past ?? new()).Where( v => v != b.PluginValue ).Append( b.PluginValue ).TakeLast( 64 ).ToList();
+		backups[conVar] = new Backup { Origin = held ? b.Origin : current, PluginValue = pluginValue, Earlier = b?.PluginValue, Past = past };
 	}
 
 	/// <summary>Values to put back: the original of each setting that is still what the plugin set. A setting changed since
 	/// by the server owner keeps its value. <paramref name="fresh"/>: the first look since the game started, when the ConVars come from their
 	/// file and may be a minute behind.</summary>
 	public static Dictionary<string, float> Restore( IReadOnlyDictionary<string, Backup> backups, IReadOnlyDictionary<string, float> current, bool fresh = false ) =>
-		backups.Where( kv => current.TryGetValue( kv.Key, out var now ) && (now == kv.Value.PluginValue && !kv.Value.Restored || fresh && (now == kv.Value.PluginValue || now == kv.Value.Earlier)) )
+		backups.Where( kv => current.TryGetValue( kv.Key, out var now ) && (now == kv.Value.PluginValue && !kv.Value.Restored
+			|| fresh && (now == kv.Value.PluginValue || now == kv.Value.Earlier || kv.Value.Past?.Contains( now ) == true)) )
 			.ToDictionary( kv => kv.Key, kv => kv.Value.Origin );
 
 	/// <summary>The settings as the server owner wanted them: those a plugin still holds take their original back. This is what

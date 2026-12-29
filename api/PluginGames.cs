@@ -112,6 +112,8 @@ public static class PluginGames
 			var word = i < (words?.Count ?? 0) ? words[i] : null;
 			picked[f.Id] = word is null ? f.Value : f.Type switch
 			{
+				// without a list the window offers every item: the name goes to the plugin as it was sent, not checked here
+				"item" when word != "" && f.Options is not { Count: > 0 } => word,
 				// the window sends letters and digits only: "M4 + P250" comes as "M4  P250"
 				"choice" or "item" => f.Options.FirstOrDefault( o => PluginForm.Clean( o ).Equals( word, StringComparison.OrdinalIgnoreCase ) ) ?? f.Value,
 				"slider" or "number" => PluginForm.Snap( PluginForm.Number( word, PluginForm.Number( f.Value, f.Min ) ), f ),

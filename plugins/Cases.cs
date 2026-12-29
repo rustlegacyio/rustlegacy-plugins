@@ -317,7 +317,7 @@ public class Cases : RustPlugin
 			Title = Count( item.Item, item.Amount ), Text = Lang.Msg( "{0}, {1} %", Lang.Phrase( item.Rarity ), $"{percent:0.##}" ), Icon = item.Item, Color = color,
 			Sound = rare || item.Rarity == "Epic" || item.Rarity == "Legendary" ? "plugin_win" : "plugin_coin",
 		} );
-		if ( rare ) Broadcast( Lang.Msg( "<b>{0}</b> found <color={1}>{2}</color> from the {3} ({4} %).", p.DisplayName, color, Count( item.Item, item.Amount ), Lang.Phrase( c.Name ), $"{percent:0.##}" ) );
+		if ( rare ) Broadcast( Lang.Msg( "<b>{0}</b> found <color={1}>{2}</color> in the {3} ({4}%).", p.DisplayName, color, Count( item.Item, item.Amount ), Lang.Phrase( c.Name ), $"{percent:0.##}" ) );
 		if ( !Deliver( p, win ) ) Notify( p, p.IsDead || Playing( p ) != "" ? /*lang*/ "Your prize waits in /case" : /*lang*/ "Your inventory is full: the rest waits in /case" );
 		SaveData( _data );
 		if ( !p.IsDead ) Inside( p, index, true, item );
@@ -338,6 +338,7 @@ public class Cases : RustPlugin
 		var mine = Of( p );
 		if ( _opening.Contains( p.SteamId ) || mine.Wins.Count == 0 ) return;
 		if ( p.IsDead ) { Reply( p, /*lang*/ "Respawn first." ); return; }
+		if ( Playing( p ) != "" ) { Notify( p, /*lang*/ "Not during a game" ); return; }
 		var all = true;
 		for ( var i = mine.Wins.Count - 1; i >= 0; i-- ) if ( !Deliver( p, mine.Wins[i] ) ) all = false;
 		SaveData( _data );

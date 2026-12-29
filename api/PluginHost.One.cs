@@ -16,7 +16,13 @@ public sealed partial class PluginHost
 	/// plugins stop, <see cref="StopAll"/> resets everything without it.
 	/// shortcut: the last plugin to speak holds it, and the game's own value comes back, not what another plugin had set before; keep a stack of values when
 	/// two plugins really share a state.</summary>
-	internal static void Hold( RustPlugin plugin, RustPlayer player, string state, Action undo ) => _held[(player, state)] = (plugin.Name, undo);
+	internal static void Hold( RustPlugin plugin, RustPlayer player, string state, Action undo )
+	{
+		// a new entry: those of the players who left go, or they would stay in memory until the plugins stop
+		if ( !_held.ContainsKey( (player, state) ) )
+			foreach ( var gone in _held.Keys.Where( k => k.Player is not null && !k.Player.IsValid() ).ToList() ) _held.Remove( gone );
+		_held[(player, state)] = (plugin.Name, undo);
+	}
 
 	/// <summary>The state of <see cref="RustPlugin.SetFly"/>.</summary>
 	internal const string Flight = "fly";
@@ -98,6 +104,7 @@ public sealed partial class PluginHost
 		_timers.RemoveAll( t => t.Owner == plugin );
 		_themes.RemoveAll( t => t.Owner == plugin );
 		_tiles.RemoveAll( t => t.Owner == plugin );
+		if ( _home.Owner == plugin ) _home = default;
 		_playerActions.RemoveAll( a => a.Owner == plugin );
 		_games.RemoveAll( g => g.Owner == plugin );
 		foreach ( var match in _invited.Keys.Where( k => k.StartsWith( name + " " ) ).ToList() ) _invited.Remove( match );
@@ -119,6 +126,7 @@ public sealed partial class PluginHost
 			}
 			prop.GameObject.Destroy();
 		}
+		foreach ( var lit in _scene.GetAllComponents<DeployableObject>().Where( o => o.LightBy == name ).ToList() ) { lit.LightColor = ""; lit.LightBy = null; }
 		foreach ( var zone in _scene.GetAllComponents<PluginZone>().Where( z => z.Plugin == name ).ToList() ) zone.GameObject.Destroy();
 		foreach ( var mob in _scene.GetAllComponents<Animal>().Where( a => a.SpawnedBy == name && !string.IsNullOrEmpty( a.CustomSpecies ) ).ToList() ) mob.GameObject.Destroy();
 		foreach ( var bot in _scene.GetAllComponents<HostileBot>().Where( b => b.SpawnedBy == name && b.Squad is null ).ToList() ) bot.GameObject.Destroy();

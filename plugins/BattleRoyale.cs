@@ -300,12 +300,32 @@ public class BattleRoyale : RustPlugin
 			PayOwed( p );
 		}
 		Every( 1f, Tick );
+		Every( 5f, RefreshLobby );
 	}
 
 	int Wins( string id ) => _data.Wins.ContainsKey( id ) ? _data.Wins[id] : 0;
 	string KillsOf( BrPlayer f ) => f.Kills == 1 ? /*lang*/ "1 kill" : Lang.Msg( "{0} kills", f.Kills );
-	/// <summary>Friends start with two; the server's number is for strangers.</summary>
-	int Needed( BrMatch m ) => m.Fill > 1 ? 1 : m.Private ? 2 : _config.MinPlayers;
+	/// <summary>One is enough while a bot can still join; friends start with two; the server's number is for strangers.</summary>
+	int Needed( BrMatch m ) => m.Fill > 1 && FreeBots() > 0 ? 1 : m.Private ? 2 : _config.MinPlayers;
+
+	/// <summary>Bots that can still join a match: all of them share MaxBots.</summary>
+	int FreeBots()
+	{
+		var free = _config.MaxBots;
+		foreach ( var m in _matches ) free -= m.Bots.Count;
+		return free;
+	}
+
+	/// <summary>The bots of the other matches come and go: a match that waits may have enough players now, or not any more.</summary>
+	void RefreshLobby()
+	{
+		foreach ( var m in _matches )
+		{
+			if ( m.State != "wait" || (m.StartsAt > 0f) == (m.Queue.Count >= Needed( m )) ) continue;
+			Lobby();
+			return;
+		}
+	}
 	/// <summary>It counts for the prize and the best survivors.</summary>
 	bool Ranked( BrMatch m ) => !m.Private && m.Real >= Math.Max( 2, _config.PrizePlayers );
 	/// <summary>As much ground for each fighter, bots too, whatever their number: four in the circle of twenty would never meet.</summary>
@@ -496,8 +516,8 @@ public class BattleRoyale : RustPlugin
 	void Settings( RustPlayer p )
 	{
 		var menu = new PluginMenu { Title = /*lang*/ "Battle Royale settings", Icon = "settings", Color = Accent, Text = /*lang*/ "The place is for the next matches: those running do not change." };
-		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Start now", Description = /*lang*/ "The match that waits, or a new one", Icon = "play_arrow", Command = "/br start" } );
-		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Stop", Description = /*lang*/ "The match you are in or watch, else all of them", Icon = "stop", Command = "/br stop" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Start now", Description = /*lang*/ "The waiting match, or a new one", Icon = "play_arrow", Command = "/br start" } );
+		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Stop", Description = /*lang*/ "The match you are in or watching, otherwise all of them", Icon = "stop", Command = "/br stop" } );
 		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Last circle here", Icon = "my_location", Selected = _data.Placed, Command = "/br here" } );
 		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Random place", Icon = "casino", Selected = !_data.Placed, Command = "/br random" } );
 		ShowMenu( p, menu );
@@ -529,7 +549,7 @@ public class BattleRoyale : RustPlugin
 		var why = Refusal( p );
 		if ( why != "" ) { Reply( p, why ); return; }
 		m.Queue.Add( p.SteamId );
-		Reply( p, /*lang*/ "You are in the queue. Go on with what you were doing: the match takes you when it starts." );
+		Reply( p, /*lang*/ "You are in the queue. Keep doing what you were doing: you will join the match when it starts." );
 		if ( m.Queue.Count == 1 && !m.Private ) Invite( p, m, Lang.Msg( "<b>{0}</b> wants to play <color={1}>Battle Royale</color>.", p.DisplayName, Accent ) );
 		Lobby();
 		if ( m.Vote != null ) ShowVote( p, m.Vote, "/br vote", Accent );
@@ -1077,9 +1097,7 @@ public class BattleRoyale : RustPlugin
 	/// <summary>They are in the plane, and jump one after the other along the circle.</summary>
 	void AddBots( BrMatch m )
 	{
-		var room = _config.MaxBots;
-		foreach ( var other in _matches ) room -= other.Bots.Count;
-		var count = Math.Min( Math.Min( room, _names.Count ), m.Fill - m.Real );
+		var count = Math.Min( Math.Min( FreeBots(), _names.Count ), m.Fill - m.Real );
 		for ( var i = 0; i < count; i++ )
 		{
 			var name = _names[i];
@@ -1476,7 +1494,7 @@ public class BattleRoyale : RustPlugin
 		_data.Paid[p.SteamId] = now;
 		SaveData( _data );
 		foreach ( var prize in _config.Prize ) Pay( p, prize.Item, prize.Amount );
-		Notify( p, new PluginNotice { Title = /*lang*/ "You won the prize", Text = Wins( p.SteamId ) == 1 ? /*lang*/ "Your first match won" : Lang.Msg( "{0} matches won", Wins( p.SteamId ) ), Icon = "emoji_events", Color = "#ffd200", Seconds = 6f, Sound = "plugin_coin" } );
+		Notify( p, new PluginNotice { Title = /*lang*/ "You won the prize", Text = Wins( p.SteamId ) == 1 ? /*lang*/ "Your first win" : Lang.Msg( "{0} matches won", Wins( p.SteamId ) ), Icon = "emoji_events", Color = "#ffd200", Seconds = 6f, Sound = "plugin_coin" } );
 	}
 
 	/// <summary>In their own inventory; what does not fit falls in a bag at their feet, a second later: they are on their way back.</summary>

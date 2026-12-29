@@ -78,7 +78,7 @@ public static partial class PluginCatalog
 		("Parkour", "Jump courses against the clock, drawn in game by an admin. /parkour"),
 		("Archipelago", "A multiworld randomizer: your recipes are in other games, and what you buy here sends them their items. /ap"),
 		("OfflineRaid", "Bases take no damage while their owners are offline. Leaving does not stop a raid. /offline"),
-		("Headlamp", "A helmet with a lamp, both hands free. Everyone can craft it; F switches it."),
+		("Headlamp", "A helmet with a lamp, both hands free. Everyone can craft it; F turns it on and off."),
 	}.Concat( NotOutYet() ).ToArray();
 
 	/// <summary>Plugins that changed name, old to new (12/12/2026, after 2.15.1): servers keep what they ticked, their settings and their rankings

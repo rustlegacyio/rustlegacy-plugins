@@ -57,7 +57,7 @@ public class Jail : RustPlugin
 	/// <summary>SteamID → RealTime until which nothing hurts them: they may have been taken in the air.</summary>
 	readonly Dictionary<string, float> _safeUntil = new Dictionary<string, float>();
 
-	public override string Description => /*lang*/ "Admins send a player to jail for some minutes. /jail";
+	public override string Description => /*lang*/ "Admins send a player to jail for a few minutes. /jail";
 
 	public override void OnLoaded()
 	{
@@ -327,7 +327,7 @@ public class Jail : RustPlugin
 		if ( !_data.Placed ) { Reply( p, /*lang*/ "No jail yet: stand where it should be and type <b>/jail here</b>." ); return; }
 		var target = FindPlayer( cmd.Args[0] );
 		if ( target == null ) { Reply( p, Lang.Msg( "No player called {0} online.", Plain( cmd.Args[0] ) ) ); return; }
-		if ( Playing( target ) != "" ) { Reply( p, Lang.Msg( "{0} is in a mini-game ({1}): wait for its end.", Plain( target.DisplayName ), Lang.Phrase( Playing( target ) ) ) ); return; }
+		if ( Playing( target ) != "" ) { Reply( p, Lang.Msg( "{0} is in a mini-game ({1}): wait for it to end.", Plain( target.DisplayName ), Lang.Phrase( Playing( target ) ) ) ); return; }
 		if ( RoomOf( target ) != null ) { Reply( p, Lang.Msg( "{0} is in {1}: wait for their return.", Plain( target.DisplayName ), Lang.Phrase( RoomOf( target ).Title ) ) ); return; }
 		var minutes = 0;
 		if ( !int.TryParse( cmd.Arg( 1 ), out minutes ) || minutes < 1 || minutes > _config.MaxMinutes ) { Reply( p, Lang.Msg( "/jail player minutes reason, 1 to {0} minutes", _config.MaxMinutes ) ); return; }

@@ -110,7 +110,7 @@ public class Chat : RustPlugin
 		else minutes = 60;
 		if ( words.Count == 0 ) { Reply( cmd.Player, /*lang*/ "Usage: /mute <player> [minutes]" ); return; }
 		var target = FindPlayer( string.Join( " ", words ) );
-		if ( target == null ) { Reply( cmd.Player, /*lang*/ "No such player online: their name or SteamID." ); return; }
+		if ( target == null ) { Reply( cmd.Player, /*lang*/ "No such player online: use their name or SteamID." ); return; }
 		if ( target != cmd.Player && IsAdmin( target ) && !AdminMenu.IsOwnerConnection( cmd.Player.Network.Owner ) ) { Reply( cmd.Player, /*lang*/ "Admins are out of reach." ); return; }
 		_data.Muted[target.SteamId] = Now() + Math.Max( 1, minutes ) * 60L;
 		SaveData( _data );

@@ -7,7 +7,7 @@ public sealed class PluginItem
 	public string Id { get; set; } = "";
 	/// <summary>The game item it is made from ("M4"): its model, its rules, its sounds. Plugins cannot add new kinds of item.</summary>
 	public string Base { get; set; } = "";
-	/// <summary>The name players see.</summary>
+	/// <summary>The name players see. When a game item has the same name, only <see cref="Id"/> finds this one.</summary>
 	public string Title { get; set; } = "";
 	public string Description { get; set; } = "";
 	/// <summary>An https image (<see cref="RichChat.ImageHosts"/>), a picture of the game or of an addon ("ui/my_addon/gun.png") or a game item's name
@@ -155,6 +155,8 @@ public static class VariantPaint
 		_painted.Clear();
 		_animations.Clear();
 		_failed.Clear();
+		_legacy.Clear();
+		ItemVariants.RetryModels();
 	}
 
 	/// <summary>Takes every <c>Materials.SetOverride</c> off a reused renderer. The engine's ClearMaterialOverrides and
@@ -362,13 +364,17 @@ public static class VariantPaint
 			var small = 0;
 			while ( (width >> small) * (height >> small) > done ) small++;
 			if ( (width >> small) * (height >> small) != done ) continue;
-			var mean = MathF.Max( 1f, pixels.Average( Light ) );
 			var bytes = new byte[done * 4];
-			for ( var i = 0; i < done; i++ )
+			// up to a million pixels: on the main thread the game froze when the item was first shown
+			await GameTask.RunInThreadAsync( () =>
 			{
-				var p = paint( pixels[i], Light( pixels[i] ), mean );
-				(bytes[i * 4], bytes[i * 4 + 1], bytes[i * 4 + 2], bytes[i * 4 + 3]) = (p.r, p.g, p.b, p.a);
-			}
+				var mean = MathF.Max( 1f, pixels.Average( Light ) );
+				for ( var i = 0; i < done; i++ )
+				{
+					var p = paint( pixels[i], Light( pixels[i] ), mean );
+					(bytes[i * 4], bytes[i * 4 + 1], bytes[i * 4 + 2], bytes[i * 4 + 3]) = (p.r, p.g, p.b, p.a);
+				}
+			} );
 			copy.Set( "g_tColor", Texture.Create( width >> small, height >> small ).WithData( bytes ).WithMips().Finish() );
 		}
 	}
@@ -517,6 +523,7 @@ public static class ItemVariants
 		if ( !string.IsNullOrWhiteSpace( item.WorldModel ) )
 		{
 			def.VariantWorldModel = item.WorldModel.Trim();
+			def.VariantBaseRig = item.BaseRig;   // also without a ViewModel: HeldMuzzle needs it
 			def.WorldModel = null;
 			def.VanillaWorldModel = null;   // same: the plugin's held model in Vanilla too
 			def.VanillaNoWorldModel = false;
@@ -579,6 +586,9 @@ public static class ItemVariants
 	}
 
 	static readonly HashSet<string> _badModels = new( StringComparer.OrdinalIgnoreCase );
+
+	/// <summary>Another server may have the model that was missing on the one before.</summary>
+	internal static void RetryModels() => _badModels.Clear();
 
 	/// <summary>Each machine: whose look <paramref name="held"/> has in the hands of a player with these skins (<see cref="RustPlugin.SetSkins"/>). A custom
 	/// item keeps its own: the marked gun of a mini-game stays what it is.</summary>
@@ -656,7 +666,9 @@ public static class ItemVariants
 		if ( def is null ) return null;
 		_byId[id] = def;
 		_byName[item.Id] = def;
-		if ( !string.IsNullOrWhiteSpace( item.Title ) ) _byName[item.Title] = def;
+		// never a game item's name: every "M4" of the loot tables would become the custom one
+		// nor another custom item's id or name; its own is refreshed when it is defined again
+		if ( !string.IsNullOrWhiteSpace( item.Title ) && (ItemDatabase.Find( item.Title.Trim() ) is not { } same || same.VariantId == id) ) _byName[item.Title] = def;
 		_json[item.Id] = json;
 		Revision++;
 		return def;
@@ -668,6 +680,7 @@ public static class ItemVariants
 		_byId.Clear();
 		_byName.Clear();
 		_json.Clear();
+		RetryModels();
 		Revision++;
 	}
 

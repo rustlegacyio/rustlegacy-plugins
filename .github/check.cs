@@ -19,7 +19,7 @@ if ( args is ["--changed", var list] )
 }
 else files = [.. args.SelectMany( a => Directory.Exists( a ) ? Directory.GetFiles( a, "*.cs" ) : [a] )];
 
-var scripts = files.Where( f => f.EndsWith( ".cs" ) && !f.EndsWith( "check.cs" ) ).ToArray();
+var scripts = files.Where( f => f.EndsWith( ".cs" ) && Path.GetFileName( f ) != "check.cs" ).ToArray();
 foreach ( var path in scripts ) Check( path );
 Console.WriteLine( $"{scripts.Length} files, {errors} errors" );
 return errors == 0 && (scripts.Length > 0 || args is ["--changed", _]) ? 0 : 1;
@@ -44,9 +44,13 @@ void Check( string path )
 		else if ( node is QualifiedNameSyntax or MemberAccessExpressionSyntax && node.Parent is not (QualifiedNameSyntax or MemberAccessExpressionSyntax)
 			&& Regex.IsMatch( node.ToString(), @"^(global::)?System\.(IO|Net|Reflection|Diagnostics|Runtime)\b" ) )
 			At( node.GetLocation(), $"The script engine refuses {node}: use the plugin API (GUIDE.md)." );
-		else if ( node is LiteralExpressionSyntax && Regex.IsMatch( node.ToString(), @"discord(app)?\.com/api/webhooks/\d" ) )
-			At( node.GetLocation(), "A webhook URL is a secret: read it from the plugin's config, and delete this one in Discord." );
 	}
+
+	// the text, not the nodes: a comment or code under #if is published too
+	var lines = File.ReadAllLines( path );
+	for ( var i = 0; i < lines.Length; i++ )
+		if ( Regex.IsMatch( lines[i], @"discord(app)?\.com/api/(v\d+/)?webhooks/\d", RegexOptions.IgnoreCase ) )
+			Error( path, i + 1, "A webhook URL is a secret: read it from the plugin's config, and delete this one in Discord." );
 
 	void At( Location where, string text ) => Error( path, where.GetLineSpan().StartLinePosition.Line + 1, text );
 }

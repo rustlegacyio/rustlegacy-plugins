@@ -71,7 +71,7 @@ public sealed class PluginChat
 			if ( command.Length > maxCommand || command.Any( char.IsControl ) ) command = "";
 			if ( text.Length == 0 && string.IsNullOrWhiteSpace( p.Icon ) && !p.Break ) continue;
 			kept.Add( new() { Text = text, Command = command, Icon = p.Icon ?? "", Color = p.Color ?? "", Tooltip = OneLine( p.Tooltip, 200 ), Bold = p.Bold, Button = p.Button, Break = p.Break,
-				Css = p.Css is { Length: > 0 and <= MaxCss } ? PluginCss.Paint( p.Css ) : "" } );
+				Css = CssLength( p.Css ) <= MaxCss ? PluginCss.Paint( p.Css ) : "" } );
 		}
 		return kept;
 	}
@@ -86,12 +86,25 @@ public sealed class PluginChat
 			if ( p.Command.Length > 0 ) { pieces.Add( new( p.Text, null, false, p ) ); continue; }
 			if ( p.Icon.Length > 0 ) pieces.Add( new( "", null, p.Text.Length > 0, p ) );
 			if ( p.Text.StartsWith( ' ' ) && pieces.Count > 0 ) pieces[^1] = pieces[^1] with { Space = true };
-			// a styled text stays whole: its background and edges go around it, not around each word
-			if ( p.Css.Length > 0 ) { if ( p.Text.Trim().Length > 0 ) pieces.Add( new( p.Text.Trim(), null, p.Text.EndsWith( ' ' ), p ) ); continue; }
+			// a styled text stays whole: its background and edges go around it, not around each word; only a server's emoji, a picture, cuts it
+			if ( p.Css.Length > 0 )
+			{
+				var first = pieces.Count;
+				foreach ( var w in EmojiText.Split( p.Text.Trim(), known, rest ) )
+				{
+					if ( pieces.Count > first && w.Emoji is null && pieces[^1].Emoji is null ) pieces[^1] = pieces[^1] with { Text = $"{pieces[^1].Text} {w.Text}", Space = w.Space };
+					else pieces.Add( w with { Part = p } );
+				}
+				if ( pieces.Count > first && p.Text.EndsWith( ' ' ) ) pieces[^1] = pieces[^1] with { Space = true };
+				continue;
+			}
 			pieces.AddRange( EmojiText.Split( p.Text, known, rest ).Select( w => w with { Part = p } ) );
 		}
 		return pieces;
 	}
+
+	/// <summary>Without the spaces and the last ";" that <see cref="PluginCss.Paint"/> adds: what the host accepted must pass again on each player's machine.</summary>
+	static int CssLength( string css ) => (css ?? "").Replace( ": ", ":" ).Replace( "; ", ";" ).TrimEnd( ';' ).Length;
 
 	static string OneLine( string text, int max )
 	{

@@ -13,7 +13,7 @@ public class RemoverConfig
 	public bool Refund { get; set; } = true;
 	/// <summary>Minutes without removing after an explosion hit one of the player's buildings.</summary>
 	public float RaidLockMinutes { get; set; } = 5f;
-	/// <summary>Reach of /remove and /owner, in meters.</summary>
+	/// <summary>Reach of /remove, in meters (/owner, for admins, always reaches 30 m).</summary>
 	public float Reach { get; set; } = 5f;
 }
 
@@ -27,7 +27,7 @@ public class Remover : RustPlugin
 	{
 		_config = LoadConfig<RemoverConfig>();
 		AddCommand( "remove", OnRemove, /*lang*/ "Remove the piece or object you look at (yours)" );
-		AddCommand( "owner", OnOwner, /*lang*/ "Whose is the piece or object you look at", true );
+		AddCommand( "owner", OnOwner, /*lang*/ "See who owns the piece or object you look at", true );
 		foreach ( var p in Players ) OnPlayerConnected( p );
 	}
 

@@ -1,7 +1,7 @@
 // Groups: admins manage the server's groups in game, with a menu or chat commands, instead of the server console
 // (rl_perm). /group opens a menu: every player online and, for each group, a button that puts them in it or takes them out.
 //   /group add <player> <group>     /group remove <player> <group>     /group create <name> [parent]
-//   /group grant <group> <perm>     /group revoke <group> <perm>       /group info <player|group>
+//   /group grant <group> <perm>     /group revoke <group> <perm>       /group info [player] (without one: the names of all groups)
 // Groups and permissions are shared by every plugin (Kits, Home, ReservedSlots...) and kept in plugins/permissions.json.
 // Members of the "admin" group are admins for every plugin: give it only to people you trust.
 // Install: copy this file into the server's data folder, plugins/Groups.cs.
@@ -38,12 +38,12 @@ public class Groups : RustPlugin
 		var a = cmd.Args.Length > 1 ? cmd.Args[1] : "";
 		var b = cmd.Args.Length > 2 ? cmd.Args[2].ToLowerInvariant() : "";
 		if ( action == "" ) { Menu( me ); return; }
-		if ( (action == "create" || action == "add" || action == "remove" || action == "grant") && (GroupInherits( b, "admin" ) || a.ToLowerInvariant() == "admin") && !IsOwner( me ) ) { Reply( me, /*lang*/ "Only the server owner changes the admin group." ); return; }
+		if ( (action == "create" || action == "add" || action == "remove" || action == "grant" || action == "revoke") && (GroupInherits( b, "admin" ) || a.ToLowerInvariant() == "admin" || ((action == "grant" || action == "revoke") && GroupInherits( a.ToLowerInvariant(), "admin" ))) && !IsOwner( me ) ) { Reply( me, /*lang*/ "Only the server owner changes the admin group." ); return; }
 		if ( action == "create" ) { Reply( me, CreateGroup( a.ToLowerInvariant(), b ) ? Lang.Msg( "Group <b>{0}</b> created.", a ) : Lang.Msg( "<b>{0}</b> exists already.", a ) ); return; }
 		if ( action == "grant" || action == "revoke" )
 		{
 			var done = action == "grant" ? GrantPermission( a.ToLowerInvariant(), b ) : RevokePermission( a.ToLowerInvariant(), b );
-			Reply( me, done ? Lang.Msg( "{0}: <b>{1}</b> for <b>{2}</b>.", Lang.Phrase( action ), b, a ) : /*lang*/ "Nothing changed (unknown group, or already so)." );
+			Reply( me, done ? Lang.Msg( "{0}: <b>{1}</b> for <b>{2}</b>.", Lang.Phrase( action ), b, a ) : /*lang*/ "Nothing changed (unknown group, or already set)." );
 			return;
 		}
 		if ( action == "info" )

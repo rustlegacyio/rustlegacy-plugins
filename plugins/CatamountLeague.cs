@@ -315,8 +315,8 @@ public class CatamountLeague : RustPlugin
 			Pages = new List<PluginTile>
 			{
 				new PluginTile { Label = /*lang*/ "Best players", Icon = "emoji_events", Command = "/ball top" },
-				new PluginTile { Label = /*lang*/ "Ball in a corner", Icon = "turn_slight_left", Command = "/ball corner", Description = /*lang*/ "In practice: try a shot from there, the clock stopped" },
-				new PluginTile { Label = /*lang*/ "Stop", Icon = "stop", Command = "/ball stop", Description = /*lang*/ "The match you are in or watch, else all of them", AdminOnly = true },
+				new PluginTile { Label = /*lang*/ "Ball in a corner", Icon = "turn_slight_left", Command = "/ball corner", Description = /*lang*/ "In practice: try a shot from there, with the clock stopped" },
+				new PluginTile { Label = /*lang*/ "Stop", Icon = "stop", Command = "/ball stop", Description = /*lang*/ "The match you are in or watching, otherwise all of them", AdminOnly = true },
 			},
 		} );
 	}
@@ -393,6 +393,7 @@ public class CatamountLeague : RustPlugin
 		foreach ( var m in _matches.ToList() )
 		{
 			if ( (own != null && own != m) || m.State == "over" ) continue;
+			m.Golden = false;   // else End takes it for a draw and asks them for another match
 			End( m, "", /*lang*/ "An admin stopped the match" );
 			stopped = true;
 		}
@@ -644,7 +645,8 @@ public class CatamountLeague : RustPlugin
 		if ( m.BackAt > 0f )
 		{
 			var next = running ? m.RunGoals % NextX.Length : 0;
-			if ( RealTime.Now >= m.BackAt ) PutBall( m, new Vector3( NextX[next], NextY[next], BallRadius ) );
+			var side = SizeOf( m, "Red" ) > 0 ? 1f : -1f;   // alone on Blue: the same places, seen from the other side
+			if ( RealTime.Now >= m.BackAt ) PutBall( m, new Vector3( NextX[next] * side, NextY[next] * side, BallRadius ) );
 			return;
 		}
 		if ( !running && !m.Loose && Alone( m ) && m.LastId != "" )

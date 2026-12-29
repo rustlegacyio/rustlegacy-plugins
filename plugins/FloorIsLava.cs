@@ -202,7 +202,14 @@ public class FloorIsLava : RustPlugin
 	float Flat( Vector3 a, Vector3 b ) => a.WithZ( 0f ).Distance( b.WithZ( 0f ) ) / 39.37f;
 	string KillsOf( LavaPlayer f ) => f.Kills == 1 ? /*lang*/ "1 kill" : Lang.Msg( "{0} kills", f.Kills );
 	/// <summary>Friends start with two; the server's number is for strangers.</summary>
-	int Needed( LavaMatch m ) => m.Fill > 1 ? 1 : m.Private ? 2 : _config.MinPlayers;
+	int Needed( LavaMatch m ) => m.Fill > 1 && FreeBots() > 0 ? 1 : m.Private ? 2 : _config.MinPlayers;
+	/// <summary>Bots that can still come: the limit is for all the matches together.</summary>
+	int FreeBots()
+	{
+		var free = _config.MaxBots;
+		foreach ( var m in _matches ) free -= m.Bots.Count;
+		return free;
+	}
 	/// <summary>Players and bots.</summary>
 	int Left( LavaMatch m ) => Standing( m ).Count + m.Bots.Count;
 	/// <summary>The lava no longer stops: it is under way, or the next one will be.</summary>
@@ -371,7 +378,7 @@ public class FloorIsLava : RustPlugin
 		var why = Refusal( p );
 		if ( why != "" ) { Reply( p, why ); return; }
 		m.Queue.Add( p.SteamId );
-		Reply( p, /*lang*/ "You are in the queue. Go on with what you were doing: the match takes you when it starts." );
+		Reply( p, /*lang*/ "You are in the queue. Keep doing what you were doing: you will join the match when it starts." );
 		if ( m.Queue.Count == 1 && !m.Private ) Invite( p, m );
 		Lobby();
 	}
@@ -452,27 +459,32 @@ public class FloorIsLava : RustPlugin
 	void StartMatch( LavaMatch m, bool forced )
 	{
 		var ready = new List<RustPlayer>();
+		var refused = new Dictionary<string, string>();   // SteamID → why
 		foreach ( var p in Players )
 		{
 			if ( !m.Queue.Contains( p.SteamId ) ) continue;
 			var why = Refusal( p );
 			if ( why == "" ) ready.Add( p );
-			else Reply( p, Lang.Msg( "The match starts without you. {0}", Lang.Phrase( why ) ) );
+			else refused[p.SteamId] = why;
 		}
 		var enough = ready.Count > 0 && (forced || ready.Count >= Needed( m ));
-		m.Queue.Clear();
-		m.StartsAt = 0f;
 		if ( !enough || !Open( m ) )
 		{
-			foreach ( var p in ready )
+			foreach ( var p in Players )
 			{
+				if ( !m.Queue.Contains( p.SteamId ) ) continue;
+				if ( !enough && refused.ContainsKey( p.SteamId ) ) Reply( p, refused[p.SteamId] );
 				Reply( p, enough ? /*lang*/ "No place was found. Try another one." : /*lang*/ "Not enough players any more. You are still in the queue." );
-				if ( !enough ) m.Queue.Add( p.SteamId );
 			}
-			if ( m.Queue.Count == 0 ) _matches.Remove( m );
+			if ( enough ) _matches.Remove( m );
+			else m.StartsAt = RealTime.Now + _config.LobbySeconds;   // a full wait: the 5 seconds of a match with bots would fill the chat
 			Lobby();
 			return;
 		}
+		foreach ( var p in Players )
+			if ( refused.ContainsKey( p.SteamId ) ) Reply( p, Lang.Msg( "The match starts without you. {0}", Lang.Phrase( refused[p.SteamId] ) ) );
+		m.Queue.Clear();
+		m.StartsAt = 0f;
 		Lobby();
 		m.State = "play";
 		var taken = new List<Vector3>();
@@ -687,8 +699,7 @@ public class FloorIsLava : RustPlugin
 
 	void AddBots( LavaMatch m, int real, List<Vector3> taken )
 	{
-		var room = _config.MaxBots;
-		foreach ( var other in _matches ) room -= other.Bots.Count;
+		var room = FreeBots();
 		var count = Math.Min( Math.Min( room, _names.Count ), m.Fill - real );
 		var rock = new Dictionary<string, int>();
 		rock["Rock"] = 1;
@@ -810,6 +821,7 @@ public class FloorIsLava : RustPlugin
 			}
 			if ( m.State == "wait" && m.StartsAt > 0f && RealTime.Now >= m.StartsAt ) StartMatch( m, false );
 			else if ( m.State == "play" ) Second( m );
+			else if ( m.State == "wait" && m.StartsAt == 0f && m.Queue.Count >= Needed( m ) ) Lobby();   // another match freed its bots
 		}
 		// who stopped watching
 		foreach ( var p in Players ) if ( _shown.ContainsKey( p.SteamId ) && SeenBy( p ) == null ) ClearScreen( p );
@@ -824,7 +836,7 @@ public class FloorIsLava : RustPlugin
 			var low = High( f.P.WorldPosition ) < Safe( m ) + 0.2f;
 			if ( low == f.Low ) continue;
 			f.Low = low;
-			if ( low ) SetStatus( f.P, "climb", /*lang*/ "The next rise reaches you: climb", Danger, "volcano" );
+			if ( low ) SetStatus( f.P, "climb", /*lang*/ "The next rise will reach you: climb", Danger, "volcano" );
 			else RemoveStatus( f.P, "climb" );
 		}
 		foreach ( var b in m.Bots.Values ) if ( b.Body != null && b.Body.IsValid() ) Lead( m, b );
@@ -929,7 +941,12 @@ public class FloorIsLava : RustPlugin
 	/// <summary>Someone fell or left: one left has won (alone from the start, they practice until they fall). No player left: the bots won.</summary>
 	void CheckLeft( LavaMatch m )
 	{
-		if ( m.In.Count == 0 ) { Close( m ); return; }
+		if ( m.In.Count == 0 )
+		{
+			if ( m.State == "play" && m.Scores.Count > 0 ) MatchOver( m.Id, m.Scores );   // those who fell and went home before the last one left
+			Close( m );
+			return;
+		}
 		if ( m.State != "play" ) return;
 		var left = Standing( m );
 		if ( left.Count == 0 ) End( m, null );

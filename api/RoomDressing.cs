@@ -60,8 +60,9 @@ static class RoomDressing
 				if ( based ) put.Add( room.SpawnProp( piece.Model, ground, yaw ) );
 				else if ( put.Count == first ) break;   // not without its first piece
 			}
-			if ( put.Count == first ) continue;
+			// even when it did not fit: a scene too big for this place would take all the tries
 			bag.RemoveAt( bag.Count - 1 );
+			if ( put.Count == first ) continue;
 			anchors.Add( floor );
 		}
 		return put;

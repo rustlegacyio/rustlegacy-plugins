@@ -443,7 +443,7 @@ public class Duel : RustPlugin
 		var refusal = Refusal( p );
 		if ( refusal != "" ) { Reply( p, refusal ); return; }
 		if ( Full() ) { Reply( p, /*lang*/ "Too many duels are on, try again in a minute." ); return; }
-		if ( Before( _waits, $"{p.SteamId} {target.SteamId}" ) ) { Reply( p, Lang.Msg( "{0} declined, leave them a few minutes.", target.DisplayName ) ); return; }
+		if ( Before( _waits, $"{p.SteamId} {target.SteamId}" ) ) { Reply( p, Lang.Msg( "{0} declined, give them a few minutes.", target.DisplayName ) ); return; }
 		if ( Before( _waits, p.SteamId ) ) { Reply( p, /*lang*/ "Wait a little before the next challenge." ); return; }
 		var ignored = IsIgnoring( target, p );
 		if ( Refusal( target ) != "" || ChallengeTo( target ) != null || (ignored && In( _unseen, target ) != null) ) { Reply( p, Lang.Msg( "{0} cannot duel right now.", target.DisplayName ) ); return; }
@@ -581,7 +581,7 @@ public class Duel : RustPlugin
 		if ( apart < 5 || apart > 80 )
 		{
 			_first = null;
-			Reply( p, Lang.Msg( "The two points are {0} m apart: 5 to 80 m. Start again with the first one.", apart ) );
+			Reply( p, Lang.Msg( "The two points are {0} m apart, but they must be 5 to 80 m apart. Start again with the first one.", apart ) );
 			return;
 		}
 		_data.Spots.Add( new DuelSpot { A = _first.Value, B = p.WorldPosition } );
@@ -950,7 +950,7 @@ public class Duel : RustPlugin
 			_data.Spots.Clear();
 			List();
 			SaveData( _data );
-			Reply( p, /*lang*/ "Duel spots removed: each duel takes a place of the island." );
+			Reply( p, /*lang*/ "Duel spots removed: each duel now picks a place on the island." );
 		}
 		else
 		{

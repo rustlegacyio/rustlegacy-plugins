@@ -49,7 +49,13 @@ public sealed partial class PluginHost
 	static bool AddInvited( RustPlugin owner, PluginMatch match, RustPlayer player, RustPlayer from = null )
 	{
 		var key = $"{owner.Name} {match.Id}";
-		if ( !_invited.TryGetValue( key, out var list ) ) _invited[key] = list = new();
+		if ( !_invited.TryGetValue( key, out var list ) )
+		{
+			// the invitations go with their match, not with its score: an arena plays round after round under the same id
+			var played = MatchesOf( owner, player ).Select( m => $"{owner.Name} {m.Id}" ).ToHashSet();
+			foreach ( var old in _invited.Keys.Where( k => k.StartsWith( owner.Name + " " ) && !played.Contains( k ) ).ToList() ) _invited.Remove( old );
+			_invited[key] = list = new();
+		}
 		if ( from is null || !player.Ignoring( from.SteamId ) ) return list.Remove( Unseen( player ) ) | list.Add( player.SteamId );
 		if ( !list.Add( player.SteamId ) ) return false;
 		list.Add( Unseen( player ) );
@@ -169,7 +175,8 @@ public sealed partial class PluginHost
 		}
 		if ( match is null ) return "";
 		foreach ( var player in players ) AddInvited( owner, match, player );
-		Call( owner, "OnPluginCall", p => p.OnPluginCall( "together", new[] { match.Id } ) );   // all there: the game may shorten its lobby
+		// object[]: this version hands over to the text one, not the other way round
+		Call( owner, "OnPluginCall", p => p.OnPluginCall( "together", new object[] { match.Id } ) );   // all there: the game may shorten its lobby
 		return match.Id;
 	}
 
@@ -186,7 +193,8 @@ public sealed partial class PluginHost
 	{
 		string Arg( int i ) => i < args.Length ? args[i] : "";
 		var action = Arg( 0 ).ToLowerInvariant();
-		(RustPlugin Owner, PluginGameInfo Game) Find( string command ) => GamesOf( player ).FirstOrDefault( g => g.Game.Command.Equals( command, StringComparison.OrdinalIgnoreCase ) );
+		// a game now kept for admins can still be left
+		(RustPlugin Owner, PluginGameInfo Game) Find( string command ) => (action == "leave" ? _games : GamesOf( player )).FirstOrDefault( g => g.Game.Command.Equals( command, StringComparison.OrdinalIgnoreCase ) );
 		if ( action == PluginGames.CancelCommand ) { CancelGames( player ); return; }
 		if ( action == "leave" && Arg( 1 ) == "" ) { LeaveGames( player ); return; }
 		var (owner, game) = Find( Arg( 1 ) );
@@ -202,7 +210,7 @@ public sealed partial class PluginHost
 		}
 		if ( action == "start" )
 		{
-			if ( matches.FirstOrDefault( m => m.Inside && m.MayStart ) is { } mine ) Call( owner, "OnPluginCall", p => p.OnPluginCall( "start", new[] { mine.Id } ) );
+			if ( matches.FirstOrDefault( m => m.Inside && m.MayStart ) is { } mine ) Call( owner, "OnPluginCall", p => p.OnPluginCall( "start", new object[] { mine.Id } ) );
 			else player.PluginSay( Lang.Msg( "That game has started." ) );
 			return;
 		}
@@ -239,7 +247,7 @@ public sealed partial class PluginHost
 	/// <summary>"/cancel": out of the game they wait for; one that has started is not left by a slip ("/games leave", the pause menu).</summary>
 	static void CancelGames( RustPlayer player )
 	{
-		var waits = player.PluginGame.Length == 0 && GamesOf( player ).Any( g => MatchesOf( g.Owner, player ).Any( m => m.Inside ) );
+		var waits = player.PluginGame.Length == 0 && _games.Any( g => MatchesOf( g.Owner, player ).Any( m => m.Inside ) );
 		if ( waits ) LeaveGames( player );   // the game says it
 		else player.PluginSay( Lang.Msg( "You are not waiting for a game." ) );
 	}
@@ -247,14 +255,15 @@ public sealed partial class PluginHost
 	/// <summary>"/games leave": out of whatever they play, wait for or watch.</summary>
 	static void LeaveGames( RustPlayer player )
 	{
-		foreach ( var (owner, _) in GamesOf( player ).ToList() )
+		foreach ( var (owner, _) in _games.ToList() )
 			if ( MatchesOf( owner, player ).Any( m => m.Inside ) ) Call( owner, "OnMatchLeave", p => p.OnMatchLeave( player ) );
 		if ( player.RoomGuest ) Rooms.Return( player );
 	}
 
 	static void Invite( RustPlayer player, RustPlugin owner, PluginGameInfo game, PluginMatch match, string steamId )
 	{
-		var free = _scene.GetAllComponents<RustPlayer>().Where( p => p != player && p.PluginGame.Length == 0 && !p.HiddenFrom( player ) && CanUse( owner, p ) && !Asked( owner, match, p, player ) ).OrderBy( p => p.DisplayName, StringComparer.OrdinalIgnoreCase ).ToList();
+		var free = _scene.GetAllComponents<RustPlayer>().Where( p => p != player && p.PluginGame.Length == 0 && !p.HiddenFrom( player ) && CanUse( owner, p ) && !Asked( owner, match, p, player )
+			&& !MatchesOf( owner, p ).Any( m => m.Inside && m.Id == match.Id ) ).OrderBy( p => p.DisplayName, StringComparer.OrdinalIgnoreCase ).ToList();
 		if ( free.FirstOrDefault( p => p.SteamId == steamId ) is { } guest )
 		{
 			AddInvited( owner, match, guest, player );
@@ -287,6 +296,7 @@ public sealed partial class PluginHost
 		var menu = new PluginMenu { Title = Lang.Msg( "New game: {0}", game.Title ), Icon = game.Icon, Color = game.Color, Text = game.Description, Fields = game.Fields.ToList() };
 		menu.Fields.Add( new PluginMenuField { Id = PluginGames.PrivateField, Label = /*lang*/ "Private", Type = "toggle", Value = "0", Hint = /*lang*/ "Only players you invite. No prize and no ranking." } );
 		menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Create", Icon = "add", Color = "#ccff00", Bottom = true, Command = $"/{PluginGames.Command} create {game.Command} {string.Join( " ", menu.Fields.Select( f => $"{{{f.Id}}}" ) )}" } );
+		player.ShownMenu = menu;   // the activity log leaves out the "secret" fields of the window it knows
 		player.ShowPluginMenu( Json.Serialize( menu ) );
 	}
 
@@ -347,7 +357,7 @@ public sealed partial class PluginHost
 				menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Play", Label = game.Title, Description = game.Description, Icon = game.Icon, Color = game.Color, Cover = cover, Tags = TagsOf( game ),
 					Note = playing > 0 ? Lang.Msg( "{0} playing", playing ) : "", Command = game.QuickPlay && !inside ? $"/{PluginGames.Command} play {game.Command}" : page, Side = game.QuickPlay && !inside ? /*lang*/ "Info" : "", SideCommand = page } );
 			}
-		if ( menu.Buttons.Count == 0 ) menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Games now", Label = games.Count == 0 ? /*lang*/ "This server has no mini-game." : /*lang*/ "Nobody is playing yet.", Icon = "hourglass_empty" } );
+		if ( menu.Buttons.Count == 0 ) menu.Buttons.Add( new PluginMenuButton { Group = /*lang*/ "Games now", Label = games.Count == 0 ? /*lang*/ "This server has no mini-games." : /*lang*/ "Nobody is playing yet.", Icon = "hourglass_empty" } );
 		if ( one is not null )
 		{
 			if ( one.QuickPlay && !inside ) menu.Buttons.Add( new PluginMenuButton { Label = /*lang*/ "Play", Icon = "play_arrow", Color = "#ccff00", Bottom = true, Tooltip = /*lang*/ "The fullest game, or a new one", Command = $"/{PluginGames.Command} play {one.Command}" } );

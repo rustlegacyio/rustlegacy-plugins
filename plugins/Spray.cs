@@ -87,7 +87,7 @@ public class Spray : RustPlugin
 	/// <summary>Every tag, oldest first: those of the file, and those it does not keep (on a car, in a room, or with Minutes at 0).</summary>
 	readonly List<SprayLive> _tags = new List<SprayLive>();
 
-	public override string Description => /*lang*/ "Put a tag on a wall, among the pictures of the server. /spray";
+	public override string Description => /*lang*/ "Put a tag on a wall, picked from the server's pictures. /spray";
 
 	public override void OnLoaded()
 	{
