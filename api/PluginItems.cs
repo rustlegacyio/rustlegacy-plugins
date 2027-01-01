@@ -148,12 +148,16 @@ public static class VariantPaint
 	static readonly List<Animation> _animations = new();
 	/// <summary>Skins whose picture did not come, and when to ask for it again: a cut of a few seconds must not last until the game closes.</summary>
 	static readonly Dictionary<Material, RealTimeUntil> _failed = new();
+	/// <summary>Pictures ready to go on their material, at the start of the next frame (<see cref="Animate"/>): what follows an await can run while
+	/// the engine waits in the middle of a drawing, where it refuses them and the item kept its plain look.</summary>
+	static readonly List<Action> _arrived = new();
 
 	/// <summary>Another server: its skins are its own, those of the one before free their pictures.</summary>
 	internal static void Leave()
 	{
 		_painted.Clear();
 		_animations.Clear();
+		_arrived.Clear();
 		_failed.Clear();
 		_legacy.Clear();
 		ItemVariants.RetryModels();
@@ -349,8 +353,10 @@ public static class VariantPaint
 	/// Width x Height (an Arena's Kevlar, never drawn before, threw here on 08/12).</summary>
 	static async System.Threading.Tasks.Task RepaintInto( Material copy, Texture cloth, int mip, Func<Color32, float, float, Color32> paint )
 	{
+		if ( Application.IsDedicatedServer ) return;   // no graphics card to read the pixels from, and nobody looks
 		static float Light( Color32 c ) => c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
 		var (width, height, done) = (Math.Max( 1, cloth.Width >> mip ), Math.Max( 1, cloth.Height >> mip ), 0);
+		string error = null;
 		for ( var tries = 0; tries < 20 && done < width * height; tries++ )
 		{
 			if ( tries > 0 ) await GameTask.DelayRealtime( 500 );
@@ -358,7 +364,7 @@ public static class VariantPaint
 			cloth.MarkUsed( 2048 );
 			Color32[] pixels;
 			try { pixels = cloth.GetPixels( mip ); }
-			catch ( Exception e ) { Log.Warning( $"[Plugins] repaint: {e.Message}" ); return; }
+			catch ( Exception e ) { error = e.Message; continue; }   // not readable yet: the picture is still on its way
 			if ( pixels.Length <= done ) continue;
 			done = pixels.Length;
 			var small = 0;
@@ -375,8 +381,9 @@ public static class VariantPaint
 					(bytes[i * 4], bytes[i * 4 + 1], bytes[i * 4 + 2], bytes[i * 4 + 3]) = (p.r, p.g, p.b, p.a);
 				}
 			} );
-			copy.Set( "g_tColor", Texture.Create( width >> small, height >> small ).WithData( bytes ).WithMips().Finish() );
+			_arrived.Add( () => copy.Set( "g_tColor", Texture.Create( width >> small, height >> small ).WithData( bytes ).WithMips().Finish() ) );
 		}
+		if ( done == 0 && error is not null ) Log.Warning( $"[Plugins] repaint: {error}" );
 	}
 
 	/// <summary>The first-person arms (fpsarms) and the sleeves worn over them (arms_fps_*): PlayerTools.UpdateArms dresses them,
@@ -409,6 +416,7 @@ public static class VariantPaint
 
 	static async System.Threading.Tasks.Task LoadInto( Material material, string[] urls, float fps )
 	{
+		if ( Application.IsDedicatedServer ) return;
 		var frames = new Texture[urls.Length];
 		long pixels = 0;
 		for ( var i = 0; i < urls.Length; i++ )
@@ -434,13 +442,20 @@ public static class VariantPaint
 				return;
 			}
 		}
-		material.Set( "g_tColor", frames[0] );
+		_arrived.Add( () => material.Set( "g_tColor", frames[0] ) );
 		if ( frames.Length > 1 && fps > 0f ) _animations.Add( new Animation { Material = material, Frames = frames, Fps = fps } );
 	}
 
-	/// <summary>Shows the current frame of every animated skin (<see cref="SkinAnimator"/>), the same on every renderer.</summary>
+	/// <summary>Puts the pictures that arrived on their materials, then shows the current frame of every animated skin (<see cref="SkinAnimator"/>),
+	/// the same on every renderer.</summary>
 	internal static void Animate()
 	{
+		if ( _arrived.Count > 0 )
+		{
+			var arrived = _arrived.ToArray();
+			_arrived.Clear();
+			foreach ( var put in arrived ) put();
+		}
 		foreach ( var a in _animations )
 		{
 			var frame = (int)(RealTime.Now * a.Fps) % a.Frames.Length;

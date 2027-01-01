@@ -93,8 +93,9 @@ public sealed partial class PluginHost : GameObjectSystem
 	// a script we did not remove ourselves (file of a local addon deleted in the editor) leaves its plugin null on
 	// reload, until the next pass, which restarts everything
 	public static IEnumerable<RustPlugin> All => _running.Values.Where( p => p is not null );
-	/// <summary>This very copy still runs: neither stopped nor started again since.</summary>
-	internal static bool Runs( RustPlugin plugin ) => _running.TryGetValue( plugin.Name, out var now ) && now == plugin;
+	/// <summary>This very copy still runs: neither stopped nor started again since. A web request that ends after its script was replaced
+	/// holds an empty copy, without even a name.</summary>
+	internal static bool Runs( RustPlugin plugin ) => plugin?.Name is { } name && _running.TryGetValue( name, out var now ) && now == plugin;
 	/// <summary>Names of the running plugins (their file names without .cs), for <see cref="DirectorySender"/>.</summary>
 	public static IEnumerable<string> RunningNames => _running.Keys;
 
