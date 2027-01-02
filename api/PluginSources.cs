@@ -71,6 +71,23 @@ public static class PluginSources
 		return why is null;
 	}
 
+	/// <summary>Loads as many of <paramref name="names"/> as it can in one go: the engine refuses them all for one that does not compile, and names only
+	/// that one, so it is left out and the others are tried again.</summary>
+	/// <param name="load">Tries these names together: whether they are in, and if not the one to leave out, null when nobody knows.</param>
+	/// <returns>The names that are in; empty when it gave up, and nothing was loaded.</returns>
+	public static HashSet<string> Together( IEnumerable<string> names, Func<IReadOnlySet<string>, (bool Loaded, string Broken)> load )
+	{
+		const int tries = 6;
+		var left = new HashSet<string>( names, StringComparer.OrdinalIgnoreCase );
+		for ( var i = 0; i < tries && left.Count > 0; i++ )
+		{
+			var (loaded, broken) = load( left );
+			if ( loaded ) return left;
+			if ( broken is null || !left.Remove( broken ) ) break;
+		}
+		return new( StringComparer.OrdinalIgnoreCase );
+	}
+
 	/// <summary>Chosen addon plugins (name → script) the TypeLibrary still shows after the publications of a pass
 	/// (<paramref name="now"/>): a script removed for a duplicate takes its classes with it. This is the state the next pass
 	/// will find; comparing it with anything else would restart everything at each pass.</summary>

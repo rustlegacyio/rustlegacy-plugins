@@ -360,12 +360,17 @@ public sealed partial class PluginHost : GameObjectSystem
 			var together = LoadTogether( files, gone.Count );
 			foreach ( var name in gone )
 			{
-				if ( !together ) Game.Scripting.RemoveFile( ScriptName( name ) );
+				if ( together.Count == 0 ) Game.Scripting.RemoveFile( ScriptName( name ) );
 				_published.Remove( name );
 				_failed.Remove( name );
 				if ( _sources.Remove( name ) ) Log.Info( $"[Plugins] {name} removed" );
 			}
-			if ( together ) foreach ( var (name, source) in files ) _sources[name] = _published[name] = source;
+			if ( together.Count > 0 )
+				foreach ( var (name, source) in files )
+				{
+					if ( together.Contains( name ) ) _sources[name] = _published[name] = source;
+					else _sources.Remove( name );   // left out: tried alone just below, which says what is wrong with it
+				}
 			foreach ( var (name, source) in files )
 			{
 				if ( _sources.TryGetValue( name, out var old ) && old == source ) continue;
@@ -399,18 +404,33 @@ public sealed partial class PluginHost : GameObjectSystem
 	}
 
 	/// <summary>Every script in one publication, which also takes out those turned off (<paramref name="gone"/> of them): one by one, the engine
-	/// publishes the whole set again for each (60 plugins froze the host 145 s, 3 turned off 19 s).
-	/// False, and nothing changed: one by one then. That is when one of them has an error, which refuses them all, and when an addon has scripts,
-	/// which the set would take out.</summary>
-	static bool LoadTogether( Dictionary<string, string> files, int gone )
+	/// publishes the whole set again for each (60 plugins froze the host 145 s, 3 turned off 19 s). One with an error refuses them all: it is left out.
+	/// Returns the names that are in. Empty, and nothing changed: one by one then. That is when the engine does not say which one is wrong, and when an
+	/// addon has scripts, which the set would take out.</summary>
+	static HashSet<string> LoadTogether( Dictionary<string, string> files, int gone )
 	{
-		if ( gone + files.Count( f => !_sources.TryGetValue( f.Key, out var old ) || old != f.Value ) < 2 ) return false;
-		if ( FileSystem.Mounted.FindFile( "/", "*.csx*", true ).Any() ) return false;
-		var result = Game.Scripting.LoadFiles( files.ToDictionary( f => ScriptName( f.Key ), f => f.Value ) );
-		if ( !result.Success && !result.Published ) return false;
-		foreach ( var d in result.Diagnostics ) Log.Warning( $"[Plugins] {d}" );
-		_failed.Clear();
-		return true;
+		if ( gone + files.Count( f => !_sources.TryGetValue( f.Key, out var old ) || old != f.Value ) < 2 ) return new();
+		if ( FileSystem.Mounted.FindFile( "/", "*.csx*", true ).Any() ) return new();
+		if ( files.Count == 0 )
+		{
+			// all turned off: one publication takes them all out, and removing each one after it publishes nothing
+			Game.Scripting.LoadFiles( new Dictionary<string, string>() );
+			return new();
+		}
+		var loaded = PluginSources.Together( files.Keys, names =>
+		{
+			// one left out keeps the copy the engine has of it: taking a script out is what costs the most (23 others published again: 3.7 s with one taken out, 0.05 s without)
+			var set = names.ToDictionary( ScriptName, n => files[n] );
+			foreach ( var name in files.Keys.Where( n => !names.Contains( n ) && _published.ContainsKey( n ) ) ) set[ScriptName( name )] = _published[name];
+			var result = Game.Scripting.LoadFiles( set );
+			if ( !result.Success && !result.Published )
+				// the refusal is the last line; those before it are old errors of files that loaded
+				return (false, result.RequiresReload ? null : names.FirstOrDefault( n => ScriptName( n ) == result.Diagnostics.LastOrDefault()?.FilePath ));
+			foreach ( var d in result.Diagnostics ) Log.Warning( $"[Plugins] {d}" );
+			return (true, null);
+		} );
+		if ( loaded.Count > 0 ) _failed.Clear();
+		return loaded;
 	}
 
 	static string ScriptName( string name ) => $"{Folder}/{name}.server.csx";

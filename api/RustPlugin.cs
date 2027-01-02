@@ -904,7 +904,8 @@ public abstract class RustPlugin
 	}
 	static int IndexOf( IList<string> list, string id )
 	{
-		for ( var i = 0; i < list.Count; i++ ) if ( list[i].StartsWith( id + "\t" ) ) return i;
+		var prefix = id + "\t";
+		for ( var i = 0; i < list.Count; i++ ) if ( list[i].StartsWith( prefix, StringComparison.Ordinal ) ) return i;
 		return -1;
 	}
 
@@ -1610,8 +1611,8 @@ public abstract class RustPlugin
 	{
 		if ( !Networking.IsHost || !placed.IsValid() || placed.IsDestroyed || !float.IsFinite( health ) || PlacedItem( placed ) is not { MaxHealth: > 0 } def ) return;
 		var value = Math.Clamp( health, 1f, MathF.Max( 1f, def.MaxHealth ) );
-		if ( placed.Components.Get<DeployableObject>() is { } d ) d.Health = value;
-		else if ( placed.Components.Get<StructurePiece>() is { } p ) p.Health = value;
+		if ( placed.Components.Get<DeployableObject>() is { } d ) d.SetHealth( value );
+		else if ( placed.Components.Get<StructurePiece>() is { } p ) p.SetHealth( value );
 	}
 
 	static ItemDefinition BuildingItem( string item ) => (ItemVariants.Find( item ) ?? ItemDatabase.Find( item )) is { PlaceModel: not null } def && def.StructureType != StructureType.None ? def : null;
